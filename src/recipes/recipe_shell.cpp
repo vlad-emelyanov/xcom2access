@@ -695,6 +695,7 @@ std::unique_ptr<GraphRender> BuildDialog()
         {view.accept, "accept", GameUI::DialogAccept},
         {view.cancel, "cancel", GameUI::DialogCancel},
     };
+    std::vector<ControlId> buttons;
     for (const Choice& choice : choices) {
         if (choice.label.empty())
             continue;
@@ -703,9 +704,21 @@ std::unique_ptr<GraphRender> BuildDialog()
         vt.Announcements.emplace_back(NodeAnnouncement::Static(choice.label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
         vt.OnActivate = [resolve = choice.Resolve]() { resolve(gScreen); };
-        b.AddItem(ControlId::Structural(key + choice.suffix), std::move(vt));
+        ControlId id = ControlId::Structural(key + choice.suffix);
+        buttons.push_back(id);
+        b.AddItem(std::move(id), std::move(vt));
     }
     b.EndRow();
+
+    // ACCEPT and CANCEL are one row, so Left and Right reach the second, and a D-pad press Down
+    // went nowhere and said nothing: the game offers this box no focus at all (UIDialogueBox takes
+    // A or Enter for the accept label and B or Escape for the cancel label, and spawns no
+    // navigator), so the geometry is ours to guess and a pad player reaches for both axes. Up and
+    // Down walk the same two buttons the row does.
+    if (buttons.size() == 2) {
+        b.Connect(buttons[0], GraphDir::Down, buttons[1]);
+        b.Connect(buttons[1], GraphDir::Up, buttons[0]);
+    }
     return b.Build();
 }
 
