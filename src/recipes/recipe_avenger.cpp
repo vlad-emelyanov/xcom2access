@@ -301,7 +301,13 @@ std::unique_ptr<GraphRender> BuildRoom()
     if (!view.staffTitle.empty() && !view.staffSkill.empty()) {
         b.BeginStop("crew");
         status = true;
-        const std::string crew = view.staffTitle + Vocab::RoomCrewSeparator + view.staffSkill;
+        // The Engineering Bay with staff slots keeps the default STAFF title beside an engineer
+        // count drawn with an icon; the companion supplies the game's own word for the number.
+        const WireRecord* crewLabel = FindRecord(FetchFacilityWords(view), "crewlabel");
+        const std::string crewTitle = (crewLabel && !RecField(*crewLabel, "label").empty())
+            ? RecField(*crewLabel, "label")
+            : view.staffTitle;
+        const std::string crew = crewTitle + Vocab::RoomCrewSeparator + view.staffSkill;
         b.AddLabel(ControlId::Structural("room/crew"), [crew]() { return crew; });
     }
 
