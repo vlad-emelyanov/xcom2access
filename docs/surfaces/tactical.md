@@ -1423,6 +1423,55 @@ the listener set does not work if any one of them is undone.
     than through `` `REPLAY `` / `` `XCOMVISUALIZATIONMGR ``, because those dereference a null GRI
     in the shell ten times a second.
 
+### Batch T: silent shots, burst targets, reveals, banners (2026-11-02, written from source, never compiled or run)
+
+Found from a controller-mode run against an Archon, an Elite Purifier and an Elite Trooper. All
+companion defects, mode-independent. Every claim about the engine below was read from `SrcOrig`; the
+live confirmation is still owed.
+
+- ⛔ **An interrupted ability is spoken from its FIRST state, not its Resume state.**
+  `XComGameStateContext_Ability.BuildVisualization` builds a tree only for a context whose
+  `InterruptionHistoryIndex` is -1 and visualizes the LAST state of the chain through it, so the
+  Interrupt state owns the block and the Resume state owns none. The old guard returned on every
+  Interrupt pass, so a sniper shot that was interrupted spoke nothing, hit or miss. `BuildAbilityLine`
+  now takes `bLive`: live, the first Interrupt state speaks and reads its hit result from
+  `GetLastStateInInterruptChain`; the replay walks frames and keeps skipping the Interrupt frame,
+  because it meets the Resume frame itself.
+- ⛔ **The action line is claimed by chain ROOT through `NarrateAbilityOnce`, and three more places
+  call it.** A reaction shot (overwatch) is folded into the move it interrupts and was heard as a
+  bare damage line. The root (`AbilityRoot`: the Interrupt state's own index, or a Resume state's
+  `InterruptionHistoryIndex`) is the identity in `NarratedAbilityRoots`, and `AbilityActivated` is
+  also registered on `ELD_OnVisualizationBlockCompleted` as a fallback, while the damage and death
+  handlers call `NarrateAbilityOnce` before their own line. Whichever reaches the ability first
+  speaks it; the rest find the claim. A miss with no damage event depends on the first two.
+- **A burst names its victims.** Flamethrowers, cones and grenades have no primary target; the
+  victims are `InputContext.MultiTargets` and the per-victim result is
+  `ResultContext.MultiTargetHitResults`. `MultiTargetNames` appends them, each under `UnitName`, each
+  with its own result word when the ability rolls, and the empty primary result is no longer spoken
+  as "Hit". Fog parity as for kills: a unit the squad cannot see is left out unless the squad's own
+  unit caused the burst.
+- ⛔ **A squad concealment break fires the unit event for EVERY unit the player controls**
+  (`BreakConcealmentNewGameState` loops `ControllingPlayer`), GREMLINs included, which is where the
+  nameless " is revealed." came from. The game skips cosmetic units and gives a squad event one
+  instigator flyover, so `OnUnitConcealmentBroken` skips `bIsCosmetic`, speaks nothing for an empty
+  name, and inside a squad change speaks only `ConcealmentFocusUnitID`, the game's own instigator
+  choice. An individual reveal still names every soldier.
+- **A banner that draws a name twice is spoken once.** `UIEventNotices` banners hold a title, a
+  subtitle (the rank-and-name) and a value, and the status effects put the plain full name inside
+  the value too: "Burning", "Col. Juanita Marquez", "Juanita Marquez is burning.".
+  `X2AccessHelper.TextRepeatsName` drops a subtitle the value already says; this is within one
+  banner, not a dedup between events. Joins go through `AppendJoined`.
+- **A live sighting line is judged against the unit NOW as well as at the move's frame**
+  (`IsGoneNow`): the move block can complete after the kill that was submitted ahead of it. A second
+  Archon is still possible for "Archon was killed" then "Archon moved"; both would read alike by
+  name, which is the standing limit of speaking names.
+- **Open, vocabulary owner:** the enemy ring says the game's `TargetHighCover` / `TargetLowCover`
+  ("High Cover", "Low Cover") while the tile cursor says "Full cover north" / "Half cover north" in
+  English (Russian already says high and low on both). One concept, so the English tile keys
+  `FullCover*` / `HalfCover*` should read "High cover ..." / "Low cover ...". And the tile's
+  `ReachOneAction` ("1 action") is the MOVE COST of the tile under the cursor, spoken in the same
+  words as a soldier's remaining actions ("2 actions"); it wants a text that says it is a cost.
+
 ### The narrator bridge (`X2AccessNarrator.uc` + `src/narrator.cpp`)
 
 Bridge v2, the queued and channelled path the v1 `X2Access_Speak` sentinel cannot be. Producers
