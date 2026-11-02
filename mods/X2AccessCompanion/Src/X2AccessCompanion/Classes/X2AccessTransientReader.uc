@@ -185,10 +185,15 @@ private function PollEventNotices()
 		// A banner carries a subtitle and a value the plain notice does not — "REINFORCEMENTS"
 		// with its count, say — and dropping them would lose the number, which is the part that
 		// decides what a player does next.
-		if (Notices.Notices[i].Label != "")
-			Line = Line $ " " $ Notices.Notices[i].Label;
-		if (Notices.Notices[i].Value != "")
-			Line = Line $ " " $ Notices.Notices[i].Value;
+		//
+		// The status banners draw the unit's rank-and-name as the subtitle AND its full name inside
+		// the value (X2StatusEffects.AddEffectMessageToTrack: "Burning", "Col. Juanita Marquez",
+		// "Juanita Marquez is burning."), so a subtitle the value already says is not spoken twice.
+		// Joined through the shared appender, never a bare space.
+		if (Notices.Notices[i].Label != ""
+			&& !class'X2AccessHelper'.static.TextRepeatsName(Notices.Notices[i].Value, Notices.Notices[i].Label))
+			class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Label, " ");
+		class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Value, " ");
 
 		Current.AddItem(Line);
 		if (LastNotices.Find(Line) == INDEX_NONE)

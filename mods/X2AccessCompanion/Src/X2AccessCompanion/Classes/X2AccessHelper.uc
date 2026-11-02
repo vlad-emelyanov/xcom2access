@@ -67,6 +67,35 @@ static function AppendComma(out string Result, string Part)
 	AppendJoined(Result, Part, ", ");
 }
 
+// True when Value already says the name in Label, so a banner that draws a name twice is spoken
+// once. The game's banners label a unit by its rank-and-name and then put the plain full name inside
+// the message ("Col. Juanita Marquez" over "Juanita Marquez is burning."), so the test also tries
+// each tail of Label that starts after a space. A tail shorter than three characters proves nothing
+// and is not tried. This is WITHIN one banner's three fields, never between two events.
+static function bool TextRepeatsName(string Value, string Label)
+{
+	local string Tail, Haystack;
+	local int At;
+
+	if (Label == "" || Value == "")
+		return false;
+
+	Haystack = Caps(Value);
+	Tail = Caps(Label);
+	while (Len(Tail) >= 3)
+	{
+		if (InStr(Haystack, Tail) != INDEX_NONE)
+			return true;
+
+		At = InStr(Tail, " ");
+		if (At == INDEX_NONE)
+			return false;
+		Tail = Mid(Tail, At + 1);
+	}
+
+	return false;
+}
+
 // Collect all visible button labels from a UINavigationHelp bar.
 // Returns a period-separated string of button text.
 static function string CollectNavHelp(UINavigationHelp NavHelp)
