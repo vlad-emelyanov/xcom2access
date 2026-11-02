@@ -504,8 +504,10 @@ private function Emit(string Rec)
 // The tray, the ring and the map's own tooltip all name a site by its title alone, and a scan
 // site and a mission read alike ("CONVOY AMBUSH"). A player picked a scan site for a mission, was
 // asked whether to abandon the scan, said yes, and the Avenger flew off. So every entry LEADS with
-// its kind, in the words the game itself uses: UIStrategyMap.m_strScanSite (the label on the nav
-// help while the Avenger is parked there) and UISquadSelect.m_strMission. A locked mission leads
+// its kind: UISquadSelect.m_strMission for a mission, and for a scan site OUR noun, because the
+// game has none. UIStrategyMap.m_strScanSite is a nav-help VERB (an imperative in other locales,
+// Russian reads scan the zone) and m_ScanSiteLabel is the HUD header over the missions strip,
+// so neither names a kind of place. A locked mission leads
 // with UIMission.m_strLocked instead, which already names both the kind and the state.
 //
 // The padlock is Flash art, drawn by UIStrategyMap_MissionIcon.AS_SetLock from the formulas
@@ -518,8 +520,7 @@ private function string KindWord(bool bScanSite)
 
 	if (bScanSite)
 	{
-		Text = class'UIStrategyMap'.default.m_strScanSite;
-		return Text != "" ? Text : class'X2AccessVocab'.default.GeoKindScanSite;
+		return class'X2AccessVocab'.default.GeoKindScanSite;
 	}
 	Text = class'UISquadSelect'.default.m_strMission;
 	return Text != "" ? Text : class'X2AccessVocab'.default.GeoKindMission;

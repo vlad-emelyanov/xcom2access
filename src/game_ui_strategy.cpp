@@ -1471,15 +1471,21 @@ void* gGeoscapeMap = nullptr;
 
 } // namespace
 
+void ResetGeoClock()
+{
+    gGeoscapeMap = nullptr;
+    gGeoscapeFinder.cached = nullptr;
+    gGeoscapeFinder.lastScanMs = 0;
+}
+
 GeoClock ReadGeoClock(void* map)
 {
     GeoClock clock;
     if (!map)
         return clock;
     if (map != gGeoscapeMap) {
+        ResetGeoClock();
         gGeoscapeMap = map;
-        gGeoscapeFinder.cached = nullptr;
-        gGeoscapeFinder.lastScanMs = 0;
     }
     void* geoscape = gGeoscapeFinder.Find();
     if (!geoscape)

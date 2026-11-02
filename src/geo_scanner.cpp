@@ -173,6 +173,8 @@ void OnTick()
     if (!gate.stackRead)
         return; // the stack goes blank for a poll while a popup is pushed: hold, decide nothing
     if (!gate.mapOnStack) {
+        // Always drop the geoscape lookup on leaving: a new map can reuse the old one's address.
+        GameUI::ResetGeoClock();
         if (gClockMap)
             ClockReset();
         gSpacePressed.store(false, std::memory_order_relaxed);
@@ -186,11 +188,13 @@ void OnTick()
         return;
     }
 
+    // Consumed before any early return: a press made during an invalid read is forgotten, not
+    // held for a later poll to judge.
+    const bool spacePressed = gSpacePressed.exchange(false, std::memory_order_relaxed);
+
     const GameUI::GeoClock clock = GameUI::ReadGeoClock(gate.map);
     if (!clock.valid)
         return;
-
-    const bool spacePressed = gSpacePressed.exchange(false, std::memory_order_relaxed);
 
     if (gate.map != gClockMap) {
         // A new map instance: take its state as the baseline and say nothing.

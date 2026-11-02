@@ -59,13 +59,14 @@ own hover tooltip.
   and a mission read alike ("CONVOY AMBUSH" was a scan site); the player chose it expecting a
   mission, accepted the game's "We have not finished scanning at this location" dialog and the
   Avenger left. The map's own tooltip and pin text carry no kind word, so the lead is built from
-  the words the screens around it use: `UIStrategyMap.m_strScanSite` (the nav-help label while the
-  Avenger is parked there) for a scan site, `UISquadSelect.m_strMission` for a mission, and for a
+  the words the screens around it use: `UISquadSelect.m_strMission` for a mission, OUR noun
+  `GeoKindScanSite` for a scan site (`UIStrategyMap.m_strScanSite` is a nav-help verb, an imperative in
+  Russian, and `m_ScanSiteLabel` is the HUD's MISSIONS header), and for a
   locked mission `UIMission.m_strLocked` ("MISSION LOCKED!"), which names both. A locked scan site
   adds `UIX2SimpleScreen.m_strResLocked`. `X2AccessGeoScanner.EntryLead` builds it for both the
   ring and the tray (`DescribeEntryLead`, asked at announce time with the pin's ObjectID), so the
   two cannot word it apart. The empty-word fallbacks are the mod keys `GeoKindScanSite`,
-  `GeoKindMission`, `GeoLocked`.
+  `GeoLocked`.
 - ⛔ **The padlock is Flash art computed in `UIStrategyMap_MissionIcon.SetMissionSite` /
   `SetScanSite`, so the lock is MIRRORED, branch for branch, never read.** Mission: never for
   Broadcast the Truth, `bNotAtThreshold` for a Chosen stronghold, else region not contacted and

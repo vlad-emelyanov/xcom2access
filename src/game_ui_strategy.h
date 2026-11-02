@@ -677,6 +677,10 @@ struct GeoClock {
 /// call chain; the geoscape object lookup is dropped whenever that map instance changes.
 GeoClock ReadGeoClock(void* map);
 
+/// Drop the cached geoscape lookup. Called whenever the map leaves the stack, so a new map at a
+/// reused address never inherits a collected geoscape.
+void ResetGeoClock();
+
 /// P11 write-back: move the game's own tray navigator onto `icon`, AND put SelectedMapItem on its
 /// pin. Refuses an icon with navIndex < 0 — that is a placeholder, and the caller must leave the
 /// game's navigator where it was. Game thread only.
