@@ -1,8 +1,7 @@
-# unverified: written from docs and source, never run against the game.
-# Assumes Options is two DDown below the first main menu row.
-pad DDown
-pad DDown
-expect (?i)option|setting
+# Measured 2026-11-02, controller mode, English. OPTIONS is the sixth main menu row.
+pad DUp DUp DUp DUp DUp DUp DUp DUp
+pad DDown DDown DDown DDown DDown
+expect (?i)options
 pad A
 wait (?i)option|setting|audio|video|graphics|gameplay|interface 8
 pad DDown

@@ -1,4 +1,3 @@
-# unverified: written from docs and source, never run against the game.
 # Walk the main menu with the pad; every step must speak a menu row.
 pad DDown
 expect (?i)\w

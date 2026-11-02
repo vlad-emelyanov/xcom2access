@@ -112,7 +112,7 @@ foreach ($s in $picked) {
             { $_ -in "pad", "key" } {
                 $r = Invoke-Xctl @($st.Verb, $st.Arg)
                 if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH in $($s.Name) at line $($st.N)"; exit 5 }
-                $heard = Get-Speech $r.Lines
+                $heard = @(Get-Speech $r.Lines)
                 $allSpeech.AddRange([string[]]$heard)
                 if ($r.Code -ne 0) { $failure = "xctl exited $($r.Code): $($r.Lines -join ' | ')" }
             }
@@ -122,7 +122,7 @@ foreach ($s in $picked) {
                 $secs = if ($st.Secs) { $st.Secs } else { 10 }
                 $r = Invoke-Xctl @("wait", $st.Arg, "-Timeout", "$secs")
                 if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH in $($s.Name) at line $($st.N)"; exit 5 }
-                $heard = Get-Speech $r.Lines
+                $heard = @(Get-Speech $r.Lines)
                 $allSpeech.AddRange([string[]]$heard)
                 if ($r.Code -ne 0) { $failure = "no speech matched within ${secs}s" }
             }

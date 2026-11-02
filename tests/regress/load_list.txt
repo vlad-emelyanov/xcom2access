@@ -1,7 +1,6 @@
-# unverified: written from docs and source, never run against the game.
-# Guards: save rows said "unavailable" (docs/accessibility-audit-2026-10-30.md).
-# Assumes the focus starts on the first row and Load Game is one DDown below it.
+# Measured 2026-11-02, controller mode, English. Guards: save rows said "unavailable" (audit 2026-10-30).
 # NEVER press A on a save row.
+pad DUp DUp DUp DUp DUp DUp DUp DUp
 pad DDown
 expect (?i)load
 pad A

@@ -1,5 +1,6 @@
-# unverified: written from docs and source, never run against the game.
-# The ? key is Shift+Slash in /input. Whether xctl passes the + through the URL intact is untested.
+# Measured 2026-11-02, controller mode, English. Main menu rows: NEW GAME, LOAD GAME, MULTIPLAYER,
+# CHALLENGE MODE, LEGACY HUB, OPTIONS, CHARACTER POOL, EXIT TO DESKTOP, 2K account.
+# The ? key is Shift+Slash in /input; the + survives xctl and the URL (heard: "Menu. Up and Down arrows...").
 key Shift+Slash
 expect (?i)help|menu|navigate|arrow|press
 absent (?i)XGParam|unavailable|no help|nothing
