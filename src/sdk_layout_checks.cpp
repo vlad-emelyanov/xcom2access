@@ -958,6 +958,8 @@ static_assert(offsetof(UUINavigator, NavigableControls) == 0x74,
     "navigator controls — NOT NavigationTargets, which is empty on this screen");
 
 static_assert(offsetof(AUIStrategyMap, m_eUIState) == 0x620, "strategy map state");
+static_assert(offsetof(AXGGeoscape, m_fTimeScale) == 0x274,
+    "XGGeoscape::m_fTimeScale — the geoscape clock, polled by GeoScanner::OnTick");
 static_assert(offsetof(AUIStrategyMap, MissionItemUI) == 0x624, "strategy map tray struct");
 static_assert(offsetof(FTStrategyMapMissionItemUI, MissionIcons) == 0x0,
     "tray icons lead the struct, so the array offset is the struct's own");

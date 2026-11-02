@@ -10,6 +10,7 @@
 #include "avenger.h"
 #include "resource_strip.h"
 #include "doom_meter.h"
+#include "geo_scanner.h"
 #include "dropship.h"
 #include "text_input.h"
 #include "tactical_hud.h"
@@ -147,6 +148,10 @@ static void RegisterEventHandlers() {
             // in flight mode, where the tray recipe stands down; off the geoscape it is one
             // stack walk.
             DoomMeter::OnTick();
+            // The geoscape clock's edges (scan started or stopped, the Avenger departing) and the
+            // game's reason when Space cannot start a scan. Outside the recipe for the same reason
+            // as the doom watch: a flight detaches the tray recipe.
+            GeoScanner::OnTick();
             // The Skyranger load screen. Deliberately AFTER TransientReader: the dropship's own
             // narrative moment starts within a beat of the briefing appearing, and the arrival
             // block queues behind Central rather than over him. Off the transition map this is

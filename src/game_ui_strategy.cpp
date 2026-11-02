@@ -1138,6 +1138,8 @@ namespace {
 // Offsets from the generated SDK's reflection-dump comments, cross-checked live 2026-08-21
 // against the running class through /props on an ordinary campaign.
 constexpr int32_t kStratMapUiStateOffset = 0x620;      // UIStrategyMap::m_eUIState (byte)
+constexpr int32_t kGeoscapeTimeScaleOffset = 0x274;    // XGGeoscape::m_fTimeScale (float)
+constexpr float kGeoTwelveHours = 43200.0f;            // XGGeoscape.TWELVE_HOURS — IsScanning()
 constexpr int32_t kStratMapMissionIconsOffset = 0x624; // ::MissionItemUI.MissionIcons
 constexpr int32_t kStratMapSelectedItemOffset = 0x78C; // ::SelectedMapItem
 constexpr int32_t kPanelNavigatorOffset = 0x2D8;       // UIPanel::Navigator
@@ -1455,6 +1457,43 @@ DoomMeterView ReadDoomMeter(void* screen)
     v.minutes = ReadFStringField(hud, kHudDoomMinutesOffset);
     v.seconds = ReadFStringField(hud, kHudDoomSecondsOffset);
     return v;
+}
+
+namespace {
+
+// XGGeoscape is an Actor, not a screen: no flag dword to test, one per strategy session. The
+// finder revalidates only "still an instance of its class", and a collected geoscape from an
+// earlier campaign is still a well-formed one — so the lookup is dropped whenever the map instance
+// it was found alongside changes (a new campaign or a reload spawns a new map), and re-found by
+// the finder's newest-first scan.
+ScreenFinder gGeoscapeFinder{"XGGeoscape", nullptr};
+void* gGeoscapeMap = nullptr;
+
+} // namespace
+
+GeoClock ReadGeoClock(void* map)
+{
+    GeoClock clock;
+    if (!map)
+        return clock;
+    if (map != gGeoscapeMap) {
+        gGeoscapeMap = map;
+        gGeoscapeFinder.cached = nullptr;
+        gGeoscapeFinder.lastScanMs = 0;
+    }
+    void* geoscape = gGeoscapeFinder.Find();
+    if (!geoscape)
+        return clock;
+    const float scale = ReadF32Raw(geoscape, kGeoscapeTimeScaleOffset);
+    // The scale is a small non-negative float in every state the game writes; anything else is a
+    // misread (a wrong object, a layout that moved) and says nothing rather than a wrong edge.
+    if (!(scale >= 0.0f && scale <= 1.0e6f))
+        return clock;
+    clock.valid = true;
+    clock.timeScale = scale;
+    clock.scanning = scale == kGeoTwelveHours;
+    clock.flight = (ReadU32Raw(map, kStratMapUiStateOffset) & 0xFF) == 2; // eSMS_Flight
+    return clock;
 }
 
 bool ActivateTraySelection(const StrategyMapView& view, const TrayIcon& icon)

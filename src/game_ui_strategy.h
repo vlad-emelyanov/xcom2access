@@ -660,6 +660,23 @@ struct DoomMeterView {
 /// Game thread only. `hud` is null when the screen has no HUD panel (mid-construction).
 DoomMeterView ReadDoomMeter(void* screen);
 
+/// The geoscape clock, as the game itself keeps it: `XGGeoscape.m_fTimeScale` (seconds of game
+/// time per real second) and the map's `m_eUIState`. The scale is the whole story —
+/// `XGGeoscape.IsScanning()` is `m_fTimeScale == TWELVE_HOURS` (43200), a flight runs at the
+/// `InFlightTimeScale` config (1800 or 3600), a landing resets it to ONE_MINUTE (60), and a pause
+/// writes 0. Nothing about it reaches a widget, which is why it is polled from outside the recipe
+/// (`GeoScanner::OnTick`).
+struct GeoClock {
+    bool valid = false;     // the geoscape object was found and the scale is a plausible number
+    bool scanning = false;  // m_fTimeScale == TWELVE_HOURS
+    bool flight = false;    // the map is in eSMS_Flight
+    float timeScale = 0.0f;
+};
+
+/// Game thread only. `map` is the UIStrategyMap that `ReadGeoscapeGate` handed out in the same
+/// call chain; the geoscape object lookup is dropped whenever that map instance changes.
+GeoClock ReadGeoClock(void* map);
+
 /// P11 write-back: move the game's own tray navigator onto `icon`, AND put SelectedMapItem on its
 /// pin. Refuses an icon with navIndex < 0 — that is a placeholder, and the caller must leave the
 /// game's navigator where it was. Game thread only.
