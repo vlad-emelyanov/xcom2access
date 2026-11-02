@@ -42,7 +42,7 @@ function Find-CMake {
     $onPath = Get-Command cmake -ErrorAction Ignore
     if ($onPath) { return $onPath.Source }
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-    $vs = & $vswhere -latest -property installationPath
+    $vs = & $vswhere -latest -products * -property installationPath
     return Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
 }
 
