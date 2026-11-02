@@ -823,6 +823,16 @@ inline constexpr Word GeoscapeRegionActions{"GeoscapeRegionActions"};
 inline constexpr Word GeoscapeCannotAfford{"GeoscapeCannotAfford"};
 inline constexpr Word GeoscapeNoComms{"GeoscapeNoComms"};
 
+// The geoscape clock (docs/surfaces/strategy.md, "The clock"): one line when it starts or stops, and
+// the game's own refusal text when a press cannot start a scan. The Format words take the site or
+// destination name in {0}. GeoScanUnavailable is the emergency word for the refusal, spoken only
+// when UIStrategyMap.m_strScanDisabled reads empty.
+inline constexpr Word ClockScanStarted{"ClockScanStarted"};
+inline constexpr Word ClockScanStopped{"ClockScanStopped"};
+inline constexpr Word ClockDeparting{"ClockDeparting"};
+inline constexpr Word ClockDepartingTo{"ClockDepartingTo"};
+inline constexpr Word GeoScanUnavailable{"GeoScanUnavailable"};
+
 // The Avatar Project meter (docs/surfaces/strategy.md, "Avatar project meter"). Its title, the
 // countdown's label and unit words, and the message the game writes over it when doom moves
 // ("Alien Facility in West Africa", "SABOTAGE") are all the game's own. What the game states

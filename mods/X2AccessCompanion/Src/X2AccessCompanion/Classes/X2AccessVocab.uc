@@ -635,6 +635,23 @@ var localized string GeoEmptyScanSites;
 var localized string GeoEmptyFacilities;
 var localized string GeoEmptyFactions;
 var localized string GeoEmptyContinents;
+// A geoscape entry leads with what KIND of pin it is, in the game's own word where one exists (the
+// scan site and mission labels the screen itself uses); the two Kind keys and GeoLocked are the
+// emergency words for a game label that reads empty, never a copy of it. GeoAvengerHere and
+// GeoScanning are states the pin draws as art alone (the landed Avenger, the animated scan button).
+var localized string GeoKindScanSite;
+var localized string GeoKindMission;
+var localized string GeoLocked;
+var localized string GeoAvengerHere;
+var localized string GeoScanning;
+// The geoscape clock, spoken when it starts or stops (src/geo_scanner.cpp, clock watch). The
+// templates use the native {0} slot for the site or destination name.
+var localized string ClockScanStarted;
+var localized string ClockScanStopped;
+var localized string ClockDeparting;
+var localized string ClockDepartingTo;
+// Emergency only: the game's own refusal text (UIStrategyMap.m_strScanDisabled) is spoken first.
+var localized string GeoScanUnavailable;
 var localized string BondmateOnSquad;
 
 var localized string BreaksConcealment;

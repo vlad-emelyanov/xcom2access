@@ -39,6 +39,7 @@ class X2AccessGeoScanner extends Object;
 struct AccessGeoEntry
 {
 	var int Key;          // the entity's ObjectID — stable identity across rebuilds
+	var string Lead;      // what KIND of pin it is and the state the pin draws; spoken before Label
 	var string Label;     // what gets spoken first, already localized
 	var string Detail;    // the second clause: income, resistance state, days remaining
 	var Vector2D Loc;     // normalized earth coords, 0..1, X wrapping at the antimeridian
@@ -497,6 +498,192 @@ private function Emit(string Rec)
 }
 
 // ---------------------------------------------------------------------------
+// What kind of pin an entry is, and the state its pin draws
+// ---------------------------------------------------------------------------
+
+// The tray, the ring and the map's own tooltip all name a site by its title alone, and a scan
+// site and a mission read alike ("CONVOY AMBUSH"). A player picked a scan site for a mission, was
+// asked whether to abandon the scan, said yes, and the Avenger flew off. So every entry LEADS with
+// its kind, in the words the game itself uses: UIStrategyMap.m_strScanSite (the label on the nav
+// help while the Avenger is parked there) and UISquadSelect.m_strMission. A locked mission leads
+// with UIMission.m_strLocked instead, which already names both the kind and the state.
+//
+// The padlock is Flash art, drawn by UIStrategyMap_MissionIcon.AS_SetLock from the formulas
+// mirrored below, line for line. "Avenger here" and "scanning" are art too (the landed Avenger,
+// the animated scan button), so they are ours.
+
+private function string KindWord(bool bScanSite)
+{
+	local string Text;
+
+	if (bScanSite)
+	{
+		Text = class'UIStrategyMap'.default.m_strScanSite;
+		return Text != "" ? Text : class'X2AccessVocab'.default.GeoKindScanSite;
+	}
+	Text = class'UISquadSelect'.default.m_strMission;
+	return Text != "" ? Text : class'X2AccessVocab'.default.GeoKindMission;
+}
+
+private function string LockedWord()
+{
+	local string Text;
+
+	Text = class'UIX2SimpleScreen'.default.m_strResLocked;
+	return Text != "" ? Text : class'X2AccessVocab'.default.GeoLocked;
+}
+
+// UIStrategyMap_MissionIcon.SetMissionSite, branch for branch.
+private function bool IsMissionLocked(XComGameState_MissionSite Mission)
+{
+	local XComGameState_WorldRegion Region;
+
+	if (Mission.Source == 'MissionSource_Broadcast')
+	{
+		return false;
+	}
+	if (Mission.Source == 'MissionSource_ChosenStronghold')
+	{
+		return Mission.bNotAtThreshold;
+	}
+	Region = Mission.GetWorldRegion();
+	return Region != none && !Region.HaveMadeContact() && Mission.bNotAtThreshold;
+}
+
+// UIStrategyMap_MissionIcon.SetScanSite: the black market is drawn locked when it NEEDS a scan,
+// a haven never, everything else when it cannot be scanned.
+private function bool IsScanSiteLocked(XComGameState_ScanningSite Site)
+{
+	if (XComGameState_BlackMarket(Site) != none)
+	{
+		return Site.CanBeScanned();
+	}
+	if (XComGameState_Haven(Site) != none)
+	{
+		return false;
+	}
+	return !Site.CanBeScanned();
+}
+
+// "Scan site, locked", "Scan site, Avenger here, scanning", "Mission", "MISSION LOCKED!".
+private function string EntryLead(XComGameState_GeoscapeEntity Entity)
+{
+	local XComGameState_MissionSite Mission;
+	local XComGameState_ScanningSite Site, Here;
+	local XComGameState_HeadquartersXCom XComHQ;
+	local string Line;
+
+	Mission = XComGameState_MissionSite(Entity);
+	if (Mission != none)
+	{
+		if (IsMissionLocked(Mission))
+		{
+			Line = class'UIMission'.default.m_strLocked;
+			if (Line != "")
+			{
+				return Line;
+			}
+			return Join(KindWord(false), class'X2AccessVocab'.default.GeoLocked);
+		}
+		return KindWord(false);
+	}
+
+	Site = XComGameState_ScanningSite(Entity);
+	if (Site == none)
+	{
+		return "";
+	}
+
+	Line = KindWord(true);
+	if (IsScanSiteLocked(Site))
+	{
+		Line = Join(Line, LockedWord());
+	}
+	XComHQ = `XCOMHQ;
+	if (XComHQ != none)
+	{
+		Here = XComHQ.GetCurrentScanningSite();
+		if (Here != none && Here.ObjectID == Site.ObjectID)
+		{
+			Line = Join(Line, class'X2AccessVocab'.default.GeoAvengerHere);
+			if (`GAME.GetGeoscape().IsScanning())
+			{
+				Line = Join(Line, class'X2AccessVocab'.default.GeoScanning);
+			}
+		}
+	}
+	return Line;
+}
+
+// kind=lead is not needed: the whole result IS the phrase, or "" for an entity that is neither.
+// Called by the tray recipe at announce time with the pin's own ObjectID.
+function DescribeEntryLead(int ObjectID)
+{
+	NativeResult = "";
+	NativeResult = EntryLead(XComGameState_GeoscapeEntity(
+		`XCOMHISTORY.GetGameStateForObjectID(ObjectID)));
+}
+
+// The pin's name, the way the tooltip titles it: a scan site by its own title, a mission by the
+// mission-source pin label and its region.
+private function string EntityName(XComGameState_GeoscapeEntity Entity)
+{
+	local XComGameState_MissionSite Mission;
+	local XComGameState_ScanningSite Site;
+	local string Line;
+
+	Site = XComGameState_ScanningSite(Entity);
+	if (Site != none)
+	{
+		return Site.GetUIButtonTooltipTitle();
+	}
+	Mission = XComGameState_MissionSite(Entity);
+	if (Mission != none)
+	{
+		Line = Mission.GetUIButtonTooltipTitle();
+		if (Mission.GetWorldRegion() != none)
+		{
+			Line = Join(Line, Mission.GetWorldRegion().GetDisplayName());
+		}
+		return Line;
+	}
+	return "";
+}
+
+// kind=clock  allowed=0|1  here=<scan site the Avenger is at>  dest=<pending destination>
+//
+// What the clock watch cannot read off a retained field: whether UIStrategyMap.ToggleScan would
+// run at all (the screen guards its Enter and Space on IsScanningAllowedAtCurrentLocation and
+// says nothing when it is false), and the two names a transition is spoken with. Read at the
+// instant of the transition, because the clock runs under every stop.
+function DescribeClock()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_ScanningSite Here;
+	local XComGameState_GeoscapeEntity Dest;
+	local string Rec;
+
+	NativeResult = "";
+
+	XComHQ = `XCOMHQ;
+	if (XComHQ == none)
+	{
+		return;
+	}
+
+	Here = XComHQ.GetCurrentScanningSite();
+	Dest = XComGameState_GeoscapeEntity(
+		`XCOMHISTORY.GetGameStateForObjectID(XComHQ.SelectedDestination.ObjectID));
+
+	Rec = "kind=clock";
+	class'X2AccessWire'.static.AddField(Rec, "allowed",
+		XComHQ.IsScanningAllowedAtCurrentLocation() ? "1" : "0");
+	class'X2AccessWire'.static.AddField(Rec, "here", EntityName(Here));
+	class'X2AccessWire'.static.AddField(Rec, "dest", EntityName(Dest));
+	Emit(Rec);
+}
+
+// ---------------------------------------------------------------------------
 // The Avatar meter — what UIStrategyMap_HUD does not retain (parity, a read-only stop)
 // ---------------------------------------------------------------------------
 
@@ -622,7 +809,7 @@ private function string FormatEntry(AccessGeoEntry Entry, int Index, int Total)
 {
 	local string Line;
 
-	Line = Entry.Label;
+	Line = Join(Entry.Lead, Entry.Label);
 	Line = Join(Line, Entry.Detail);
 	Line = Join(Line, DistanceWords(Entry));
 	Line = Join(Line, class'X2AccessVocab'.static.Fill2(
@@ -913,6 +1100,7 @@ private function string RegionState(XComGameState_WorldRegion Region,
 {
 	local string Line;
 	local bool bContactResearched, bOutpostResearched;
+	local XComGameState_AdventChosen Chosen;
 
 	bContactResearched = (XComHQ != none) && XComHQ.IsContactResearched();
 	bOutpostResearched = (XComHQ != none) && XComHQ.IsOutpostResearched();
@@ -982,6 +1170,15 @@ private function string RegionState(XComGameState_WorldRegion Region,
 		Line = Join(Line, class'X2AccessVocab'.default.MissionHere);
 	}
 
+	// Chosen territory, under the pin's own gate (UIStrategyMapItem_Region.UpdateFlyoverText): the
+	// Chosen icon and the bracketed class name are drawn only once that Chosen has met XCOM, is not
+	// defeated, and the region is contacted. The text is the game's own.
+	Chosen = Region.GetControllingChosen();
+	if (Chosen != none && Chosen.bMetXCom && !Chosen.bDefeated && Region.HaveMadeContact())
+	{
+		Line = Join(Line, Region.GetChosenRegionText());
+	}
+
 	return Line;
 }
 
@@ -1007,6 +1204,7 @@ private function array<AccessGeoEntry> BuildMissions(bool bFacilities)
 		}
 
 		Entry.Key = Mission.ObjectID;
+		Entry.Lead = EntryLead(Mission);
 		// The objective line is what the mission IS ("Расследовать секретный объект"); the tooltip
 		// title is the mission-source pin label the tray shows, and stands in when a mission
 		// carries no objective text of its own.
@@ -1074,6 +1272,7 @@ private function array<AccessGeoEntry> BuildScanSites()
 		}
 
 		Entry.Key = Site.ObjectID;
+		Entry.Lead = EntryLead(Site);
 		Entry.Label = Site.GetUIButtonTooltipTitle();
 		Entry.Detail = Site.GetUIButtonTooltipBody();
 		Entry.Loc = Site.Get2DLocation();

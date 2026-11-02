@@ -2096,6 +2096,24 @@ constexpr int kGeoVerbRelay = 1;
 // ⚠ The one case neither covers is a console command; not worth a per-render outbound call.
 WireCache gGeoActions(kGeoScannerClass, "DescribeRegionActions");
 
+// What KIND of pin a tray entry is and the state its pin draws, from the companion
+// (X2AccessGeoScanner.DescribeEntryLead): "Scan site, Avenger here, scanning", "Mission",
+// "MISSION LOCKED!". Asked at ANNOUNCE time with the pin's own ObjectID, because the Avenger
+// landing or a scan starting changes it while the player is parked on the entry. Empty when the
+// companion cannot answer, which leaves the title alone as it was before.
+std::string GeoEntryLead(int entityId)
+{
+    if (entityId == 0)
+        return std::string();
+    struct {
+        int32_t ObjectID;
+    } params{entityId};
+    std::string result;
+    if (!GameUI::CallCompanion(kGeoScannerClass, "DescribeEntryLead", &params, &result))
+        return std::string();
+    return GameUI::CleanText(result);
+}
+
 // Fire one of the two verbs. The companion re-checks the gate by (region, verb) before acting —
 // the geoscape clock keeps running under this stop, so the region can have changed level between
 // the render that spoke a line and the Enter that acts on it.
@@ -2334,13 +2352,21 @@ std::unique_ptr<GraphRender> BuildGeoscape()
             // "button, 3 of 5" tells a player nothing at all. The pin's own generic localized
             // noun ("RESISTANCE HQ", "POINT OF INTEREST") is the honest last word for that.
             const std::string titleFallback = icon.title.empty() ? icon.pinHeader : icon.title;
+            // The label LEADS with the kind (scan site or mission) and, for a scan site, whether the
+            // Avenger is parked there and scanning; a locked pin leads with the game's locked word.
+            // A scan site named "CONVOY AMBUSH" once read exactly like a mission of that name.
+            const int entityId = icon.entityId;
             vt.Announcements.emplace_back(
-                [handle, titleFallback]() {
+                [handle, titleFallback, entityId]() {
                     GameUI::StrategyMapView live = GameUI::ReadStrategyMap(gScreen);
+                    std::string title = titleFallback;
                     for (const GameUI::TrayIcon& t : live.icons)
-                        if (t.handle == handle)
-                            return t.title.empty() ? titleFallback : t.title;
-                    return titleFallback;
+                        if (t.handle == handle) {
+                            if (!t.title.empty())
+                                title = t.title;
+                            break;
+                        }
+                    return JoinPhrases(GeoEntryLead(entityId), title);
                 },
                 /*live*/ false, AnnouncementKinds::Label);
 
