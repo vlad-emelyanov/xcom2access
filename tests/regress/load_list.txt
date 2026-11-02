@@ -1,0 +1,13 @@
+# unverified: written from docs and source, never run against the game.
+# Guards: save rows said "unavailable" (docs/accessibility-audit-2026-10-30.md).
+# Assumes the focus starts on the first row and Load Game is one DDown below it.
+# NEVER press A on a save row.
+pad DDown
+expect (?i)load
+pad A
+wait (?i)load|save|mission|turn|no saves 8
+pad DDown
+expect (?i)\w
+absent (?i)unavailable
+pad B
+wait (?i)main menu|new game|load 8

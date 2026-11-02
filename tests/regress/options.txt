@@ -1,0 +1,11 @@
+# unverified: written from docs and source, never run against the game.
+# Assumes Options is two DDown below the first main menu row.
+pad DDown
+pad DDown
+expect (?i)option|setting
+pad A
+wait (?i)option|setting|audio|video|graphics|gameplay|interface 8
+pad DDown
+expect (?i)\w
+pad B
+wait (?i)main menu|new game|option 8
