@@ -2968,7 +2968,14 @@ const std::vector<WireRecord>& FetchSkyrangerArrivesWords()
 {
     static std::vector<WireRecord> lastGood;
     static void* lastScreen = nullptr;
+    static unsigned lastEpoch = 0;
     const std::vector<WireRecord>& fresh = gSkyrangerArrivesWords.Get({gScreen});
+    // Detach() invalidates every wire cache, which also drops the kept words: a new screen landing
+    // on a freed address must never voice the previous mission's text.
+    if (lastEpoch != WireCache::Epoch()) {
+        lastEpoch = WireCache::Epoch();
+        lastScreen = nullptr;
+    }
     if (lastScreen != static_cast<void*>(gScreen)) {
         lastGood.clear();
         lastScreen = gScreen;

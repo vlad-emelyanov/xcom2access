@@ -389,6 +389,23 @@ TEST(MoveToFirstActivatableFindsButtonsWithoutActivating)
     CHECK_FALSE(n.MoveToFirstActivatable().Moved);
 }
 
+TEST(MoveToFirstActivatableWorksWithoutStops)
+{
+    GraphState state;
+    KeyGraph g(
+        []()
+        {
+            NodeVtable btn = Vt("B");
+            btn.OnActivate = []() {};
+            return GraphBuilder().AddItem(Id("l"), Vt("L")).AddItem(Id("b"), std::move(btn)).Build();
+        },
+        &state);
+    g.Focus(Id("l"));
+    MoveResult r = g.MoveToFirstActivatable();
+    CHECK(r.Moved);
+    CHECK_EQ(Id("b"), r.To->Id);
+}
+
 TEST(RegionJumpsWithinStop)
 {
     GraphState state;

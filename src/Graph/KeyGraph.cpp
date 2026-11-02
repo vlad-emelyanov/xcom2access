@@ -403,6 +403,15 @@ MoveResult KeyGraph::MoveToFirstActivatable()
                 return result;
             }
     }
+    // Stop-less graphs, and nodes outside every stop in a mixed one: first pressable in order.
+    for (GraphNode* n : _current->Order)
+        if (n->StopKey.empty() && IsPressable(n))
+        {
+            SetCurrent(n);
+            result.To = n;
+            result.Moved = true;
+            return result;
+        }
     return result;
 }
 
