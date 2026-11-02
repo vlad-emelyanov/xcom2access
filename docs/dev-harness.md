@@ -207,6 +207,37 @@ speech goes quiet. Exit 5 means the process is gone or the frame pump has stoppe
 player choosing Exit to Desktop. `key` refuses the keys that are JAWS commands. ⚠ It never tests
 what a screen reader said: `/speech` is what the mod handed over, whichever backend took it.
 
+## Speech regression runner
+
+`tools/regress.ps1 [scenario ...]` replays the scripts in `tests/regress/*.txt` through `xctl.ps1`
+against a game that is already up at the main menu (`-Start` launches it first), and checks the
+speech. No scenario name = every file not tagged `tag slow`. `-DryRun` parses the scenarios and
+prints their steps without touching the game. Exit 0 pass, 1 a scenario or the audit failed, 5 the
+game crashed or hung. It never loads a save: a scenario may open the Load Game list and step through
+it, never press A on a row.
+
+One step per line, `#` starts a comment line:
+
+| Step | Meaning |
+|---|---|
+| `tag slow` | header: left out of the default run |
+| `pad A,DDown` / `key Down Enter` | press; the speech it caused becomes "the speech so far" |
+| `expect <regex>` | some line of that speech matches |
+| `absent <regex>` | no line of that speech matches |
+| `screen <regex>` | `/status` matches |
+| `wait <regex> [seconds]` | that speech, or later speech, matches (default 10 s) |
+
+The first failed step fails the scenario, printing the step, the regex and the `SR>` lines heard;
+the runner carries on with the next. After the last scenario it audits every line spoken in the
+run: any double space or unresolved markup (`<tag`, `%x`, `XGParam`) fails the run, and the ten most
+common line shapes (digits folded to `N`) are printed, so a collapsed distribution is visible at a
+glance (CLAUDE.md, the distribution rule).
+
+Adding a scenario: copy a file in `tests/regress/`, end it back on the main menu, and write it with
+loose regexes. A scenario earns its place by guarding a bug that really happened or a step of the
+player's journey. The default set stays under 3 minutes with the game up; anything slower gets
+`tag slow`. A scenario marked `# unverified` has not yet been run against the game.
+
 The dev server makes a session drivable end to end from outside: `/speech` is exactly what the screen
 reader was handed (poll with the cursor), `/status` is the gate + screen stack, and
 `tools/send-game-keys.ps1` injects scancode-level keys (SendInput with KEYEVENTF_SCANCODE — WScript

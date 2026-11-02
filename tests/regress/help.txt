@@ -1,0 +1,5 @@
+# unverified: written from docs and source, never run against the game.
+# The ? key is Shift+Slash in /input. Whether xctl passes the + through the URL intact is untested.
+key Shift+Slash
+expect (?i)help|menu|navigate|arrow|press
+absent (?i)XGParam|unavailable|no help|nothing
