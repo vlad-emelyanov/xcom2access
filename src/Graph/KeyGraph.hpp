@@ -172,6 +172,14 @@ public:
     /// Run the focused control's primary activation. False = it has none.
     bool Activate();
 
+    /// Enter on a node with no activation: move focus (NEVER activate) to the first node that has
+    /// one (or declares an Enabled-kind part: a greyed button the player should hear), searching the
+    /// FOLLOWING stops in order, wrapping, and the focused node's own stop last.
+    /// A stop landing is not used: the node is the first activatable one in the stop's order, so a
+    /// player pointed at a button is pointed at a button. Not moved = nothing in the graph can be
+    /// activated (or the focused node already can).
+    MoveResult MoveToFirstActivatable();
+
     /// Run the focused control's secondary activation. False = it has none.
     bool Secondary();
 

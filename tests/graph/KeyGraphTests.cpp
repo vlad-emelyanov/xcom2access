@@ -337,6 +337,58 @@ TEST(StopCyclingRemembersPositionPerStop)
     CHECK_EQ(Id("b2"), r.To->Id);
 }
 
+TEST(MoveToFirstActivatableFindsButtonsWithoutActivating)
+{
+    int fired = 0;
+    auto button = [&](const std::string& l)
+    {
+        NodeVtable vt = Vt(l);
+        vt.OnActivate = [&fired]() { fired++; };
+        return vt;
+    };
+    GraphState state;
+    KeyGraph g(
+        [&]()
+        {
+            return GraphBuilder()
+                .AddItem(Id("l1"), Vt("L1")).AddItem(Id("l2"), Vt("L2"))
+                .BeginStop()
+                .AddItem(Id("b1"), button("B1")).AddItem(Id("b2"), button("B2"))
+                .Build();
+        },
+        &state);
+
+    MoveResult r = g.MoveToFirstActivatable();
+    CHECK(r.Moved);
+    CHECK_EQ(Id("b1"), r.To->Id);
+    CHECK_EQ(0, fired); // moved, never activated
+
+    r = g.MoveToFirstActivatable(); // already on a button: nothing to do
+    CHECK_FALSE(r.Moved);
+
+    // From the last stop with no handler there, the search wraps to the earlier stop.
+    GraphState state2;
+    KeyGraph w(
+        [&]()
+        {
+            return GraphBuilder()
+                .AddItem(Id("a1"), button("A1"))
+                .BeginStop()
+                .AddItem(Id("l1"), Vt("L1"))
+                .Build();
+        },
+        &state2);
+    w.Focus(Id("l1"));
+    r = w.MoveToFirstActivatable();
+    CHECK(r.Moved);
+    CHECK_EQ(Id("a1"), r.To->Id);
+
+    // No handler anywhere: stays put.
+    GraphState state3;
+    KeyGraph n = Menu(state3, {"x", "y"});
+    CHECK_FALSE(n.MoveToFirstActivatable().Moved);
+}
+
 TEST(RegionJumpsWithinStop)
 {
     GraphState state;
