@@ -68,29 +68,30 @@ static function AppendComma(out string Result, string Part)
 }
 
 // True when Value already says the name in Label, so a banner that draws a name twice is spoken
-// once. The game's banners label a unit by its rank-and-name and then put the plain full name inside
-// the message ("Col. Juanita Marquez" over "Juanita Marquez is burning."), so the test also tries
-// each tail of Label that starts after a space. A tail shorter than three characters proves nothing
-// and is not tried. This is WITHIN one banner's three fields, never between two events.
+// once. Deliberately narrow, because dropping a real alert is the worst failure here and a doubled
+// name is only noise: it matches the FULL label, or the label with a leading rank token removed
+// (a first word ending in a full stop, "Col."), the shape of a unit's rank-and-name over its plain
+// full name ("Col. Juanita Marquez" over "Juanita Marquez is burning."). A label with no rank token
+// is matched whole only, so "Reinforcements Incoming" is never cut by a value that says "Incoming".
+// This is WITHIN one banner's fields, never between two events.
 static function bool TextRepeatsName(string Value, string Label)
 {
-	local string Tail, Haystack;
+	local string Stripped, Haystack;
 	local int At;
 
 	if (Label == "" || Value == "")
 		return false;
 
 	Haystack = Caps(Value);
-	Tail = Caps(Label);
-	while (Len(Tail) >= 3)
-	{
-		if (InStr(Haystack, Tail) != INDEX_NONE)
-			return true;
+	if (InStr(Haystack, Caps(Label)) != INDEX_NONE)
+		return true;
 
-		At = InStr(Tail, " ");
-		if (At == INDEX_NONE)
-			return false;
-		Tail = Mid(Tail, At + 1);
+	At = InStr(Label, " ");
+	if (At > 1 && Mid(Label, At - 1, 1) == ".")
+	{
+		Stripped = Mid(Label, At + 1);
+		if (Len(Stripped) >= 3 && InStr(Haystack, Caps(Stripped)) != INDEX_NONE)
+			return true;
 	}
 
 	return false;

@@ -369,13 +369,27 @@ static function EventListenerReturn OnAbilityActivatedLate(Object EventData, Obj
 // only for a context whose InterruptionHistoryIndex is -1, the first state of an interrupt chain,
 // and visualizes the LAST state of the chain through it; a Resume state (InterruptionHistoryIndex
 // set) owns no block at all. So an interrupted ability is one root, however many states it has.
+//
+// InterruptionHistoryIndex names the state a Resume state resumes, which after a double
+// interruption is itself a later link, not the chain's first. So the walk goes back until the index
+// is -1, the same loop the game uses (X2Action_Move), with a hop bound against a malformed chain.
 static function int AbilityRoot(XComGameState GameState, XComGameStateContext_Ability AbilityContext)
 {
-	if (AbilityContext != none && AbilityContext.InterruptionStatus == eInterruptionStatus_Resume
-		&& AbilityContext.InterruptionHistoryIndex >= 0)
-		return AbilityContext.InterruptionHistoryIndex;
+	local XComGameState Link;
+	local int Root, Hops;
 
-	return GameState.HistoryIndex;
+	Root = GameState.HistoryIndex;
+	while (AbilityContext != none && AbilityContext.InterruptionHistoryIndex >= 0 && Hops < 16)
+	{
+		Root = AbilityContext.InterruptionHistoryIndex;
+		Link = `XCOMHISTORY.GetGameStateFromHistory(Root);
+		if (Link == none)
+			break;
+		AbilityContext = XComGameStateContext_Ability(Link.GetContext());
+		Hops++;
+	}
+
+	return Root;
 }
 
 // Speak the action line of the ability this state belongs to, unless it has been spoken already.
@@ -528,7 +542,9 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	if (bRolls && TargetUnit != none)
 		Line = Line $ "," @ HitResultWord(Resolved.ResultContext.HitResult);
 
-	Targets = MultiTargetNames(AbilityContext, Resolved, SourceUnit, bRolls);
+	// One "at" clause: a primary target already made it, so victims are appended only for a burst.
+	if (TargetUnit == none)
+		Targets = MultiTargetNames(AbilityContext, Resolved, SourceUnit, bRolls);
 	if (Targets != "")
 		Line = Line @ class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.AbilityAtTarget, Targets);
 
@@ -840,6 +856,7 @@ static function EventListenerReturn OnSquadConcealmentBroken(Object EventData, O
 static function EventListenerReturn OnUnitConcealmentBroken(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local XComGameState_Unit Unit;
+	local int FocusID;
 
 	Unit = XComGameState_Unit(EventData);
 	if (Unit == none || !Unit.IsFriendlyToLocalPlayer())
@@ -852,7 +869,9 @@ static function EventListenerReturn OnUnitConcealmentBroken(Object EventData, Ob
 	// instigator. An empty name is silence too, never a line with a hole in it.
 	if (!IsPlayerSoldierUnit(Unit) || UnitName(Unit) == "")
 		return ELR_NoInterrupt;
-	if (IsSquadConcealmentChange(GameState) && ConcealmentFocusUnitID(GameState) != Unit.ObjectID)
+	// A focus of 0 means no unit's flag flipped to name an instigator: mute nobody then.
+	FocusID = ConcealmentFocusUnitID(GameState);
+	if (IsSquadConcealmentChange(GameState) && FocusID != 0 && FocusID != Unit.ObjectID)
 		return ELR_NoInterrupt;
 
 	class'X2AccessNarrator'.static.Alert(class'X2AccessVocab'.static.FillS(
