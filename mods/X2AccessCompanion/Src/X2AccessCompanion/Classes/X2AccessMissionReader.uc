@@ -462,9 +462,9 @@ private function PushButtons(UIMission Screen)
 	{
 		// Button1-3 SELECT one of the 1-3 guerrilla ops (mouse-only in vanilla — parity, recon
 		// §3); their SetText'd labels name each site. ConfirmButton launches the selected one.
-		PushButton(BTN_BUTTON1, ButtonText(Screen.Button1));
-		PushButton(BTN_BUTTON2, ButtonText(Screen.Button2));
-		PushButton(BTN_BUTTON3, ButtonText(Screen.Button3));
+		PushButton(BTN_BUTTON1, GOpsCardText(UIMission_GOps(Screen), 0, ButtonText(Screen.Button1)));
+		PushButton(BTN_BUTTON2, GOpsCardText(UIMission_GOps(Screen), 1, ButtonText(Screen.Button2)));
+		PushButton(BTN_BUTTON3, GOpsCardText(UIMission_GOps(Screen), 2, ButtonText(Screen.Button3)));
 		if (IsLive(Screen.ConfirmButton))
 			PushButton(BTN_CONFIRM, FirstNonEmpty(ButtonText(Screen.ConfirmButton),
 				class'UIUtilities_Text'.default.m_strGenericConfirm));
@@ -486,6 +486,50 @@ private function PushButtons(UIMission Screen)
 	// The locked blade's only way out. SetText'd (m_strBack) by every class that spawns it.
 	if (IsLive(Screen.LockedButton))
 		PushButton(BTN_LOCKED, FirstNonEmpty(ButtonText(Screen.LockedButton), Screen.m_strBack));
+}
+
+// One guerrilla op selector read as the card it stands for. The blade below the selectors draws
+// only the SELECTED op, and a selector switches that op in place, so a blind player on a selector
+// would hear the region alone and have to commit to each op to learn what it is. Everything here
+// is what that op's blade draws (BuildMissionPanel): the operation name, objective, difficulty,
+// reward and the dark event it counters, taken from the same getters the blade runs but over this
+// op rather than MissionRef. Region first (the selector label), then the drawn fields. An empty
+// field is dropped, exactly as the blade draws no row for it.
+private function string GOpsCardText(UIMission_GOps Screen, int Idx, string RegionLabel)
+{
+	local XComGameState_MissionSite Mission;
+	local GeneratedMissionData MissionData;
+	local string Line;
+
+	if (RegionLabel == "" || Screen == none || Idx >= Screen.arrMissions.Length)
+		return RegionLabel;
+
+	Mission = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(Screen.arrMissions[Idx].ObjectID));
+	if (Mission == none)
+		return RegionLabel;
+
+	Line = "";
+	class'X2AccessHelper'.static.AppendComma(Line, RegionLabel);
+
+	MissionData = class'UIUtilities_Strategy'.static.GetXComHQ().GetGeneratedMissionData(Mission.ObjectID);
+	class'X2AccessHelper'.static.AppendComma(Line, MissionData.BattleOpName);
+	class'X2AccessHelper'.static.AppendComma(Line, Mission.GetMissionObjectiveText());
+	if (Mission.GetMissionDifficultyLabel() != "")
+	{
+		class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strMissionDifficulty);
+		class'X2AccessHelper'.static.AppendComma(Line, Caps(Mission.GetMissionDifficultyLabel()));
+	}
+	if (Mission.GetRewardAmountString() != "")
+	{
+		class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strReward);
+		class'X2AccessHelper'.static.AppendComma(Line, Mission.GetRewardAmountString());
+	}
+	if (Mission.HasDarkEvent())
+	{
+		class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strDarkEventLabel);
+		class'X2AccessHelper'.static.AppendComma(Line, Mission.GetDarkEvent().GetDisplayName());
+	}
+	return Line;
 }
 
 // Fire one button's own click path. Called by native from the recipe's activate handler (game
