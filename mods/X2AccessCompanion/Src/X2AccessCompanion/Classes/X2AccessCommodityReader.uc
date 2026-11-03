@@ -225,6 +225,7 @@ private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, o
 {
 	local UISimpleCommodityScreen Simple;
 	local UIInventory_BuildItems Build;
+	local XComGameState_Tech TechState;
 	local string Cost, TimeLabel;
 	local int Hours;
 
@@ -267,6 +268,13 @@ private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, o
 	if (!Screen.bUseSimpleCard && Row.ItemComodity.bTech && UIResearchArchives(Screen) == none)
 	{
 		AddField(Rec, "research", "1");
+		// The bare project name for the outcome line. The row title is the name with the status
+		// tags ConvertTechsToCommodities appends (paused, instant, breakthrough, inspired), which
+		// belong on the row and not in "Research started". The row retains the tech ref the screen
+		// built it from.
+		TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Row.ItemRef.ObjectID));
+		if (TechState != none)
+			AddField(Rec, "tech", TechState.GetDisplayName());
 		AddField(Rec, "cost", FormatReq(Cost));
 		AddField(Rec, "time", ResearchTime(Screen, Row, TimeLabel));
 	}

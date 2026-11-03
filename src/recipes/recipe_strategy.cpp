@@ -4219,6 +4219,18 @@ void PolicySelectCard(int column, int slot)
         // slotted card back to the hand.
         TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
     }
+    // A slotted card pressed with another card held: the held card took its slot and the card
+    // that was there moved — back to the hand, or into the held card's old slot on a swap. The
+    // game does it with no word (live: Guardian Angels vanished into the hand), so say where it
+    // went, after the Placed line that explains why.
+    if (column >= 0 && target && target->cardId != 0 && target->cardId != heldId
+        && !targetName.empty()) {
+        const GameUI::PolicyCard* displaced = FindLivePolicyCardById(after, target->cardId);
+        if (displaced && displaced->column < 0)
+            TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, targetName));
+        else if (displaced && (displaced->column != column || displaced->slot != slot))
+            TTS::Speak(PolicyPlacedLine(words, targetName, displaced->column, displaced->slot));
+    }
 }
 
 // Backspace on a slotted card: take it back out. Said when the slot no longer holds it.

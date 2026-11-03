@@ -169,6 +169,13 @@ hologlobe.
 Readers in `game_ui_avenger.cpp` ("the rest of the HUD"); no companion class — three panels
 retain their words in script, the strip and the date come through the capture.
 
+- ⛔ **A shortcut-button activation that rebuilds the HUD out from under the pressed node is
+  silent** (`Recipe::quietActivationPrefix = "ahud/sc/"`). A on a shortcut button hides the bar
+  while the room opens, the kernel's fallback parked focus on the last dark event, and every press
+  read *"ACTIVE DARK EVENTS, Signal Jamming"* first. The navigator now stays quiet for up to 3 s
+  and puts focus back on the pressed node (with write-back) if it returns; any player action
+  (move, press, Tab, Escape) ends the window, and a window that runs out with the layer still
+  attached and focus elsewhere speaks the landing then.
 - ⛔ **This does NOT revoke the ant farm's narrate-only ruling — it is how the two coexist.**
   The rule forbids taking the ARROWS (the room name is set under `if( bIsFocused )`, and the
   camera swoop and highlight box ride the game's own navigator). An ambient recipe takes
