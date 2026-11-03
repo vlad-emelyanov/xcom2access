@@ -182,6 +182,14 @@ private function PollEventNotices()
 		if (Line == "")
 			continue;
 
+		// The status banners also draw a CAPTION ("Unconscious") above a sentence that says the same
+		// word ("Lisa Hughes is unconscious."), and speaking both read the status twice. The game's
+		// own sentence wins; the caption stays whenever the sentence does not contain it, so a
+		// caption that adds a fact is never lost.
+		if (Notices.Notices[i].Value != ""
+			&& InStr(Caps(Notices.Notices[i].Value), Caps(Line)) != INDEX_NONE)
+			Line = "";
+
 		// A banner carries a subtitle and a value the plain notice does not — "REINFORCEMENTS"
 		// with its count, say — and dropping them would lose the number, which is the part that
 		// decides what a player does next.

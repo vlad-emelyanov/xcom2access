@@ -111,12 +111,16 @@ function DrainNarration()
 	default.PendingCount = 0;
 }
 
-// Throw away anything queued. Native calls this when the tactical layer goes away, so lines from
-// a finished mission cannot be spoken over the mission summary.
+// Throw away anything queued. Native calls this when the fight is over (the mission ending or its
+// summary appearing), so lines from a finished mission cannot be spoken over the summary. What was
+// thrown away goes back to native in NativeResult, so the discard can be logged loudly with the
+// first line lost. The ability claims go with the lines: a root whose action line was discarded
+// here must not silence the same ability's later damage handler.
 function ClearNarration()
 {
+	NativeResult = default.PendingText;
 	default.PendingText = "";
 	default.PendingCount = 0;
 	default.DroppedCount = 0;
-	NativeResult = "";
+	class'X2AccessTacticalEvents'.static.ForgetAbilityRoots();
 }

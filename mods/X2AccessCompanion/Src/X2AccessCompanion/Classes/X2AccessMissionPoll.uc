@@ -70,12 +70,18 @@ var config float TurnBriefStartTime;
 // it is not waiting. See HoldFirstTurnSelection.
 var config float FirstTurnHoldStart;
 
+// Real time since the rules first sat in the unit-actions phase with the visualizer idle while that
+// same readout was still waiting; 0 while they have not. The wait limit runs from here, so a long
+// opening cinematic cannot use it up before the deal could even have happened.
+var config float FirstTurnIdleStart;
+
 const MEMO_SEP = "~|~";
 const MEMO_EQ = "~=~";
 const BRIEF_WAIT_LIMIT = 30;
 const TURN_BRIEF_WAIT_LIMIT = 50;
 const TURN_BRIEF_REAL_LIMIT = 60.0;
-const FIRST_TURN_HOLD_LIMIT = 8.0;
+const FIRST_TURN_HOLD_LIMIT = 8.0;       // idle seconds to wait for the deal before speaking anyway
+const FIRST_TURN_HOLD_OUTER = 90.0;      // hard ceiling from the first held poll, deal or no deal
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -170,6 +176,7 @@ static function EndSession()
 	default.bBriefWanted = false;
 	default.TurnBriefWaits = 0;
 	default.FirstTurnHoldStart = 0;
+	default.FirstTurnIdleStart = 0;
 	class'X2AccessTacticalEvents'.static.ResetTurnBanner();
 	class'X2AccessTacticalEvents'.static.ResetSpawnNarration();
 	class'X2AccessTacticalEvents'.static.ResetSightings();
@@ -259,7 +266,7 @@ static function ArmTurnBrief(int PlayerID)
 // (eGameRule_UnitGroupTurnBegin, built by SetupUnitActionsForGroupTurnBegin) is the one that deals
 // the turn's points: NumAllActionPoints is NOT a usable signal on its own, because nothing clears a
 // soldier's points at the end of a turn, so last turn's leftovers would read as a fresh deal.
-static function bool GroupTurnBeginSubmitted()
+static function bool GroupTurnBeginSubmitted(int AfterIndex)
 {
 	local XComGameStateHistory History;
 	local XComGameState FrameState;
@@ -268,7 +275,7 @@ static function bool GroupTurnBeginSubmitted()
 	local int i;
 
 	History = `XCOMHISTORY;
-	for (i = History.GetCurrentHistoryIndex(); i > default.TurnBriefIndex; i--)
+	for (i = History.GetCurrentHistoryIndex(); i > AfterIndex; i--)
 	{
 		FrameState = History.GetGameStateFromHistory(i);
 		if (FrameState == none)
@@ -347,7 +354,7 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 		return;
 	}
 
-	bDealt = GroupTurnBeginSubmitted();
+	bDealt = GroupTurnBeginSubmitted(default.TurnBriefIndex);
 	if (!bDealt && default.TurnBriefWaits < TURN_BRIEF_WAIT_LIMIT)
 	{
 		default.TurnBriefWaits = default.TurnBriefWaits + 1;
@@ -366,7 +373,7 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 // trigger (the selection line, the I key) stands down inside it and takes up what it would have said
 // when the window closes, instead of reading a stale count and hearing "Done" for a soldier who is
 // about to be dealt two actions. The window closes on the same condition the brief itself waits for
-// (GroupTurnBeginSubmitted), plus its own wait limit.
+// (GroupTurnBeginSubmitted with the arming index), plus its own wait limit.
 static function bool TurnBriefPending()
 {
 	return default.bTurnBriefPending;
@@ -374,20 +381,31 @@ static function bool TurnBriefPending()
 
 // The mission's FIRST turn arms no brief (ArmTurnBrief skips it), so TurnBriefPending is false while
 // the opening selection is read, and the selected soldier then has no action points yet: the readout
-// said No actions left. Hold the selection line until the rules are in the unit-actions phase with
-// the visualizer idle, which is after the opening deal, or until FIRST_TURN_HOLD_LIMIT real seconds
-// have passed (a first turn on which nobody can act is then spoken as it is). Only a unit with no
-// points on its player's first turn is ever held, so every later selection is unaffected.
+// said No actions left. The first hold waited for the rules to be in the unit-actions phase with the
+// visualizer idle, and that is NOT the moment the points are dealt: BeginInitiativeTurn submits
+// PlayerTurnBegun first (no visualization, so the visualizer goes idle at once) and only then
+// SetupUnitActionsForGroupTurnBegin deals the points, so the hold released in the gap and the first
+// readout still said No actions left. The deal is a SUBMITTED FRAME (eGameRule_UnitGroupTurnBegin for
+// the XCom side), so the hold now lasts until that frame exists, the same test PollTurnBrief uses.
+//
+// Two limits so a first turn on which nobody can act (or a missing frame) is still spoken as it is:
+// FIRST_TURN_HOLD_LIMIT seconds counted only while the rules sit idle in the unit-actions phase (a
+// long opening cinematic must not use the wait up), and FIRST_TURN_HOLD_OUTER from the first held
+// poll whatever the phase. Only a unit with no points on its player's first turn is ever held, so
+// every later selection is unaffected.
 static function bool HoldFirstTurnSelection(XComGameState_Unit UnitState)
 {
 	local XComGameState_Player PlayerState;
 	local X2TacticalGameRuleset Rules;
-	local float Now, Started;
+	local float Now, Started, IdleStarted;
+	local bool bIdle;
 
 	// Taken and cleared up front, so every early return false leaves no stale timestamp; only a
-	// continuing hold writes it back.
+	// continuing hold writes them back.
 	Started = default.FirstTurnHoldStart;
+	IdleStarted = default.FirstTurnIdleStart;
 	default.FirstTurnHoldStart = 0;
+	default.FirstTurnIdleStart = 0;
 
 	if (UnitState == none || UnitState.NumAllActionPoints() > 0)
 		return false;
@@ -396,21 +414,37 @@ static function bool HoldFirstTurnSelection(XComGameState_Unit UnitState)
 	if (PlayerState == none || PlayerState.PlayerTurnCount > 1)
 		return false;
 
-	Rules = `TACTICALRULES;
-	if (Rules != none && Rules.GetStateName() == 'TurnPhase_UnitActions'
-		&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	// The points have been dealt: whatever they are now is the truth, zero included.
+	if (GroupTurnBeginSubmitted(-1))
 		return false;
 
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (Started == 0)
 		Started = Now;
-	else if (Now - Started > FIRST_TURN_HOLD_LIMIT)
+	else if (Now - Started > FIRST_TURN_HOLD_OUTER)
 	{
-		`log("X2Access: first-turn selection hold expired; speaking with no action points", , 'X2Access');
+		`log("X2Access: first-turn selection hold hit its ceiling; speaking with no action points", , 'X2Access');
 		return false;
 	}
 
+	Rules = `TACTICALRULES;
+	bIdle = Rules != none && Rules.GetStateName() == 'TurnPhase_UnitActions'
+		&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy();
+	if (bIdle)
+	{
+		if (IdleStarted == 0)
+			IdleStarted = Now;
+		else if (Now - IdleStarted > FIRST_TURN_HOLD_LIMIT)
+		{
+			`log("X2Access: first-turn selection hold expired; speaking with no action points", , 'X2Access');
+			return false;
+		}
+	}
+	else
+		IdleStarted = 0;
+
 	default.FirstTurnHoldStart = Started;
+	default.FirstTurnIdleStart = IdleStarted;
 	return true;
 }
 

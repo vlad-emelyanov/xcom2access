@@ -224,13 +224,46 @@ void OnTick()
     Flush();
 }
 
-void DropPending()
+void DropPending(const char* why)
 {
+    // Loud by rule: a discarded line reads to a blind player as "nothing happened". Count what is
+    // thrown away on BOTH sides of the bridge and name the first line, so a lost action line shows
+    // up in the log with its text. The companion hands back what it was holding.
+    size_t dropped = 0;
+    std::string first;
     {
         std::lock_guard<std::mutex> lock(sMutex);
+        dropped = sPending.size();
+        if (!sPending.empty())
+            first = sPending.front().text;
         sPending.clear();
     }
-    (void)GameUI::CallCompanion(kNarratorClass, "ClearNarration", nullptr, nullptr);
+
+    std::string held;
+    (void)GameUI::CallCompanion(kNarratorClass, "ClearNarration", nullptr, &held);
+    if (!held.empty()) {
+        const size_t sepLen = strlen(kEntrySep);
+        size_t pos = 0;
+        while (true) {
+            size_t next = held.find(kEntrySep, pos);
+            std::string entry = (next == std::string::npos) ? held.substr(pos)
+                                                            : held.substr(pos, next - pos);
+            if (!entry.empty()) {
+                if (first.empty())
+                    first = entry.substr(1); // past the channel marker
+                ++dropped;
+            }
+            if (next == std::string::npos)
+                break;
+            pos = next + sepLen;
+        }
+    }
+
+    if (dropped)
+        LOG_WARN("Narrator: dropped %zu unspoken line(s) on %s, first \"%s\"", dropped,
+            why ? why : "a context change", first.c_str());
+    else
+        LOG_INFO("Narrator: nothing pending to drop on %s", why ? why : "a context change");
 }
 
 std::vector<Line> History(size_t maxLines)
