@@ -93,6 +93,14 @@ var config int MovedSuppressed;
 // when a mission session ends (X2AccessMissionPoll.EndSession) and set to local on every XCom turn.
 var config int LastTurnBanner;
 
+// The ability memo: "|root|" per ability whose action line has been spoken, so the block-start pass,
+// the block-complete fallback and the damage and death handlers (which each may be the first to
+// reach an ability) say it exactly once. A set and not one slot, because visualization blocks can
+// overlap and a late pass for an earlier ability must still find its claim. The root is the state
+// that OWNS the visualization block (see AbilityRoot). Bounded (ClaimAbilityNarration drops the
+// oldest) and cleared with the sightings when a mission session ends.
+var config string NarratedAbilityRoots;
+
 const BANNER_LOCAL = 0;       // the XCom turn: the game draws NO banner for it
 const BANNER_ALIEN = 1;
 const BANNER_LOST = 2;
@@ -143,6 +151,11 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	// resolving in one burst from interleaving. It is what the game's own HUD does — UIUnitFlagManager
 	// (:55) and UITacticalHUD_Enemies (:68) both take 'AbilityActivated' and 'UnitDied' on Completed.
 	Template.AddCHEvent('AbilityActivated', OnAbilityActivated, ELD_OnVisualizationBlockStarted, 60);
+	// The same event once more at block COMPLETE, as a fallback behind NarratedAbilityRoot. A state
+	// the visualization manager folds into another block (a reaction shot inside the move it
+	// interrupted) may never get its own block-start window, and the shot then went unspoken while
+	// its damage line was heard. The memo makes the second pass silent whenever the first one spoke.
+	Template.AddCHEvent('AbilityActivated', OnAbilityActivatedLate, ELD_OnVisualizationBlockCompleted, 60);
 	Template.AddCHEvent('UnitTakeEffectDamage', OnUnitTakeEffectDamage, ELD_OnVisualizationBlockCompleted, 55);
 	Template.AddCHEvent('UnitDied', OnUnitDied, ELD_OnVisualizationBlockCompleted, 50);
 
@@ -339,38 +352,143 @@ static function ResetTurnBanner()
 
 static function EventListenerReturn OnAbilityActivated(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
-	local string Line;
-
-	if (GameState == none)
-		return ELR_NoInterrupt;
-
-	Line = BuildAbilityLine(XComGameState_Ability(EventData),
-		XComGameStateContext_Ability(GameState.GetContext()));
-
-	if (Line != "")
-		class'X2AccessNarrator'.static.Combat(Line);
+	NarrateAbilityOnce(GameState, XComGameState_Ability(EventData));
 
 	return ELR_NoInterrupt;
+}
+
+static function EventListenerReturn OnAbilityActivatedLate(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	NarrateAbilityOnce(GameState, XComGameState_Ability(EventData));
+
+	return ELR_NoInterrupt;
+}
+
+// The root of the ability chain a game state belongs to: the history index of the state that OWNS
+// the chain's visualization block. XComGameStateContext_Ability.BuildVisualization builds a tree
+// only for a context whose InterruptionHistoryIndex is -1, the first state of an interrupt chain,
+// and visualizes the LAST state of the chain through it; a Resume state (InterruptionHistoryIndex
+// set) owns no block at all. So an interrupted ability is one root, however many states it has.
+//
+// InterruptionHistoryIndex names the state a Resume state resumes, which after a double
+// interruption is itself a later link, not the chain's first. So the walk goes back until the index
+// is -1, the same loop the game uses (X2Action_Move), with a hop bound against a malformed chain.
+static function int AbilityRoot(XComGameState GameState, XComGameStateContext_Ability AbilityContext)
+{
+	local XComGameState Link;
+	local int Root, Hops;
+
+	Root = GameState.HistoryIndex;
+	while (AbilityContext != none && AbilityContext.InterruptionHistoryIndex >= 0 && Hops < 16)
+	{
+		Root = AbilityContext.InterruptionHistoryIndex;
+		Link = `XCOMHISTORY.GetGameStateFromHistory(Root);
+		if (Link == none)
+			break;
+		AbilityContext = XComGameStateContext_Ability(Link.GetContext());
+		Hops++;
+	}
+
+	return Root;
+}
+
+// Speak the action line of the ability this state belongs to, unless it has been spoken already.
+// Called by every handler that may reach an ability first: the block-start pass, the block-complete
+// fallback, and the damage and death outcome handlers, which put the cause ahead of the consequence
+// even when no block-start window was ever delivered. The claim is the chain ROOT, an identity,
+// never the text.
+static function NarrateAbilityOnce(XComGameState GameState, XComGameState_Ability AbilityState)
+{
+	local XComGameStateContext_Ability AbilityContext;
+	local string Line;
+	local int Root;
+
+	if (GameState == none)
+		return;
+
+	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
+	if (AbilityContext == none)
+		return;
+
+	Root = AbilityRoot(GameState, AbilityContext);
+	if (WasAbilityNarrated(Root))
+		return;
+
+	if (AbilityState == none)
+		AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.AbilityRef.ObjectID));
+
+	Line = BuildAbilityLine(AbilityState, AbilityContext, true);
+	if (Line == "")
+		return;
+
+	ClaimAbilityNarration(Root);
+	class'X2AccessNarrator'.static.Combat(Line);
+}
+
+static function bool WasAbilityNarrated(int Root)
+{
+	return InStr(default.NarratedAbilityRoots, "|" $ string(Root) $ "|") != INDEX_NONE;
+}
+
+// Pipes on both sides of every id, for the reason ClaimDamageNarration gives. The oldest claim is
+// dropped past a few dozen so the memo stays small over a long mission.
+static function ClaimAbilityNarration(int Root)
+{
+	local int At;
+
+	default.NarratedAbilityRoots = default.NarratedAbilityRoots $ (default.NarratedAbilityRoots == "" ? "|" : "")
+		$ string(Root) $ "|";
+
+	if (Len(default.NarratedAbilityRoots) > 240)
+	{
+		At = InStr(Mid(default.NarratedAbilityRoots, 1), "|");
+		default.NarratedAbilityRoots = Mid(default.NarratedAbilityRoots, At + 2);
+		if (Left(default.NarratedAbilityRoots, 1) != "|")
+			default.NarratedAbilityRoots = "|" $ default.NarratedAbilityRoots;
+	}
 }
 
 // The spoken form of one ability activation, or "" when it is not worth a line. Shared with the
 // REPLAY narrator (X2AccessReplayNarration), which has no event to hand it and must reach the same
 // words from a history frame — so everything here is derived from the context and the history,
 // never from the event's payload.
-static function string BuildAbilityLine(XComGameState_Ability AbilityState, XComGameStateContext_Ability AbilityContext)
+//
+// bLive is true on the event path and false on the replay path. They differ in exactly one thing,
+// the Interrupt pass. A replay walks every frame and meets the Resume state of an interrupted
+// ability, which carries the result, so it skips the Interrupt frame. A live listener meets the
+// Interrupt state FIRST, and that is the state that owns the visualization block; the Resume state
+// owns none and its block-start window never comes (read from the visualization builder, not yet
+// confirmed by a live run). So live, the Interrupt pass of a chain's first state speaks, and takes
+// its hit result from the last state of the chain.
+static function string BuildAbilityLine(XComGameState_Ability AbilityState, XComGameStateContext_Ability AbilityContext,
+	optional bool bLive)
 {
-	local XComGameState_Unit SourceUnit, TargetUnit;
+	local XComGameState_Unit SourceUnit, TargetUnit, MultiUnit;
 	local X2AbilityTemplate AbilityTemplate;
-	local string Line, AbilityName;
+	local XComGameStateContext_Ability Resolved;
+	local XComGameState ChainEnd;
+	local string Line, AbilityName, Targets;
+	local bool bRolls, bAnyNarratable;
+	local int i;
 
 	if (AbilityState == none || AbilityContext == none)
 		return "";
 
-	// The game re-triggers AbilityActivated for every interrupt step (that is how overwatch gets
-	// its chance to break in), so the un-interrupted pass is the only one that describes what
-	// actually resolved.
+	Resolved = AbilityContext;
 	if (AbilityContext.InterruptionStatus == eInterruptionStatus_Interrupt)
-		return "";
+	{
+		if (!bLive || AbilityContext.InterruptionHistoryIndex != -1)
+			return "";
+
+		ChainEnd = AbilityContext.GetLastStateInInterruptChain();
+		if (ChainEnd != none)
+			Resolved = XComGameStateContext_Ability(ChainEnd.GetContext());
+
+		// The chain has not resolved (no state after the interruption): the hit result would be the
+		// context's empty default, which reads as a hit. Say nothing rather than the wrong thing.
+		if (Resolved == none || Resolved.InterruptionStatus == eInterruptionStatus_Interrupt)
+			return "";
+	}
 
 	AbilityTemplate = AbilityState.GetMyTemplate();
 	if (AbilityTemplate == none || AbilityTemplate.bIsPassive)
@@ -392,7 +510,14 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 
 	TargetUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.PrimaryTarget.ObjectID));
 
-	if (!IsNarratable(SourceUnit) && !IsNarratable(TargetUnit))
+	// A burst (flamethrower, grenade, cone) has no primary target: its victims are the multi targets.
+	bAnyNarratable = IsNarratable(SourceUnit) || IsNarratable(TargetUnit);
+	for (i = 0; i < AbilityContext.InputContext.MultiTargets.Length && !bAnyNarratable; i++)
+	{
+		MultiUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.MultiTargets[i].ObjectID));
+		bAnyNarratable = IsNarratable(MultiUnit);
+	}
+	if (!bAnyNarratable)
 		return "";
 
 	// An ability with no localized name is one the game never names to anyone — the Chosen's
@@ -402,6 +527,8 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	if (AbilityName == "")
 		return "";
 
+	bRolls = RollsToHit(AbilityTemplate);
+
 	Line = UnitName(SourceUnit) $ ": " $ AbilityName;
 
 	if (TargetUnit != none && TargetUnit.ObjectID != SourceUnit.ObjectID)
@@ -410,10 +537,52 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 
 	// Only abilities that actually roll get a result word. Grenades, heals and overwatch use the
 	// DeadEye calc and always "hit"; saying so would be noise a sighted player is not shown either.
-	if (RollsToHit(AbilityTemplate))
-		Line = Line $ "," @ HitResultWord(AbilityContext.ResultContext.HitResult);
+	// A burst has no primary roll (its result would be the empty default, which reads as a hit),
+	// so its words are spoken per victim.
+	if (bRolls && TargetUnit != none)
+		Line = Line $ "," @ HitResultWord(Resolved.ResultContext.HitResult);
+
+	// One "at" clause: a primary target already made it, so victims are appended only for a burst.
+	if (TargetUnit == none)
+		Targets = MultiTargetNames(AbilityContext, Resolved, SourceUnit, bRolls);
+	if (Targets != "")
+		Line = Line @ class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.AbilityAtTarget, Targets);
 
 	return Line $ ".";
+}
+
+// The victims of a burst, each under the name the other lines use, and each with its own result word
+// when the ability rolls. Fog parity: a unit the squad cannot see is left out, unless the squad's
+// own unit caused it, because the game shows the player what their own attack did. The source unit
+// is never its own victim.
+static function string MultiTargetNames(XComGameStateContext_Ability InputOwner, XComGameStateContext_Ability ResultOwner,
+	XComGameState_Unit SourceUnit, bool bRolls)
+{
+	local XComGameState_Unit Victim;
+	local string Result, Part;
+	local bool bOurs;
+	local int i;
+
+	bOurs = SourceUnit.IsFriendlyToLocalPlayer();
+
+	for (i = 0; i < InputOwner.InputContext.MultiTargets.Length; i++)
+	{
+		Victim = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(InputOwner.InputContext.MultiTargets[i].ObjectID));
+		if (Victim == none || Victim.ObjectID == SourceUnit.ObjectID)
+			continue;
+		if (!bOurs && !IsNarratable(Victim))
+			continue;
+
+		Part = UnitName(Victim);
+		if (Part == "")
+			continue;
+		if (bRolls && i < ResultOwner.ResultContext.MultiTargetHitResults.Length)
+			Part = Part @ HitResultWord(ResultOwner.ResultContext.MultiTargetHitResults[i]);
+
+		class'X2AccessHelper'.static.AppendComma(Result, Part);
+	}
+
+	return Result;
 }
 
 // ---------------------------------------------------------------------------
@@ -450,7 +619,11 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 
 	Line = BuildDamageLine(Unit, GameState.GetContext());
 	if (Line != "")
+	{
+		// Cause before consequence even when the action's own window never arrived.
+		NarrateAbilityOnce(GameState, none);
 		class'X2AccessNarrator'.static.Combat(Line);
+	}
 
 	return ELR_NoInterrupt;
 }
@@ -581,6 +754,7 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	if (GameState == none)
 		return ELR_NoInterrupt;
 
+	NarrateAbilityOnce(GameState, none);
 	NarrateDeath(XComGameState_Unit(EventData), GameState.GetContext(), GameState, true);
 
 	return ELR_NoInterrupt;
@@ -682,15 +856,67 @@ static function EventListenerReturn OnSquadConcealmentBroken(Object EventData, O
 static function EventListenerReturn OnUnitConcealmentBroken(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local XComGameState_Unit Unit;
+	local int FocusID;
 
 	Unit = XComGameState_Unit(EventData);
 	if (Unit == none || !Unit.IsFriendlyToLocalPlayer())
+		return ELR_NoInterrupt;
+
+	// A breaking squad changes EVERY unit the player controls, a GREMLIN included, and each one
+	// fires this event (XComGameState_Unit.BreakConcealmentNewGameState). The game draws no flyover
+	// for a cosmetic unit (BuildVisualizationForConcealmentChanged skips bIsCosmetic) and gives a
+	// squad event one instigator flyover, so: no cosmetic unit, and inside a squad change only the
+	// instigator. An empty name is silence too, never a line with a hole in it.
+	if (!IsPlayerSoldierUnit(Unit) || UnitName(Unit) == "")
+		return ELR_NoInterrupt;
+	// A focus of 0 means no unit's flag flipped to name an instigator: mute nobody then.
+	FocusID = ConcealmentFocusUnitID(GameState);
+	if (IsSquadConcealmentChange(GameState) && FocusID != 0 && FocusID != Unit.ObjectID)
 		return ELR_NoInterrupt;
 
 	class'X2AccessNarrator'.static.Alert(class'X2AccessVocab'.static.FillS(
 		class'X2AccessVocab'.default.UnitRevealed, UnitName(Unit)));
 
 	return ELR_NoInterrupt;
+}
+
+// Not a cosmetic unit (a GREMLIN): the units the game draws a flag and a flyover for.
+static function bool IsPlayerSoldierUnit(XComGameState_Unit Unit)
+{
+	local X2CharacterTemplate Template;
+
+	if (Unit == none)
+		return false;
+
+	Template = Unit.GetMyTemplate();
+	return Template == none || !Template.bIsCosmetic;
+}
+
+// The instigator of a concealment change, chosen the way BuildVisualizationForConcealmentChanged
+// chooses it: of the units whose individual concealment flipped in this state, the first, replaced
+// by any that carries a concealment-breaker reference. Cosmetic units are never the instigator.
+// Returns 0 when no unit flipped.
+static function int ConcealmentFocusUnitID(XComGameState GameState)
+{
+	local XComGameState_Unit Changed, PrevUnit;
+	local int FocusID;
+
+	if (GameState == none)
+		return 0;
+
+	foreach GameState.IterateByClassType(class'XComGameState_Unit', Changed)
+	{
+		if (!IsPlayerSoldierUnit(Changed))
+			continue;
+		PrevUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Changed.ObjectID, eReturnType_Reference, GameState.HistoryIndex - 1));
+		if (PrevUnit == none || Changed.IsIndividuallyConcealed() == PrevUnit.IsIndividuallyConcealed())
+			continue;
+
+		if (FocusID == 0 || Changed.ConcealmentBrokenByUnitRef.ObjectID > 0)
+			FocusID = Changed.ObjectID;
+	}
+
+	return FocusID;
 }
 
 // Concealment ENTERED. Two facts the game draws and the broken pair never covered: the HUD banner
@@ -1231,6 +1457,16 @@ static function EvaluateSighting(int UnitID, int Frame, int MoverID, bool bRepla
 
 	Old = SightingMemoEntry(UnitID);
 
+	// A live line is judged against the unit as it stands NOW as well as at the move's frame: a move
+	// block can complete after the unit was killed (the kill is submitted ahead of its picture), and
+	// "moved" or "left view" spoken after "killed" reads as a second unit. The death line owns it.
+	// A replay holds the script's future, so it cannot ask.
+	if (!bReplay && IsGoneNow(UnitID))
+	{
+		SetSightingMemo(UnitID, "");
+		return;
+	}
+
 	bVisible = Cur.IsAlive() && !Cur.bRemovedFromPlay && EnemyVisibleAtFrame(UnitID, Frame, bReplay);
 	if (!bVisible)
 	{
@@ -1278,6 +1514,15 @@ static function EvaluateSighting(int UnitID, int Frame, int MoverID, bool bRepla
 		}
 		SpeakSighting(class'X2AccessVocab'.default.SightedMoved, Cur, true);
 	}
+}
+
+// True when the unit's present state is dead or out of play.
+static function bool IsGoneNow(int UnitID)
+{
+	local XComGameState_Unit Present;
+
+	Present = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(UnitID));
+	return Present == none || !Present.IsAlive() || Present.bRemovedFromPlay;
 }
 
 // "Muton in view, 8 tiles, 3 north, 7 east" — the object scanner's enemy words (name, tile count,
@@ -1394,6 +1639,7 @@ static function BaselineSightings(int Frame, bool bReplay)
 static function ResetSightings()
 {
 	default.SightingMemo = "";
+	default.NarratedAbilityRoots = "";
 	default.ArrivedMemo = "";
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;
