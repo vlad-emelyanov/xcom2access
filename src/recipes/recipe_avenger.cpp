@@ -2614,12 +2614,15 @@ std::unique_ptr<GraphRender> BuildRewardsRecap()
     // whole phrases the game wrote, so they join as sentences (a reward ending in a stop takes no
     // second one).
     std::string rewards = header ? RecField(*header, "rewardlabel") : std::string();
+    bool anyReward = false;
     for (const WireRecord& rec : records) {
-        if (RecField(rec, "kind") != "reward")
+        if (RecField(rec, "kind") != "reward" || RecField(rec, "text").empty())
             continue;
         AppendPhrase(rewards, RecField(rec, "text"), ". ");
+        anyReward = true;
     }
-    line("rewards", rewards);
+    if (anyReward)
+        line("rewards", rewards);
 
     // The global effects, under theirs — good first, then bad, the screen's own order.
     bool context = false;

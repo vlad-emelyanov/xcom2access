@@ -295,7 +295,6 @@ void DisarmRing()
 
 void ActivateRingSelection()
 {
-    gRingArmed = false;
     const GameUI::GeoscapeGate gate = GameUI::ReadGeoscapeGate();
     if (!gate.map)
         return;
@@ -306,8 +305,22 @@ void ActivateRingSelection()
     }
     // Any words the companion has (nothing to open, the Avenger is already there) are spoken by
     // Call; a success is an alert, a prompt or a flight, each of which speaks for itself.
-    SimpleCall("ActivateRingSelection");
-    LOG_INFO("GeoScanner: ring selection activated");
+    if (!GameUI::FindCompanionCDO(kScannerClass)) {
+        Narrator::Say(Narrator::Channel::Aid, Vocab::SurfaceUnavailable(Vocab::SurfaceGeoscapeScanner));
+        return;
+    }
+    int64_t zeros[2] = {};
+    std::string result;
+    if (!GameUI::CallCompanion(kScannerClass, "ActivateRingSelection", zeros, &result))
+        return;
+    // Disarm only when a verb ran. A refusal keeps the ring armed, or the next A would fall
+    // through to the tray's focus - the wrong-target flight this exists to prevent.
+    if (result == "acted=1") {
+        gRingArmed = false;
+        LOG_INFO("GeoScanner: ring selection activated");
+    } else if (!result.empty()) {
+        Narrator::Say(Narrator::Channel::Aid, GameUI::CleanText(result));
+    }
 }
 
 bool IsActive()

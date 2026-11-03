@@ -326,7 +326,17 @@ void WatchArrivals()
         // confirm closing and "Avenger departing". An arrival needs evidence the player was
         // elsewhere: the old instance was seen gone (w.seen reset to null above), or the Avenger
         // grid was the current screen since the last announcement.
-        const bool replaced = fresh && w.afterAvenger && w.seen && !returned;
+        // Suppressed ONLY while the map is in flight (its clock state, read from the current map);
+        // in every other case a replaced instance is announced as before.
+        bool inFlight = false;
+        if (fresh && w.afterAvenger && w.seen && !returned) {
+            const GameUI::GeoscapeGate g = GameUI::ReadGeoscapeGate();
+            if (g.map) {
+                const GameUI::GeoClock c = GameUI::ReadGeoClock(g.map);
+                inFlight = c.valid && c.flight;
+            }
+        }
+        const bool replaced = inFlight;
         w.seen = screen;
         if (w.afterAvenger)
             gSawAvenger = false;
@@ -473,8 +483,6 @@ void SpeakMove(const GraphNode* from, const GraphNode* to, const std::string& tr
     std::string line = GraphAnnouncer::Compose(from, to, transition);
     if (!line.empty())
         TTS::Speak(line);
-    // The tray's focus has moved, so the geoscape ring no longer owns A (see Recipes::OnActivate).
-    GeoScanner::DisarmRing();
     gLastSpoken = to->Id;
     RefreshLiveBaseline(to);
 }
@@ -937,6 +945,7 @@ void OnArrow(GraphDir dir)
         // The native scroll cue lives only in the game's own key handler — the path our
         // claims swallow — so successful moves plumb it explicitly (write-back is silent).
         GameUI::PlayNavSound();
+        GeoScanner::DisarmRing(); // a player move
         SpeakMove(r.From, r.To, r.TransitionLabel);
     }
     // Not moved (edge) — consumed silently; the layer's refusals are silent. The claim still
@@ -963,6 +972,7 @@ void OnEdgeJump(GraphDir dir)
     if (r.Moved) {
         WriteBackFocus(r.To);
         GameUI::PlayNavSound();
+        GeoScanner::DisarmRing(); // a player move
         SpeakMove(r.From, r.To, "");
     }
 }
@@ -975,6 +985,7 @@ void OnStop(int dir)
     if (r.Moved) {
         WriteBackFocus(r.To);
         GameUI::PlayNavSound();
+        GeoScanner::DisarmRing(); // a player move
         SpeakMove(r.From, r.To, r.TransitionLabel);
     }
 }
@@ -1069,6 +1080,7 @@ void OnActivate()
     if (r.Moved) {
         WriteBackFocus(r.To);
         GameUI::PlayNavSound();
+        GeoScanner::DisarmRing(); // a player move
         SpeakMove(r.From, r.To, r.TransitionLabel);
     }
 }
