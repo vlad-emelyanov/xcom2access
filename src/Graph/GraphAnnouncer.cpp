@@ -177,6 +177,8 @@ std::string GraphAnnouncer::LeafText(const GraphNode* node)
         std::string t;
         if (a.Text)
             t = a.Text();
+        if (t.find("\xC2\xA7") != std::string::npos)
+            t = SpeakSupplyGlyph(t, SupplyWord());
         Append(sb, t);
     }
     if (node && node->Expandable && !node->Vtable.SpeaksOwnExpansion && ExpandedStateText)
@@ -201,6 +203,65 @@ std::string GraphAnnouncer::FirstPartText(const GraphNode* node)
         return {};
     const NodeAnnouncement& first = node->Vtable.Announcements.front();
     return first.Text ? first.Text() : std::string();
+}
+
+namespace
+{
+// Published by the host from the game thread (the resource strip read); read by LeafText on the
+// same thread. Empty until a strip has been read, in which case a glyph speaks as bare digits.
+std::string gSupplyWord;
+}
+
+void SetSupplyWord(const std::string& word)
+{
+    gSupplyWord = word;
+}
+
+const std::string& SupplyWord()
+{
+    return gSupplyWord;
+}
+
+std::string SpeakSupplyGlyph(const std::string& text, const std::string& word)
+{
+    static const char kSign[] = "\xC2\xA7";
+    std::string out;
+    out.reserve(text.size() + word.size());
+    size_t i = 0;
+    while (i < text.size()) {
+        if (i + 1 < text.size() && text[i] == kSign[0] && text[i + 1] == kSign[1]) {
+            i += 2;
+            size_t j = i;
+            std::string sign;
+            if (j < text.size() && (text[j] == '-' || text[j] == '+'))
+                sign = text[j++];
+            if (j < text.size() && text[j] == ' ')
+                j++; // one space between the glyph and its digits
+            const size_t start = j;
+            while (j < text.size()) {
+                const bool digit = text[j] >= '0' && text[j] <= '9';
+                const bool group = (text[j] == ',' || text[j] == '.') && j > start && j + 1 < text.size()
+                    && text[j + 1] >= '0' && text[j + 1] <= '9';
+                if (!digit && !group)
+                    break;
+                j++;
+            }
+            if (j > start) {
+                out += sign;
+                out.append(text, start, j - start);
+                if (!word.empty()) {
+                    out += ' ';
+                    out += word;
+                }
+                i = j;
+            } else if (!out.empty() && out.back() == ' ' && i < text.size() && text[i] == ' ') {
+                i++; // a lone glyph: do not leave two spaces where it stood
+            }
+            continue;
+        }
+        out += text[i++];
+    }
+    return out;
 }
 
 } // namespace X2Access::Graph

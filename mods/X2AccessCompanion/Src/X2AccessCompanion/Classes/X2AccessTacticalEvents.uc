@@ -785,7 +785,10 @@ static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateCon
 
 	if (Unit == none || Context == none)
 		return "";
-	if (!IsNarratable(Unit))
+	// A unit stops being visible the moment it dies, so IsNarratable is false for exactly the hit
+	// that killed it and the damage line vanished from every killing shot. The same parity rule as
+	// NarrateDeath: what the squad's own attack did is shown to the player whatever is still in sight.
+	if (!IsNarratable(Unit) && !(Unit.IsDead() && KilledBySquad(Unit, Context)))
 		return "";
 
 	// DamageResults accumulates across the whole mission, so "the last entry" is not necessarily
@@ -857,10 +860,30 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 	if (GameState == none)
 		return ELR_NoInterrupt;
 
-	NarrateAbilityOnce(GameState, none);
+	// Cause before consequence: the third net for the action line, behind the block-start and
+	// block-complete passes. A kill whose action line was declined says the minimum instead of
+	// going straight to the obituary (SpeakRelaxedCause logs the reason loudly).
+	if (NarrateAbilityOnce(GameState, none) == 3)
+		SpeakRelaxedCause(GameState);
 	NarrateDeath(XComGameState_Unit(EventData), GameState.GetContext(), GameState, true);
 
 	return ELR_NoInterrupt;
+}
+
+// True when the ability that produced this context was fired by one of the squad's own units.
+// The shared half of the kill-parity rule: a dead unit is no longer visible, so IsNarratable
+// cannot be the test for what the squad's own shot did to it.
+static function bool KilledBySquad(XComGameState_Unit Unit, XComGameStateContext Context)
+{
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_Unit Killer;
+
+	AbilityContext = XComGameStateContext_Ability(Context);
+	if (AbilityContext == none)
+		return false;
+
+	Killer = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+	return Killer != none && Killer.IsFriendlyToLocalPlayer();
 }
 
 // Announce one death on the channel it belongs on, or say nothing. Unlike the two builders above
@@ -870,8 +893,6 @@ static function EventListenerReturn OnUnitDied(Object EventData, Object EventSou
 static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Context,
 	XComGameState GameState, bool bCheckCurrentLoot)
 {
-	local XComGameState_Unit Killer;
-	local XComGameStateContext_Ability AbilityContext;
 	local bool bAnnounce;
 
 	if (Unit == none)
@@ -883,14 +904,7 @@ static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Conte
 	// line in the game. So a kill the squad CAUSED is always announced — that is parity, not a
 	// leak: the game shows the player their own kill regardless of what is still in sight.
 	if (!bAnnounce)
-	{
-		AbilityContext = XComGameStateContext_Ability(Context);
-		if (AbilityContext != none)
-		{
-			Killer = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
-			bAnnounce = Killer != none && Killer.IsFriendlyToLocalPlayer();
-		}
-	}
+		bAnnounce = KilledBySquad(Unit, Context);
 
 	if (!bAnnounce)
 		return;

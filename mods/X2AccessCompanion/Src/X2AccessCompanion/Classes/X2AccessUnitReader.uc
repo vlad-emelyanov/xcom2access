@@ -116,6 +116,11 @@ function PollSelection()
 	if (class'X2AccessMissionPoll'.static.TurnBriefPending())
 		return;
 
+	// The mission's first turn arms no brief, but its points are dealt after the opening selection
+	// too: hold the readout until they exist (HoldFirstTurnSelection explains the gate and its cap).
+	if (UnitState.ObjectID != LastSelectedID && class'X2AccessMissionPoll'.static.HoldFirstTurnSelection(UnitState))
+		return;
+
 	if (UnitState.ObjectID == LastSelectedID)
 		return;
 	LastSelectedID = UnitState.ObjectID;
