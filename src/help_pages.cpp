@@ -66,11 +66,11 @@ const Vocab::Word kFreeAim[] = {Vocab::HelpFree1, Vocab::HelpFree2};
 const Vocab::Word kTargeting[] = {Vocab::HelpTarget1};
 const Vocab::Word kTacticalHud[] = {Vocab::HelpHud1, Vocab::HelpHud2};
 const Vocab::Word kTacticalWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Vocab::HelpWorld3,
-    Vocab::HelpWorld4, Vocab::HelpWorld5};
+    Vocab::HelpWorld4, Vocab::HelpWorld5, Vocab::HelpWorld6};
 // The tutorial differs in one page only: I re-reads the tutorial message there, and the squad
 // brief and the soldier switch are not live.
 const Vocab::Word kTutorialWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Vocab::HelpWorld3,
-    Vocab::HelpTutorial4, Vocab::HelpWorld5};
+    Vocab::HelpTutorial4, Vocab::HelpWorld5, Vocab::HelpWorld6};
 const Vocab::Word kGeoscape[] = {Vocab::HelpGeo1, Vocab::HelpGeo2};
 const Vocab::Word kAvengerGrid[] = {Vocab::HelpAvenger1};
 const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2};
@@ -83,9 +83,10 @@ const Vocab::Word kPadFreeAim[] = {Vocab::HelpPadFree1, Vocab::HelpPadFree2};
 const Vocab::Word kPadTargeting[] = {Vocab::HelpPadTarget1};
 const Vocab::Word kPadTacticalHud[] = {Vocab::HelpPadHud1, Vocab::HelpPadHud2};
 const Vocab::Word kPadTacticalWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
-    Vocab::HelpPadWorld3, Vocab::HelpPadWorld4, Vocab::HelpPadWorld5};
+    Vocab::HelpPadWorld3, Vocab::HelpPadWorld4, Vocab::HelpPadWorld5, Vocab::HelpPadWorld6};
 const Vocab::Word kPadTutorialWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
-    Vocab::HelpPadWorld3, Vocab::HelpPadTutorial4, Vocab::HelpPadWorld5};
+    Vocab::HelpPadWorld3, Vocab::HelpPadTutorial4, Vocab::HelpPadWorld5,
+    Vocab::HelpPadWorld6};
 const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2};
 const Vocab::Word kPadAvengerGrid[] = {Vocab::HelpPadAvenger1};
 const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2};
