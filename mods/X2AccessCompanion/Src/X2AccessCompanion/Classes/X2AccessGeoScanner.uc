@@ -253,6 +253,76 @@ function LookAtSelection()
 	NativeResult = LastLabel;
 }
 
+// A on the ring's selection: do what the game does when the player presses A on that place's pin.
+// UIStrategyMapItem_Region.OnUnrealCommand (FXS_BUTTON_A) is the template, branch for branch:
+// make contact when the contact button is drawn, else install the relay when the tower button is,
+// else select the place as the Avenger's destination (OnDefaultClicked is exactly
+// AttemptSelectionCheckInterruption, which also raises the game's own interruption prompt). Every
+// other pin (mission, scan site, facility, Haven) reaches the same call through its icon's
+// OnClickedDelegate. The target is the ObjectID the ring itself spoke last (LastKey), looked up
+// again here, so a place that expired since is "nothing selected" and never another one.
+//
+// ⛔ The tray's Enter used to be the only A on this screen. It acts on the TRAY's focus, which the
+// ring never moves, so after the ring said "Western U.S." an A flew the Avenger to the tray's
+// Reaper HQ. Native now routes A here while the ring is the last thing the player used.
+function ActivateRingSelection()
+{
+	local XComGameState_GeoscapeEntity Entity;
+	local XComGameState_WorldRegion Region;
+	local XComGameState_ScanningSite Here;
+	local XComGameState_HeadquartersXCom XComHQ;
+
+	NativeResult = "";
+
+	if (!bLastValid || LastKey == 0)
+	{
+		NativeResult = class'X2AccessVocab'.default.NothingSelected;
+		return;
+	}
+
+	XComHQ = `XCOMHQ;
+	Entity = XComGameState_GeoscapeEntity(`XCOMHISTORY.GetGameStateForObjectID(LastKey));
+	if (Entity == none || XComHQ == none || `HQPRES == none)
+	{
+		// A continent is a place on the globe and not a pin: there is nothing to press.
+		NativeResult = class'X2AccessVocab'.default.GeoNothingToOpen;
+		return;
+	}
+
+	Region = XComGameState_WorldRegion(Entity);
+	if (Region != none)
+	{
+		if (!Region.ShouldBeVisible())
+		{
+			NativeResult = class'X2AccessVocab'.default.NothingSelected;
+			return;
+		}
+		if (CanOfferContact(Region, XComHQ))
+		{
+			`HQPRES.UIMakeContact(Region);
+			Emit("kind=acted");
+			return;
+		}
+		if (CanOfferRelay(Region, XComHQ))
+		{
+			`HQPRES.UIBuildOutpost(Region);
+			Emit("kind=acted");
+			return;
+		}
+	}
+
+	// Already parked there: the pin's A would toggle the scan, which the scan node owns.
+	Here = XComHQ.GetCurrentScanningSite();
+	if (Here != none && Here.ObjectID == Entity.ObjectID)
+	{
+		NativeResult = class'X2AccessVocab'.default.GeoAvengerHere;
+		return;
+	}
+
+	Entity.AttemptSelectionCheckInterruption();
+	Emit("kind=acted");
+}
+
 // ---------------------------------------------------------------------------
 // Region actions — the one PARITY surface in this file
 // ---------------------------------------------------------------------------

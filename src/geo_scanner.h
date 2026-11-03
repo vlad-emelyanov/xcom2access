@@ -38,6 +38,19 @@ void OnTick();
 /// `ToggleScan`, whose edge the clock watch then speaks. Game thread only.
 void ToggleScan();
 
+/// Has the player stepped the ring since they last moved the tray's focus? While it is, A (the
+/// menu's activate) belongs to the ring's selection: the ring never moves the tray's focus, so
+/// without this an A after "Western U.S." acted on whatever the tray was parked on (Reaper HQ).
+/// Armed by every ring key, cleared by DisarmRing, which the menu navigator calls on any tray move.
+bool RingArmed();
+void DisarmRing();
+
+/// A on the ring's selection: the companion does what the game does when A is pressed on that
+/// place's pin (make contact, install a relay, or select it as the Avenger's destination) and
+/// anything it says is spoken. Refused, in the game's own words, while the Avenger is in flight.
+/// Game thread only.
+void ActivateRingSelection();
+
 /// Is the ring live — the geoscape up and nothing over it? Shared with the menu navigator so the
 /// tray recipe and the ring stand down at the same instants rather than each deciding separately.
 bool IsActive();

@@ -123,6 +123,10 @@ bool GetCall(int32_t cacheIndex, const char* name, Call& out);
 /// Every operation recorded against `cacheIndex`, oldest first.
 std::vector<Call> GetCalls(int32_t cacheIndex);
 
+/// The `seq` of the newest operation recorded against `cacheIndex`, 0 when there is none. A cheap
+/// "has this panel been painted again" signature: no copy of the batches, unlike GetCalls.
+uint64_t LatestSeq(int32_t cacheIndex);
+
 /// A panel's `UIMCController.CacheIndex` — the identity the command stream is keyed by. Reads
 /// `UIPanel.MC` (+0x2D0) then `UIMCController.CacheIndex` (+0x68), both SEH-guarded and pinned in
 /// sdk_layout_checks.cpp. Returns -1 when unreadable, which is also the value the game itself

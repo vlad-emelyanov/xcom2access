@@ -682,10 +682,22 @@ std::vector<std::string> ReadAlertLocalized(void* screen, const std::string& ale
 // one library symbol serves many alerts (Alert_Complete covers seven), and the MCPath because a
 // second UIAlert gets a fresh panel — so a changed key is an exact, self-invalidating signal
 // that the words are different, the same argument the save rows' pointer-vector key makes.
+//
+// ⛔ The triple is not enough on its own. A queued alert is REPLACED in place (a callback raising the
+// next one), and two alerts of the same family share symbol, path and name, so the second was
+// served the first's words under its own fresh title - a Chosen Stronghold alert carried the
+// Burning Convoy rumor's text. The screen instance, its library panel, that panel's Flash cache
+// index and the sequence number of the newest batch pushed to it are all part of the key now: a
+// new alert changes the panel and the index, and a panel painted after an early read changes the
+// sequence, so neither a stale nor a premature reading outlives its alert.
 struct AlertTextCache {
     std::string symbol;
     std::string mcPath;
     std::string alertName;
+    void* screen = nullptr;
+    void* panel = nullptr;
+    int32_t flashIndex = -1;
+    uint64_t flashSeq = 0;
     AlertView view;
     bool valid = false;
 };
@@ -702,8 +714,13 @@ void ResetAlertTextCache()
 AlertView ReadAlertText(
     void* screen, const std::string& mcPath, const std::string& symbol, const std::string& alertName)
 {
+    void* panelNow = screen ? ReadPtrRaw(screen, AlertText::kAlertLibraryPanelOffset) : nullptr;
+    const int32_t flashIndexNow = FlashShadow::PanelCacheIndex(panelNow);
+    const uint64_t flashSeqNow = flashIndexNow >= 0 ? FlashShadow::LatestSeq(flashIndexNow) : 0;
     if (gAlertText.valid && gAlertText.symbol == symbol && gAlertText.mcPath == mcPath
-        && gAlertText.alertName == alertName)
+        && gAlertText.alertName == alertName && gAlertText.screen == screen
+        && gAlertText.panel == panelNow && gAlertText.flashIndex == flashIndexNow
+        && gAlertText.flashSeq == flashSeqNow)
         return gAlertText.view;
 
     AlertView v;
@@ -785,6 +802,10 @@ AlertView ReadAlertText(
     gAlertText.symbol = symbol;
     gAlertText.mcPath = mcPath;
     gAlertText.alertName = alertName;
+    gAlertText.screen = screen;
+    gAlertText.panel = panelNow;
+    gAlertText.flashIndex = flashIndexNow;
+    gAlertText.flashSeq = flashSeqNow;
     gAlertText.view = v;
     gAlertText.valid = true;
     return v;

@@ -15,6 +15,9 @@
 // <cstdint> for the int32_t in CallPersonnelVerb's hand-rolled param struct. It used to arrive
 // by accident, through input_arbiter.h, back when this code lived in menu_navigator.cpp; that
 // header is gone from this TU and nothing else here promises the fixed-width types.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -194,12 +197,15 @@ void* LiveRoomBuildDropList()
 
 // The room's own bottom-bar buttons, and the upgrade button beside them. Split out of BuildRoom
 // because it is the half that needs the companion: a UIFacility_RoomFunc retains no text at all.
-void AddRoomFunctions(GraphBuilder& b, const GameUI::RoomView& view)
+void AddRoomFunctions(GraphBuilder& b, const GameUI::RoomView& view, bool& roomStop)
 {
     if (view.funcs.empty() && !view.upgrade)
         return;
 
-    b.BeginStop("room");
+    if (!roomStop) {
+        b.BeginStop("room");
+        roomStop = true;
+    }
 
     if (!view.funcs.empty()) {
         const std::vector<WireRecord>& words = FetchFacilityWords(view);
@@ -297,9 +303,22 @@ std::unique_ptr<GraphRender> BuildRoom()
     // room's verbs will do anything — a lab with no scientists researches nothing — so it reads
     // before the actions rather than after them. The Ring's covert-op panel is the same kind of
     // fact about the same kind of question, so it joins the same stop.
+    //
+    // ⛔ ONE STOP for the crew line, the slots, the covert-op line, the bottom bar and the submenu's
+    // actions. The crew line used to be a stop of its own, and Up/Down move WITHIN a stop: the
+    // Research lab landed on "SCIENTISTS: 0", a one-item stop had nowhere to go, and Down was a
+    // silent edge until Enter - which on a label only points at the first button - taught the
+    // player where the verbs were. Tab still moves on to the resource strip and the shortcut bar.
+    bool roomStop = false;
+    auto openRoomStop = [&]() {
+        if (!roomStop) {
+            b.BeginStop("room");
+            roomStop = true;
+        }
+    };
     bool status = false;
     if (!view.staffTitle.empty() && !view.staffSkill.empty()) {
-        b.BeginStop("crew");
+        openRoomStop();
         status = true;
         // The Engineering Bay with staff slots keeps the default STAFF title beside an engineer
         // count drawn with an icon; the companion supplies the game's own word for the number.
@@ -326,7 +345,7 @@ std::unique_ptr<GraphRender> BuildRoom()
             if (index < 0 || static_cast<size_t>(index) >= view.staffSlots.size())
                 continue;
             if (!status) {
-                b.BeginStop("crew");
+                openRoomStop();
                 status = true;
             }
             void* handle = view.staffSlots[static_cast<size_t>(index)];
@@ -347,8 +366,7 @@ std::unique_ptr<GraphRender> BuildRoom()
     if (!covertOps.empty()) {
         // Same stop KEY whether or not the crew line opened it, so the stop's remembered position
         // survives a room that has one line and not the other.
-        if (!status)
-            b.BeginStop("crew");
+        openRoomStop();
         b.AddLabel(ControlId::Structural("room/covertops"), [covertOps]() { return covertOps; });
     }
 
@@ -357,7 +375,7 @@ std::unique_ptr<GraphRender> BuildRoom()
     // and only lets them fall through to UIAvengerShortcuts when the room handles nothing. A
     // room with a bottom bar therefore consumes the arrows here, and a player arriving in the
     // Bar should land on the button the Bar actually has.
-    AddRoomFunctions(b, view);
+    AddRoomFunctions(b, view, roomStop);
 
     if (view.actions.empty()) {
         AddResourceStop(b);
@@ -374,7 +392,8 @@ std::unique_ptr<GraphRender> BuildRoom()
         return b.Build();
     }
 
-    b.BeginStop("actions");
+    if (!roomStop)
+        b.BeginStop("actions");
 
     for (const GameUI::RoomAction& action : view.actions) {
         ControlId id
@@ -931,6 +950,28 @@ CommodityRowSpeech ComposeCommodityRowLive(int index)
 // the press, asked of the companion because the strip repaints a frame later and the screen may
 // be gone. A press that spent nothing says nothing unless the row was red or grey - then the
 // reasons are the answer, since the game's own refusal is a sound.
+//
+// ⛔ A RESEARCH press is judged by the research state, never by the screen: with a project already
+// running the press opens the Switch Research dialog (UIChooseResearch.ConfirmSwitchResearchPopup),
+// the list underneath stops answering as the focused screen, and "the row is gone" read as "the
+// purchase took" - "Research started" was spoken before the player had answered the dialog.
+struct PendingResearch {
+    bool active = false;
+    std::string name;
+    unsigned long long startMs = 0;
+};
+PendingResearch gPendingResearch;
+constexpr unsigned long long kPendingResearchMs = 180000;
+
+// True when the press remembered by RememberCommodityRow now has a live research project.
+bool ResearchStartedNow()
+{
+    const std::vector<WireRecord> recs
+        = FetchCompanionRecords(kCommodityReaderClass, "DescribeResearchStarted");
+    const WireRecord* rec = FindRecord(recs, "research");
+    return rec && RecField(*rec, "started") == "1";
+}
+
 bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& name, bool build,
     bool queued, bool research, bool gone)
 {
@@ -939,13 +980,32 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
     const WireRecord* outcome = FindRecord(out, "outcome");
     // Screen or row gone also proves the press took (a zero-cost purchase spends nothing).
     const bool spent = outcome && RecField(*outcome, "spent") == "1";
+    if (research) {
+        gPendingResearch = {};
+        if (ResearchStartedNow()) {
+            std::string line = Vocab::Format(Vocab::CommodityResearchStarted, name);
+            const std::string left = spent ? RecField(*outcome, "left") : std::string();
+            if (!left.empty())
+                AppendPhrase(line, Vocab::Format(Vocab::CommodityLeft, left));
+            TTS::Speak(line);
+            return true;
+        }
+        // Not started yet. A red or grey row is the game's own refusal (it only plays a sound), so
+        // its reasons are the answer; a clean row means a dialog is asking, and the outcome is
+        // spoken from WatchPendingResearch once the research state shows the project running.
+        const std::string reasons = before.Reasons();
+        if (!reasons.empty()) {
+            TTS::Speak(reasons);
+            return false;
+        }
+        gPendingResearch = {true, name, GetTickCount64()};
+        return false;
+    }
     if (spent || gone) {
-        // "Done" is the wrong word for starting a project: the work has only begun, and the
-        // game draws no word of its own for it (the picker simply closes onto the room).
-        const Vocab::Word& format = research ? Vocab::CommodityResearchStarted
-            : !build                         ? Vocab::CommodityDone
-            : queued                         ? Vocab::CommodityQueued
-                                             : Vocab::CommodityBuilt;
+        // A research press never reaches here: it is judged above, by the research state.
+        const Vocab::Word& format = !build ? Vocab::CommodityDone
+            : queued                       ? Vocab::CommodityQueued
+                                           : Vocab::CommodityBuilt;
         std::string line = Vocab::Format(format, name);
         const std::string left = spent ? RecField(*outcome, "left") : std::string();
         if (!left.empty())
@@ -1072,7 +1132,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
         // PopulateData swaps m_strEmptyListTitle in), which the recipe's name already spoke —
         // so this node's job is only to give the player something to stand on and the way out.
         b.AddLabel(ControlId::Structural("commodity/empty"), []() {
-            return std::string(Vocab::CommodityEmpty) + ". " + Vocab::CommodityLeaveHint;
+            return std::string(Vocab::CommodityEmpty) + ". " + CommodityLeaveHintText();
         });
     }
 
@@ -1310,7 +1370,7 @@ std::unique_ptr<GraphRender> BuildPersonnel()
         if (text.empty())
             text = Vocab::PersonnelEmpty;
         text += ". ";
-        text += Vocab::CommodityLeaveHint;
+        text += CommodityLeaveHintText();
         b.AddLabel(ControlId::Structural("personnel/empty"), [text]() { return text; });
         return b.Build();
     }
@@ -1565,7 +1625,7 @@ std::unique_ptr<GraphRender> BuildChoiceScreen(const GameUI::ChooseFacilityView&
 
     if (view.choices.empty()) {
         b.AddLabel(ControlId::Structural(keyPrefix + "empty"), []() {
-            return std::string(Vocab::CommodityEmpty) + ". " + Vocab::CommodityLeaveHint;
+            return std::string(Vocab::CommodityEmpty) + ". " + CommodityLeaveHintText();
         });
         AddResourceStop(b);
         return b.Build();
@@ -2189,7 +2249,7 @@ std::unique_ptr<GraphRender> BuildBlackMarketSell()
     if (view.rows.empty()) {
         // Transient at most: PopulateData closes the screen itself when nothing is left to sell.
         b.AddLabel(ControlId::Structural("sell/empty"), []() {
-            return std::string(Vocab::CommodityEmpty) + ". " + Vocab::CommodityLeaveHint;
+            return std::string(Vocab::CommodityEmpty) + ". " + CommodityLeaveHintText();
         });
         return b.Build();
     }
@@ -2424,7 +2484,7 @@ std::unique_ptr<GraphRender> BuildRecruits()
         if (text.empty())
             text = Vocab::RecruitsEmpty;
         text += ". ";
-        text += Vocab::CommodityLeaveHint;
+        text += CommodityLeaveHintText();
         b.AddLabel(ControlId::Structural("recruits/empty"), [text]() { return text; });
         AddResourceStop(b);
         return b.Build();
@@ -2547,22 +2607,25 @@ std::unique_ptr<GraphRender> BuildRewardsRecap()
         line("summary", RecField(*summary, "text"));
 
     // The rewards, under the caption the screen draws only when it drew a reward.
-    bool context = false;
+    //
+    // ⛔ ONE node for every reward, caption first. They were one node EACH under a positioned
+    // caption ("Reward, X, 1 of 2"), so arriving read the first and the second sat a Down away,
+    // unannounced - and the screen draws them all at once, in a single block. The rewards are
+    // whole phrases the game wrote, so they join as sentences (a reward ending in a stop takes no
+    // second one).
+    std::string rewards = header ? RecField(*header, "rewardlabel") : std::string();
+    bool anyReward = false;
     for (const WireRecord& rec : records) {
-        if (RecField(rec, "kind") != "reward")
+        if (RecField(rec, "kind") != "reward" || RecField(rec, "text").empty())
             continue;
-        if (!context) {
-            b.PushContext(header ? RecField(*header, "rewardlabel") : std::string(), "",
-                /*positions*/ true);
-            context = true;
-        }
-        line("reward/" + RecField(rec, "index"), RecField(rec, "text"));
+        AppendPhrase(rewards, RecField(rec, "text"), ". ");
+        anyReward = true;
     }
-    if (context)
-        b.PopContext();
+    if (anyReward)
+        line("rewards", rewards);
 
     // The global effects, under theirs — good first, then bad, the screen's own order.
-    context = false;
+    bool context = false;
     for (const WireRecord& rec : records) {
         if (RecField(rec, "kind") != "effect")
             continue;
@@ -3009,6 +3072,30 @@ std::string AvengerHudName()
 const Recipe kAvengerHudRecipe{"Avenger HUD", ProbeAvengerHud, BuildAvengerHud, AvengerHudName,
     /*SetListIndex*/ nullptr, /*ambient*/ true, /*YieldFocus*/ nullptr,
     /*ambientExitName*/ &Vocab::AvengerRoomsMode};
+
+// Polled from the navigator's tick. A research press that opened the Switch Research dialog is
+// answered once the choose-research screen has left the stack - which is what accepting the dialog
+// does (ConfirmSwitchResearchPopupCallback pops the screen after SetNewResearchProject) - and only
+// if the research state then shows the project running. A cancelled dialog leaves the screen up
+// and never speaks; leaving later without the project is a silent drop.
+void WatchPendingResearch()
+{
+    if (!gPendingResearch.active)
+        return;
+    const unsigned long long now = GetTickCount64();
+    if (now - gPendingResearch.startMs > kPendingResearchMs) {
+        gPendingResearch = {};
+        return;
+    }
+    if (GameUI::FindCommodityScreen())
+        return; // the list is still up: the dialog is open or was cancelled
+    const std::string name = gPendingResearch.name;
+    gPendingResearch = {};
+    if (ResearchStartedNow()) {
+        TTS::Speak(Vocab::Format(Vocab::CommodityResearchStarted, name));
+        LOG_INFO("MenuNavigator: research started after the dialog: %s", name.c_str());
+    }
+}
 
 } // namespace Recipes
 } // namespace MenuNavigator
