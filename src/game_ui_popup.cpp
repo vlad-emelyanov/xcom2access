@@ -522,6 +522,21 @@ bool IsPositionalOperand(const FlashShadow::Call& call, size_t position)
     return false;
 }
 
+// The POI reward caption over an empty value: BuildPointOfInterestAvailableAlert pushes
+// m_strPOIReward ("REWARD:") with kInfo.strReward even when the builder left the reward blank
+// (the Black Market's arrival, the Supply Drop collected), so the panel draws a caption over
+// nothing and the read said "REWARD:" alone. Matched on THAT caption, read off the alert itself,
+// never on "ends in a colon": BuildStaffInfoAlert pushes "Available staffing benefits:" over an
+// empty operand too, and there the benefits it heads arrive in an earlier batch.
+bool IsEmptyPoiRewardCaption(const FlashShadow::Call& call, size_t position,
+    const std::string& text, const std::string& poiReward)
+{
+    if (poiReward.empty() || text != poiReward || position + 1 >= call.args.size())
+        return false;
+    const FlashShadow::Value& next = call.args[position + 1];
+    return next.type == FlashShadow::ValueType::String && CleanText(next.s).empty();
+}
+
 // Every batch that has ever carried an alert's words is an `Update*` push or one of the two
 // `Set*` helpers (UIAlert's own BeginFunctionOp census, 2026-09-04: 20 Update* names,
 // SetFactionIcon, SetChosenName). A contributing batch outside that shape is not refused —
@@ -583,6 +598,11 @@ std::vector<std::string> ReadAlertCaptured(
     std::string batches;
     std::string skipped;
 
+    // The one caption dropped when its value is empty (IsEmptyPoiRewardCaption), in the alert's
+    // own localized word.
+    const std::string poiReward = CleanText(
+        UE3Reflect::ReadStringProperty(reinterpret_cast<UObject*>(screen), "m_strPOIReward"));
+
     auto take = [&](const FlashShadow::Call& call) {
         const size_t before = lines.size();
         for (size_t position = 0; position < call.args.size(); position++) {
@@ -604,6 +624,11 @@ std::vector<std::string> ReadAlertCaptured(
             }
             if (std::find(buttons.begin(), buttons.end(), text) != buttons.end())
                 continue; // a button label; the button stop already says it
+            if (IsEmptyPoiRewardCaption(call, position, text, poiReward)) {
+                LOG_INFO("Popup: dropped caption '%s' over an empty value (operand %zu of %s.%s)",
+                    text.c_str(), position, alertName.c_str(), call.name.c_str());
+                continue;
+            }
             if (std::find(lines.begin(), lines.end(), text) != lines.end())
                 continue; // several panels push the same string into two fields
             lines.push_back(std::move(text));

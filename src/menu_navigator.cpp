@@ -438,12 +438,34 @@ constexpr uint64_t kGateQuietMs = 60000;
 // it read "SELECT DIFFICULTY" and a row at the player AFTER they had pressed CONTINUE.
 constexpr uint64_t kCampaignStartQuietMs = 8000;
 
+// When the player last pressed a save row on the load list (Recipes::NoteLoadStarted), 0 when no
+// load is pending. A main-menu or pause-menu attach inside kLoadStartQuietMs of it is the menu
+// uncovered by the list popping itself as the load begins, not an arrival.
+uint64_t gLoadStartedMs = 0;
+constexpr uint64_t kLoadStartQuietMs = 30000;
+
 // Set by a node's handler (Recipes::RequestAmbientExit) and consumed by Recipes::OnActivate once
 // the handler has returned.
 bool gAmbientExitRequested = false;
 
 // The frame differ's memory (spec A4/§7.3): the identity last spoken.
 ControlId gLastSpoken;
+
+// The quiet window after an activation on a Recipe::quietActivationRebuild screen whose rebuilt
+// render lost the activated node: the node pressed, and when the window closes. While open, the
+// differ speaks nothing and restores focus to that node the moment it is back. Closed by a
+// player move (SpeakMove), Detach, or the clock.
+ControlId gQuietActivated;
+uint64_t gQuietUntilMs = 0;
+constexpr uint64_t kActivationQuietMs = 3000;
+
+// A player action ends the window: focus must never jump back onto the pressed node after the
+// player has moved, pressed again, or left or entered the layer.
+void ClearActivationQuiet()
+{
+    gQuietUntilMs = 0;
+    gQuietActivated = {};
+}
 
 // The live-part watch (spec §3.2 "LIVE part"): the focused node's live announcement parts as
 // last spoken, keyed by kind (or declaration index for kindless parts). When a rebuilt render
@@ -558,6 +580,7 @@ void SpeakMove(const GraphNode* from, const GraphNode* to, const std::string& tr
 {
     if (!to)
         return;
+    ClearActivationQuiet(); // a spoken move ends any post-activation quiet window
     std::string line = GraphAnnouncer::Compose(from, to, transition);
     if (!line.empty())
         TTS::Speak(line);
@@ -638,6 +661,7 @@ void Detach()
     gFocus.clear();
     gLiveBase.clear();
     gLastSpoken = {};
+    ClearActivationQuiet();
     gSettle = 0;
     gDetachMs = GetTickCount64();
     gGapLogMs = 0;
@@ -725,9 +749,24 @@ void Attach()
     // still announces the return.
     const bool afterNarrative = gActive == &kDifficultyRecipe && gCampaignStartMs
         && GetTickCount64() - gCampaignStartMs < kCampaignStartQuietMs;
+    // A shell menu uncovered while a load is in flight: the load list has just popped itself,
+    // and the menu is about to be taken away by the map travel. Keyed on the player's own press,
+    // never on the loading overlay alone, which nothing proves is down at the boot-time attach. Any other screen but a dialog attaching ends the pending load: a failed or declined
+    // load leaves the list up, and the list re-attaches. A dialog does not, because the version
+    // and missing-DLC warnings ask before the load, and their "load anyway" pops the list too;
+    // nor does the popup recipe, which reads LoadSelectedSlot's own "loading in progress"
+    // UIProgressDialogue, up for exactly the window this guards.
+    const bool shellMenu = gActive == &kMainMenuRecipe || gActive == &kPauseMenuRecipe;
+    const bool loadPending = gLoadStartedMs && GetTickCount64() - gLoadStartedMs < kLoadStartQuietMs;
+    const bool duringLoad = shellMenu && loadPending;
+    if (!shellMenu && gActive != &kDialogRecipe && gActive != &kPopupRecipe)
+        gLoadStartedMs = 0;
+    if (duringLoad)
+        LOG_INFO("MenuNavigator: %s uncovered while a load is in flight - not announced",
+            gActive->logName);
     const bool quiet = (gGateDetachRecipe == gActive && gGateDetachScreen == gScreen
                            && GetTickCount64() - gGateDetachMs < kGateQuietMs)
-        || afterNarrative;
+        || afterNarrative || duringLoad;
     gGateDetachRecipe = nullptr;
     gGateDetachScreen = nullptr;
     if (quiet)
@@ -774,6 +813,7 @@ void Attach()
 // every word in it is suspect until Rerender() replaces them.
 void EnterAmbientFocus()
 {
+    ClearActivationQuiet();
     if (!gGraph || !gGraph->Rerender()) {
         // The screen emptied under the attach (should have detached already; the next tick
         // will). A pressed mode key must not be silent about refusing.
@@ -793,6 +833,7 @@ void ExitAmbientFocus(bool silent)
     if (!gFocused)
         return;
     gFocused = false;
+    ClearActivationQuiet();
     // The recipe's own word for what the arrows drive again — two ambient layers exist now, and
     // "Map" said on the Avenger would name the wrong one.
     if (!silent)
@@ -827,10 +868,47 @@ void OnLayerEnter()
     EnterAmbientFocus();
 }
 
+// Inside the post-activation quiet window (gQuietActivated): true while it holds, after putting
+// focus back on the activated node if the rebuild has brought it back, or silently adopting the
+// fallback landing otherwise so the differ has nothing to speak when the window closes.
+bool HoldActivationQuiet()
+{
+    if (!gQuietUntilMs)
+        return false;
+    if (GetTickCount64() >= gQuietUntilMs) {
+        // Still attached and the pressed node never came back: the player is standing somewhere
+        // they were never told about, so the landing is said now (SpeakMove closes the window).
+        LOG_INFO("MenuNavigator: activation quiet window closed");
+        GraphNode* node = gGraph->CurrentNode();
+        if (node && !(node->Id == gQuietActivated)) {
+            SpeakMove(nullptr, node, "");
+            WriteBackFocus(node);
+        }
+        ClearActivationQuiet();
+        return true;
+    }
+    if (gGraph->Current() && gGraph->Current()->NodeAt(gQuietActivated)
+        && gGraph->Focus(gQuietActivated)) {
+        LOG_INFO("MenuNavigator: focus restored to activated \"%s\"",
+            gQuietActivated.StructuralKey.c_str());
+        gLastSpoken = gQuietActivated;
+        ClearActivationQuiet();
+        GraphNode* node = gGraph->CurrentNode();
+        RefreshLiveBaseline(node);
+        WriteBackFocus(node);
+        return true;
+    }
+    if (GraphNode* node = gGraph->CurrentNode()) {
+        gLastSpoken = node->Id;
+        RefreshLiveBaseline(node);
+    }
+    return true;
+}
+
 // After an adjust/activate that may have changed state: revalidate the screen (the action may
 // have closed it), rebuild, and give the synchronous feedback — the fresh StateText when focus
 // held still, or a normal landing when the action moved focus.
-void SpeakStateAfterChange()
+void SpeakStateAfterChange(const ControlId& activated = {})
 {
     if (!gActive || gActive->Probe() != gScreen) {
         Detach();
@@ -843,6 +921,20 @@ void SpeakStateAfterChange()
     GraphNode* node = gGraph->CurrentNode();
     if (!node)
         return;
+    // The activation rebuilt the screen out from under the pressed node (the Avenger HUD hiding
+    // its shortcut bar while the room opens): the fallback landing is not news, so stay quiet
+    // rather than read whatever the kernel parked focus on.
+    if (activated.IsValid() && gActive->quietActivationPrefix
+        && activated.StructuralKey.rfind(gActive->quietActivationPrefix, 0) == 0
+        && !(node->Id == activated) && !gGraph->Current()->NodeAt(activated)) {
+        LOG_INFO("MenuNavigator: \"%s\" left the render on activation; quiet landing on \"%s\"",
+            activated.StructuralKey.c_str(), node->Id.StructuralKey.c_str());
+        gQuietActivated = activated;
+        gQuietUntilMs = GetTickCount64() + kActivationQuietMs;
+        gLastSpoken = node->Id;
+        RefreshLiveBaseline(node);
+        return;
+    }
     if (!(node->Id == gLastSpoken)) {
         GraphNode* from = gGraph->Current()->NodeAt(gLastSpoken);
         SpeakMove(from, node, "");
@@ -1152,6 +1244,9 @@ void OnActivate()
         return;
     }
     gAmbientExitRequested = false;
+    ClearActivationQuiet(); // a second press is the player acting, not the rebuild
+    const GraphNode* pressed = gGraph->CurrentNode();
+    const ControlId pressedId = pressed ? pressed->Id : ControlId{};
     const bool activated = gGraph->Activate();
     if (gAmbientExitRequested) {
         gAmbientExitRequested = false;
@@ -1164,7 +1259,7 @@ void OnActivate()
         return;
     }
     if (activated) {
-        SpeakStateAfterChange();
+        SpeakStateAfterChange(pressedId);
         return;
     }
     // No handler: point the player at the first thing that has one (never activate it — the
@@ -1186,6 +1281,12 @@ void OnActivate()
 void RequestAmbientExit()
 {
     gAmbientExitRequested = true;
+}
+
+void NoteLoadStarted()
+{
+    gLoadStartedMs = GetTickCount64();
+    LOG_INFO("MenuNavigator: load requested from the save list - shell menus attach quietly");
 }
 
 } // namespace Recipes
@@ -1513,6 +1614,8 @@ void OnTick()
             Detach(); // screen emptied under us
             return;
         }
+        if (HoldActivationQuiet())
+            return;
         GraphNode* node = gGraph->CurrentNode();
         if (node && !(node->Id == gLastSpoken)) {
             GraphNode* from = gGraph->Current()->NodeAt(gLastSpoken);
