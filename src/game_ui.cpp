@@ -2762,7 +2762,10 @@ bool CompanionPackageLoaded()
 void* FindCompanionCDO(const char* className)
 {
     static std::unordered_map<std::string, void*> sCache;
-    static uint64_t sLastScanMs = 0;
+    // Per class: one shared stamp refused the SECOND class's first lookup for a second after the
+    // first class's scan (live 2026-11-03: the scanner's first press found its own CDO, then the
+    // tile reader's lookup in the same millisecond returned null and the Positions plant was lost).
+    static std::unordered_map<std::string, uint64_t> sLastScanMs;
 
     std::string expected = std::string("Default__") + className;
 
@@ -2780,9 +2783,10 @@ void* FindCompanionCDO(const char* className)
     // per second for two minutes, and the one line that mattered was buried in them.
     if (now < sCompanionAbsentUntilMs)
         return nullptr;
-    if (now - sLastScanMs < 1000)
+    uint64_t& lastScan = sLastScanMs[expected];
+    if (lastScan != 0 && now - lastScan < 1000)
         return nullptr;
-    sLastScanMs = now;
+    lastScan = now;
 
     void* found = ScanForObjectNamedRaw(expected.c_str());
     if (found) {
