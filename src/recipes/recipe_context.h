@@ -331,5 +331,10 @@ bool AddTLEHudStop(GraphBuilder& b);
 // navigator's tick; silent when nothing is pending. Defined in recipe_avenger.cpp.
 void WatchPendingResearch();
 
+// Speaks "Covert action started" for a CONFIRM ACTION press once its confirm alert is accepted
+// and the action is running. Called from the navigator's tick beside WatchPendingResearch; silent
+// when nothing is pending. Defined in recipe_strategy.cpp.
+void WatchPendingCovertLaunch();
+
 } // namespace Recipes
 } // namespace MenuNavigator

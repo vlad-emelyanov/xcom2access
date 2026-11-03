@@ -462,21 +462,7 @@ private function PushButtons(UIMission Screen)
 
 	if (Screen.Class.Name == 'UIMission_GOps')
 	{
-		// Button1-3 SELECT one of the 1-3 guerrilla ops (mouse-only in vanilla — parity, recon
-		// §3); their SetText'd labels name each site. ConfirmButton launches the selected one.
-		PushButton(BTN_BUTTON1, GOpsCardText(UIMission_GOps(Screen), 0, ButtonText(Screen.Button1)));
-		PushButton(BTN_BUTTON2, GOpsCardText(UIMission_GOps(Screen), 1, ButtonText(Screen.Button2)));
-		PushButton(BTN_BUTTON3, GOpsCardText(UIMission_GOps(Screen), 2, ButtonText(Screen.Button3)));
-		if (IsLive(Screen.ConfirmButton))
-			PushButton(BTN_CONFIRM, FirstNonEmpty(ButtonText(Screen.ConfirmButton),
-				class'UIUtilities_Text'.default.m_strGenericConfirm));
-		// The IGNORE button the blade draws in the corner (UIMission_GOps.AddIgnoreButton): its
-		// own widget, bound to OnCancelClicked and hidden when the blade cannot be backed out of.
-		// Button2 is NOT it here - on this blade Button1-3 are the site selectors, so the cancel
-		// was never offered and the pad's second control read as a selector's card text.
-		if (IsLive(UIMission_GOps(Screen).IgnoreButton))
-			PushButton(BTN_IGNORE, FirstNonEmpty(ButtonText(UIMission_GOps(Screen).IgnoreButton),
-				Screen.m_strIgnore));
+		PushGOpsButtons(UIMission_GOps(Screen));
 	}
 	else
 	{
@@ -495,6 +481,72 @@ private function PushButtons(UIMission Screen)
 	// The locked blade's only way out. SetText'd (m_strBack) by every class that spawns it.
 	if (IsLive(Screen.LockedButton))
 		PushButton(BTN_LOCKED, FirstNonEmpty(ButtonText(Screen.LockedButton), Screen.m_strBack));
+}
+
+// The GOps confirm panel (UpdateGuerrillaOpsButtonBlade): the TARGET SITE(S) heading, one
+// selector per op, CONFIRM and IGNORE. Records:
+//   kind=sites   heading                       (the panel's own heading, singular or plural)
+//   kind=button  index label [targetlabel target]   CONFIRM carries the selected site
+//   kind=button  index label group=site [selected=1] one per selector, selected = the shown op
+//
+// ⛔ CONFIRM IS EMITTED FIRST, AHEAD OF THE SELECTORS. On this blade A, Enter and Space all reach
+// ConfirmButton (UIMission.OnUnrealCommand tests it before Button1), and the D-pad only moves
+// the selection between sites; a sighted pad player launches with one press. Emitted after the
+// selectors, the first node the recipe's Enter-from-a-briefing-line jump found was Button1, whose
+// click only re-selects the op already shown - so A did nothing at all and the blade could not be
+// launched on the pad. The selectors are their own group so native gives them their own stop.
+private function PushGOpsButtons(UIMission_GOps Screen)
+{
+	local string Rec, Heading, Label;
+	local UIButton Btn;
+	local int i;
+
+	Heading = Screen.m_strGOpsSite;
+	if (Screen.GetNumMissions() > 1)
+		Heading = Screen.m_strGOpsSites;
+	Rec = "kind=sites";
+	class'X2AccessWire'.static.AddField(Rec, "heading", Heading);
+	Push(Rec);
+
+	if (IsLive(Screen.ConfirmButton))
+	{
+		Rec = "kind=button" $ FLD_SEP $ "index=" $ string(BTN_CONFIRM);
+		class'X2AccessWire'.static.AddField(Rec, "label", FirstNonEmpty(ButtonText(Screen.ConfirmButton),
+			class'UIUtilities_Text'.default.m_strGenericConfirm));
+		class'X2AccessWire'.static.AddField(Rec, "targetlabel", Screen.m_strGOpsSite);
+		class'X2AccessWire'.static.AddField(Rec, "target", Screen.GetRegionName());
+		Push(Rec);
+	}
+
+	// The IGNORE button the blade draws in the corner (UIMission_GOps.AddIgnoreButton): its
+	// own widget, bound to OnCancelClicked and hidden when the blade cannot be backed out of.
+	// Button2 is NOT it here - on this blade Button1-3 are the site selectors.
+	if (IsLive(Screen.IgnoreButton))
+		PushButton(BTN_IGNORE, FirstNonEmpty(ButtonText(Screen.IgnoreButton), Screen.m_strIgnore));
+
+	// Button1-3 SELECT one of the 1-3 guerrilla ops (mouse-only in vanilla, D-pad on a pad);
+	// their SetText'd labels name each site. The selected one is the op the blade shows.
+	for (i = 0; i < 3; i++)
+	{
+		if (i == 0)
+			Btn = Screen.Button1;
+		else if (i == 1)
+			Btn = Screen.Button2;
+		else
+			Btn = Screen.Button3;
+
+		Label = GOpsCardText(Screen, i, ButtonText(Btn));
+		if (Label == "")
+			continue;
+
+		Rec = "kind=button" $ FLD_SEP $ "index=" $ string(i);
+		class'X2AccessWire'.static.AddField(Rec, "label", Label);
+		class'X2AccessWire'.static.AddField(Rec, "group", "site");
+		if (i < Screen.arrMissions.Length && Screen.arrMissions[i] != none
+			&& Screen.arrMissions[i].ObjectID == Screen.MissionRef.ObjectID)
+			class'X2AccessWire'.static.AddField(Rec, "selected", "1");
+		Push(Rec);
+	}
 }
 
 // One guerrilla op selector read as the card it stands for. The blade below the selectors draws

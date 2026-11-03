@@ -975,3 +975,30 @@ Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps 
   list's delete hint in the shell recipe still says Backspace.
 - `CleanText` collapses exactly two stops in a row: the game's own strings end a sentence on a
   region name ("ADVENT control has risen in Eastern U.S..").
+
+## Round 10: GOps launch, switch-research outcome, outcome lines
+
+Built offline from `SrcOrig`, unverified live.
+
+- ⛔ **`UIDialogueBox` IS a stack entry** (`AddDialog` pushes it onto `Movie.Stack`), so a
+  top-of-stack finder answers null the instant a dialog opens over its screen. The research
+  watcher read that null as "the Switch Research dialog was answered", asked the research state
+  on the next tick while the dialog was still up, and dropped the line for good. A watcher that
+  waits on a dialog remembers the SCREEN INSTANCE and waits for `IsScreenOnStack` to go false
+  (`WatchPendingResearch`, `WatchPendingCovertLaunch`); each exit path logs.
+- ⛔ **On the GOps blade A, Enter and Space all reach `ConfirmButton`** (`UIMission.OnUnrealCommand`
+  tests it before Button1); Button1-3 only select the shown op. The companion emits CONFIRM first
+  (with the selected site, "TARGET SITE, <region>") so the Enter jump from a briefing line lands on
+  the launch, and the selectors go to their own `sites` stop under the panel's TARGET SITE(S)
+  heading, the shown op `Selected`. Before, the jump landed on Button1 and A re-selected the op
+  already shown: the blade could not be launched on the pad.
+- **Outcome lines** where the game shows only a changed card: resistance orders pick-up / place
+  (column label and slot) / return to hand / remove, decided on a LIVE read at the press rather
+  than from the render's closure; covert actions cost paid / refunded, soldier cleared, soldier
+  assigned (judged on the first build back from the picker), and "Covert action started" after the
+  confirm alert is accepted.
+- The covert action ROW carries its own reward and duration (per action, the same getters the
+  card's are), so they are heard while choosing. The covert report's results cards follow the
+  title, reward and faction in the SAME stop.
+- Squad select: the top control of each soldier card carries a key hint (`SquadCardHint` /
+  `SquadCardHintPad`), and Space / Y on any card control re-reads the soldier.

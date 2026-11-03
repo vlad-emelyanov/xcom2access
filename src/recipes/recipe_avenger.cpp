@@ -955,10 +955,20 @@ CommodityRowSpeech ComposeCommodityRowLive(int index)
 // running the press opens the Switch Research dialog (UIChooseResearch.ConfirmSwitchResearchPopup),
 // the list underneath stops answering as the focused screen, and "the row is gone" read as "the
 // purchase took" - "Research started" was spoken before the player had answered the dialog.
+//
+// ⛔ The dialog IS a stack entry: UIDialogueBox.AddDialog pushes itself onto Movie.Stack, so the
+// instant the press opens it the choose-research screen stops being the TOP entry and
+// FindCommodityScreen (a top-of-stack finder) answers null. The watcher used to read that null as
+// "the dialog was answered" on the very next tick, asked the research state while the dialog was
+// still up, found nothing started and dropped the line for good - which is why an accepted switch
+// never said "Research started". The press remembers the choose-research SCREEN instead, and the
+// watcher waits for that instance to leave the stack: accepting pops it
+// (PopFirstInstanceOfClass), cancelling leaves it under the closed dialog.
 struct PendingResearch {
     bool active = false;
     std::string name;
     unsigned long long startMs = 0;
+    void* screen = nullptr; // compared against the stack's entries only, never dereferenced
 };
 PendingResearch gPendingResearch;
 constexpr unsigned long long kPendingResearchMs = 180000;
@@ -973,7 +983,7 @@ bool ResearchStartedNow()
 }
 
 bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& name, bool build,
-    bool queued, bool research, bool gone)
+    bool queued, bool research, bool gone, void* researchScreen)
 {
     const std::vector<WireRecord> out
         = FetchCompanionRecords(kCommodityReaderClass, "DescribeCommodityOutcome");
@@ -983,6 +993,7 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
     if (research) {
         gPendingResearch = {};
         if (ResearchStartedNow()) {
+            LOG_INFO("MenuNavigator: research started on the press: %s", name.c_str());
             std::string line = Vocab::Format(Vocab::CommodityResearchStarted, name);
             const std::string left = spent ? RecField(*outcome, "left") : std::string();
             if (!left.empty())
@@ -996,9 +1007,11 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
         const std::string reasons = before.Reasons();
         if (!reasons.empty()) {
             TTS::Speak(reasons);
+            LOG_INFO("MenuNavigator: research press refused by the row: %s", name.c_str());
             return false;
         }
-        gPendingResearch = {true, name, GetTickCount64()};
+        gPendingResearch = {true, name, GetTickCount64(), researchScreen};
+        LOG_INFO("MenuNavigator: research press opened a dialog, watching: %s", name.c_str());
         return false;
     }
     if (spent || gone) {
@@ -1110,7 +1123,8 @@ std::unique_ptr<GraphRender> BuildCommodity()
                 const bool closed = GameUI::FindCommodityScreen() != live.screen;
                 const bool rowGone = !closed && ComposeCommodityRowLive(index).label.empty();
                 gCommodityEchoRow
-                    = SpeakCommodityOutcome(before, name, build, queued, research, closed || rowGone);
+                    = SpeakCommodityOutcome(before, name, build, queued, research, closed || rowGone,
+                        live.screen);
             };
             // The line after a press, when focus held still: the updated row, so a count that
             // went up or a row that just turned red is heard at once. SpeakStateAfterChange runs
@@ -3076,24 +3090,31 @@ const Recipe kAvengerHudRecipe{"Avenger HUD", ProbeAvengerHud, BuildAvengerHud, 
 // Polled from the navigator's tick. A research press that opened the Switch Research dialog is
 // answered once the choose-research screen has left the stack - which is what accepting the dialog
 // does (ConfirmSwitchResearchPopupCallback pops the screen after SetNewResearchProject) - and only
-// if the research state then shows the project running. A cancelled dialog leaves the screen up
-// and never speaks; leaving later without the project is a silent drop.
+// if the research state then shows the project running. "Left the stack" is asked of the INSTANCE
+// the press was made on, never of the top entry: the dialog sits on the stack above the list (see
+// PendingResearch). A cancelled dialog leaves the screen up and never speaks; leaving later
+// without the project is a silent drop. Every exit is logged, so a live miss names its branch.
 void WatchPendingResearch()
 {
     if (!gPendingResearch.active)
         return;
     const unsigned long long now = GetTickCount64();
     if (now - gPendingResearch.startMs > kPendingResearchMs) {
+        LOG_INFO("MenuNavigator: pending research timed out unanswered: %s",
+            gPendingResearch.name.c_str());
         gPendingResearch = {};
         return;
     }
-    if (GameUI::FindCommodityScreen())
-        return; // the list is still up: the dialog is open or was cancelled
+    if (gPendingResearch.screen && GameUI::IsScreenOnStack(gPendingResearch.screen))
+        return; // the list is still on the stack: the dialog is open or was cancelled
     const std::string name = gPendingResearch.name;
     gPendingResearch = {};
     if (ResearchStartedNow()) {
         TTS::Speak(Vocab::Format(Vocab::CommodityResearchStarted, name));
         LOG_INFO("MenuNavigator: research started after the dialog: %s", name.c_str());
+    } else {
+        LOG_INFO("MenuNavigator: research list left without the project starting: %s",
+            name.c_str());
     }
 }
 

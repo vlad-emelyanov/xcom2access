@@ -1287,6 +1287,7 @@ void OnTick()
         if (!movie) {
             WatchArrivals();
             Recipes::WatchPendingResearch();
+            Recipes::WatchPendingCovertLaunch();
         }
         if (gated != gGated) {
             gGated = gated;

@@ -15,6 +15,7 @@
 #include "vocab.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -228,6 +229,10 @@ std::string MemorialDetailsName()
 // greyed ИЗМЕНИТЬ. See docs/squad-select-recon.md §4 and §7.
 
 constexpr const char* kSquadReaderClass = "X2AccessSquadReader";
+
+// A custom announcement kind: sorts after every declared kind, so the hint is the last thing
+// said on the control, after its label, state and refusal.
+constexpr const char* kKindSquadHint = "hint";
 
 // A card's spoken context line — what the announcer reads when focus ENTERS the card, and stays
 // quiet about while moving within it.
@@ -518,6 +523,7 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
                 "squad/card/" + std::to_string(i) + "/"
                 + std::to_string(static_cast<int>(control.button)) + "/"
                 + std::to_string(control.utilityIndex));
+            const bool topControl = columns[i].empty();
             columns[i].push_back(id);
             gFocus[id.StructuralKey] = FocusTarget{-1, nullptr, false, [visual, control]() {
                 GameUI::SetSquadSelectFocus(gScreen, visual, control);
@@ -547,6 +553,21 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
                     vt.Announcements.back().Kind = AnnouncementKinds::Reason;
                 }
             }
+            // The key hint, on the card's TOP control only (Left/Right keep the row, so stepping
+            // across the strip at the top hears it once per soldier and never inside a card).
+            // Worded for the input mode the game is in: in controller mode the Menu layer maps
+            // A to Enter, Y to Space and RB to Tab (docs/input-map.md), so it names what those
+            // do on THIS recipe - the game's own pad Y (Build Items) and X (launch) are the
+            // actions stop's nodes here.
+            if (topControl) {
+                vt.Announcements.emplace_back(NodeAnnouncement::Static(
+                    KeyboardGate::ControllerMode() ? std::string(Vocab::SquadCardHintPad)
+                                                   : std::string(Vocab::SquadCardHint)));
+                vt.Announcements.back().Kind = kKindSquadHint;
+            }
+            // Space / Y re-reads the soldier the control belongs to - the card heading, which
+            // is otherwise spoken only on entering the card.
+            vt.OnTooltip = [cardHeading]() { TTS::Speak(cardHeading); };
             if (!control.disabled) {
                 // Re-read the screen at activation: the handler runs from the input drain, a
                 // frame or more after this render, and the cards are rebuilt on every change.
@@ -3067,17 +3088,32 @@ std::unique_ptr<GraphRender> BuildMissionBlade()
     b.BeginStop("buttons");
     b.StartRow();
     int buttons = 0;
+    std::vector<const WireRecord*> sites;
     for (const WireRecord& rec : words) {
         if (RecField(rec, "kind") != "button")
             continue;
         const std::string label = RecField(rec, "label");
         if (label.empty())
             continue;
+        // GOps' site selectors get a stop of their own below. CONFIRM comes first on the wire so
+        // the Enter jump from a briefing line lands on the launch, the control A reaches for a
+        // sighted pad player (X2AccessMissionReader.PushGOpsButtons).
+        if (RecField(rec, "group") == "site") {
+            sites.push_back(&rec);
+            continue;
+        }
         const int index = atoi(RecField(rec, "index").c_str());
         NodeVtable vt;
         vt.Type = &ButtonType();
         vt.Announcements.emplace_back(NodeAnnouncement::Static(label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
+        // The GOps CONFIRM names the site it launches - the TARGET SITE panel the button sits
+        // under, which no other stop reads.
+        const std::string target = JoinParts(rec, {"targetlabel", "target"});
+        if (!target.empty()) {
+            vt.Announcements.emplace_back(NodeAnnouncement::Static(target));
+            vt.Announcements.back().Kind = AnnouncementKinds::Value;
+        }
         vt.OnActivate = [index]() { ClickMissionBladeButton(index); };
         b.AddItem(ControlId::Structural(key + "button/" + std::to_string(index)), std::move(vt));
         buttons++;
@@ -3100,6 +3136,39 @@ std::unique_ptr<GraphRender> BuildMissionBlade()
         b.AddItem(ControlId::Structural(key + "button/cancel"), std::move(cancel));
     }
     b.EndRow();
+
+    // The GOps site selectors under the panel's own TARGET SITE(S) heading. The shown op is
+    // Selected, which also makes it the stop's landing node - it is the stop's current item. A on
+    // another site switches the blade to that op (its click, OnMission*Clicked); the mission
+    // id in `key` then changes, so the whole blade reads as new and the switched op is heard.
+    if (!sites.empty()) {
+        const WireRecord* sitesRec = FindRecord(words, "sites");
+        const std::string heading = sitesRec ? RecField(*sitesRec, "heading") : std::string();
+        b.BeginStop("sites");
+        if (!heading.empty())
+            b.PushContext(heading, "", /*positions*/ true);
+        for (const WireRecord* rec : sites) {
+            const int index = atoi(RecField(*rec, "index").c_str());
+            const bool selected = RecField(*rec, "selected") == "1";
+            NodeVtable vt;
+            vt.Type = &ButtonType();
+            vt.Announcements.emplace_back(NodeAnnouncement::Static(RecField(*rec, "label")));
+            vt.Announcements.back().Kind = AnnouncementKinds::Label;
+            if (selected) {
+                vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Selected));
+                vt.Announcements.back().Kind = AnnouncementKinds::Selected;
+            }
+            vt.OnActivate = [index]() { ClickMissionBladeButton(index); };
+            // A on the op already shown changes nothing in the game; say it is the selected one
+            // rather than leave the press silent.
+            vt.StateText = [selected]() {
+                return selected ? std::string(Vocab::Selected) : std::string();
+            };
+            b.AddItem(ControlId::Structural(key + "site/" + std::to_string(index)), std::move(vt));
+        }
+        if (!heading.empty())
+            b.PopContext();
+    }
     return b.Build();
 }
 
@@ -3360,6 +3429,26 @@ void BuildCovertActionList(GraphBuilder& b, const GameUI::CovertActionsView& vie
             }
         }
 
+        // The card's reward and duration for THIS action, so they are heard while choosing
+        // rather than only after RB to the card stop. Per-row on the wire (the card describes the
+        // selected action only); the labels are the screen's own, from its record.
+        if (rec) {
+            const std::string reward = RecField(*rec, "reward");
+            if (!reward.empty()) {
+                vt.Announcements.emplace_back(NodeAnnouncement::Static(JoinPhrases(
+                    screenRec ? RecField(*screenRec, "rewardlabel") : std::string(), reward)));
+                vt.Announcements.back().Kind = AnnouncementKinds::Value;
+            }
+            const std::string duration = RecField(*rec, "duration");
+            if (!duration.empty()) {
+                const char* durKey
+                    = RecField(*rec, "started") == "1" ? "remaininglabel" : "durlabel";
+                vt.Announcements.emplace_back(NodeAnnouncement::Static(JoinPhrases(
+                    screenRec ? RecField(*screenRec, durKey) : std::string(), duration)));
+                vt.Announcements.back().Kind = AnnouncementKinds::Value;
+            }
+        }
+
         // Browsing, focus and selection part ways, so the committed row has to say which it is.
         // While the list selects, focus IS the selection and the word would be noise on every row.
         // ⚠ Kind Selected also makes it the stop's landing node — right here, where it is the
@@ -3475,6 +3564,103 @@ void BuildCovertActionRisks(GraphBuilder& b, const std::vector<WireRecord>& word
     }
 }
 
+// ---- what a press on this screen did, said once ----
+//
+// The game answers every one of these with a changed card at most: paying a cost or clearing a
+// soldier rewrites the slot in place, adding a soldier happens on the personnel picker the slot
+// pushes, and CONFIRM ACTION raises the confirm alert whose accept starts the action and closes
+// this screen without a word. A sighted player sees the card change or the screen go; these say it.
+
+using CovertClock = std::chrono::steady_clock;
+constexpr auto kCovertPendingWindow = std::chrono::minutes(3);
+
+// A staff slot pressed while empty: its outcome is known only when this screen comes back from the
+// picker, so it is judged in BuildCovertActions on the first build that can read the slot.
+struct PendingCovertSlot {
+    bool active = false;
+    int index = -1;
+    int actionId = 0;
+    CovertClock::time_point start{};
+};
+PendingCovertSlot gPendingCovertSlot;
+
+// CONFIRM ACTION pressed: judged by WatchPendingCovertLaunch once THIS screen instance has left
+// the stack (the confirm alert sits above it while open; accepting closes it, cancelling does not).
+struct PendingCovertLaunch {
+    bool active = false;
+    CovertClock::time_point start{};
+    void* screen = nullptr; // compared against the stack's entries only, never dereferenced
+};
+PendingCovertLaunch gPendingCovertLaunch;
+
+const WireRecord* FindCovertSlot(const std::vector<WireRecord>& words, int index)
+{
+    for (const WireRecord& rec : words) {
+        if (RecField(rec, "kind") == "slot" && atoi(RecField(rec, "index").c_str()) == index)
+            return &rec;
+    }
+    return nullptr;
+}
+
+void CovertSlotPress(int index)
+{
+    const GameUI::CovertActionsView view = GameUI::ReadCovertActions(gScreen);
+    const std::vector<WireRecord> before = FetchCovertActionWords(view);
+    const WireRecord* rec = FindCovertSlot(before, index);
+    const std::string kind = rec ? RecField(*rec, "slot") : std::string();
+    const std::string state = rec ? RecField(*rec, "state") : std::string();
+    const std::string label = rec ? RecField(*rec, "label") : std::string();
+
+    CallCovertActionSlotVerb("ClickCovertActionSlot", index);
+
+    // Uncached on purpose: when the press pushed the picker the current screen is no longer this
+    // one, the answer is empty, and an empty answer must not be cached under these rows.
+    const std::vector<WireRecord> after
+        = FetchCompanionRecords(kCovertActionReaderClass, "DescribeCovertActions");
+    const WireRecord* now = FindCovertSlot(after, index);
+    if (!now) {
+        if (kind == "staff" && state != "good") {
+            gPendingCovertSlot = {true, index, view.actionId, CovertClock::now()};
+            LOG_INFO("MenuNavigator: covert slot %d opened the picker, watching", index);
+        }
+        return;
+    }
+    const std::string stateNow = RecField(*now, "state");
+    if (label.empty())
+        return;
+    if (kind == "staff" && state == "good" && stateNow != "good")
+        TTS::Speak(Vocab::Format(Vocab::CovertSlotCleared, label));
+    else if (kind == "cost" && state != "good" && stateNow == "good")
+        TTS::Speak(Vocab::Format(Vocab::CovertCostPaid, label));
+    else if (kind == "cost" && state == "good" && stateNow != "good")
+        TTS::Speak(Vocab::Format(Vocab::CovertCostRefunded, label));
+}
+
+// Back from the picker: the slot now names the soldier, or is still empty (the player backed out).
+void SpeakPendingCovertSlot(const GameUI::CovertActionsView& view,
+    const std::vector<WireRecord>& words)
+{
+    if (!gPendingCovertSlot.active)
+        return;
+    if (CovertClock::now() - gPendingCovertSlot.start > kCovertPendingWindow
+        || view.actionId != gPendingCovertSlot.actionId) {
+        LOG_INFO("MenuNavigator: pending covert slot dropped (timed out or action changed)");
+        gPendingCovertSlot = {};
+        return;
+    }
+    const WireRecord* rec = FindCovertSlot(words, gPendingCovertSlot.index);
+    if (!rec)
+        return; // not readable yet: the picker may still be on top
+    gPendingCovertSlot = {};
+    const std::string label = RecField(*rec, "label");
+    if (RecField(*rec, "state") == "good" && !label.empty()) {
+        TTS::Speak(Vocab::Format(Vocab::CovertSlotAssigned, label));
+        LOG_INFO("MenuNavigator: covert slot assigned: %s", label.c_str());
+    } else {
+        LOG_INFO("MenuNavigator: covert picker closed without an assignment");
+    }
+}
+
 // The four slot cards, flattened to four rows. Each carries the whole card as parts — what the
 // slot wants, what filling it earns, what the button will do — because a slot is one thing with
 // one name, which is exactly the case a flat readout loses nothing on.
@@ -3524,8 +3710,7 @@ void BuildCovertActionSlots(GraphBuilder& b, const std::vector<WireRecord>& word
                 vt.Announcements.emplace_back(NodeAnnouncement::Static(button));
                 vt.Announcements.back().Kind = AnnouncementKinds::Value;
             }
-            vt.OnActivate
-                = [index]() { CallCovertActionSlotVerb("ClickCovertActionSlot", index); };
+            vt.OnActivate = [index]() { CovertSlotPress(index); };
         }
 
         // ⛔ EDIT is FXS_BUTTON_Y in vanilla — gamepad-only — so without this the loadout of a
@@ -3546,6 +3731,7 @@ std::unique_ptr<GraphRender> BuildCovertActions()
 {
     const GameUI::CovertActionsView view = GameUI::ReadCovertActions(gScreen);
     const std::vector<WireRecord>& words = FetchCovertActionWords(view);
+    SpeakPendingCovertSlot(view, words);
 
     GraphBuilder b;
     ControlId start;
@@ -3575,7 +3761,13 @@ std::unique_ptr<GraphRender> BuildCovertActions()
             vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
         } else {
             vt.OnActivate = []() {
-                GameUI::ActivateCovertActionLaunch(GameUI::ReadCovertActions(gScreen));
+                const GameUI::CovertActionsView live = GameUI::ReadCovertActions(gScreen);
+                // Remembered BEFORE the press: the alert it raises takes the current screen.
+                GameUI::CallCompanion(
+                    kCovertActionReaderClass, "RememberCovertLaunch", nullptr, nullptr);
+                GameUI::ActivateCovertActionLaunch(live);
+                gPendingCovertLaunch = {true, CovertClock::now(), live.screen};
+                LOG_INFO("MenuNavigator: covert launch pressed, watching for the start");
             };
         }
         b.AddItem(ControlId::Structural("covert/confirm"), std::move(vt));
@@ -3620,8 +3812,9 @@ bool SetCovertActionListIndex(void* screen, int index)
 // retains and the one ⛔ (Escape is Continue). Vanilla's keyboard is complete here, Enter, Space
 // and Escape all continuing; what it lacks is every WORD: the card and the faction panel are Flash
 // pushes, and the per-soldier result cards are retained on slot OBJECTS no widget walk can see.
-// THREE STOPS in the screen's own order: the card (name, narrative, reward, faction), the RESULTS
-// cards one node each, then CONTINUE — the button's retained label over the screen's own Enter.
+// TWO STOPS in the screen's own order: the card (name, narrative, reward, faction) followed in the
+// same stop by the RESULTS cards one node each, then CONTINUE — the button's retained label over
+// the screen's own Enter.
 
 constexpr const char* kCovertReportReaderClass = "X2AccessCovertActionReader";
 
@@ -3673,9 +3866,11 @@ std::unique_ptr<GraphRender> BuildCovertReport()
 
     // The RESULTS cards: one node per slot the container built, under the game's own heading.
     // Each carries the whole card as parts — a card is one thing with one name, which is the
-    // case a flat readout loses nothing on.
+    // case a flat readout loses nothing on. ⛔ In the SAME stop as the title, reward and faction,
+    // straight after them: on a stop of their own the results (XP, cohesion, the stat gains,
+    // the promotion) were reachable only through RB, and Down from the faction line hit the
+    // stop's end - the outcome of the whole action read as missing.
     if (!slots.empty()) {
-        b.BeginStop("results");
         b.PushContext(screenRec ? RecField(*screenRec, "slotsheader") : std::string(), "",
             /*positions*/ true);
         for (const WireRecord* rec : slots) {
@@ -3827,6 +4022,165 @@ void PolicyCancelHold()
     CallPolicyVerb("ClearPolicySelection", 0, 0);
 }
 
+// Where a card sits on a LIVE read of the board, by (column, slot) or by its order's ObjectID.
+const GameUI::PolicyCard* FindLivePolicyCard(const GameUI::StrategyPolicyView& v, int column,
+    int slot)
+{
+    if (column < 0) {
+        for (const GameUI::PolicyCard& c : v.handCards)
+            if (c.slot == slot)
+                return &c;
+        return nullptr;
+    }
+    for (const GameUI::PolicyColumn& col : v.columns) {
+        if (col.index != column)
+            continue;
+        for (const GameUI::PolicyCard& c : col.cards)
+            if (c.slot == slot)
+                return &c;
+    }
+    return nullptr;
+}
+
+const GameUI::PolicyCard* FindLivePolicyCardById(const GameUI::StrategyPolicyView& v, int cardId)
+{
+    if (cardId == 0)
+        return nullptr;
+    for (const GameUI::PolicyColumn& col : v.columns)
+        for (const GameUI::PolicyCard& c : col.cards)
+            if (c.cardId == cardId)
+                return &c;
+    for (const GameUI::PolicyCard& c : v.handCards)
+        if (c.cardId == cardId)
+            return &c;
+    return nullptr;
+}
+
+const GameUI::PolicyCard* FindHeldPolicyCard(const GameUI::StrategyPolicyView& v)
+{
+    for (const GameUI::PolicyColumn& col : v.columns)
+        for (const GameUI::PolicyCard& c : col.cards)
+            if (c.inspecting)
+                return &c;
+    for (const GameUI::PolicyCard& c : v.handCards)
+        if (c.inspecting)
+            return &c;
+    return nullptr;
+}
+
+// "Placed: Vulture, REAPERS, slot 2" - the order's name, the column's own label, the slot as the
+// column draws it (1-based).
+std::string PolicyPlacedLine(const std::vector<WireRecord>& words, const std::string& name,
+    int column, int slot)
+{
+    std::string line = Vocab::Format(Vocab::PolicyPlaced, name);
+    const WireRecord* colRec = FindPolicyColumn(words, column);
+    if (colRec)
+        AppendPhrase(line, RecField(*colRec, "label"));
+    AppendPhrase(line, Vocab::Format(Vocab::PolicySlotNumber, std::to_string(slot + 1)));
+    return line;
+}
+
+// Enter on a card: pick it up, or put the held one down. Everything is decided on a LIVE read at
+// the press, never from the render's closure - the board changes under a held card without a
+// single card pointer changing, so a render built before the pick-up could still think nothing
+// was held and refuse a blank slot with "nothing to pick up" while the game would have placed the
+// card there. After the verb the board is read again and the outcome said: the game answers a
+// pick-up with nothing and a drop with a card sound, and the rebuild re-reads only the focused
+// node, which is usually not the card that moved.
+void PolicySelectCard(int column, int slot)
+{
+    const GameUI::StrategyPolicyView live = GameUI::ReadStrategyPolicy(gScreen);
+    const GameUI::PolicyCard* target = FindLivePolicyCard(live, column, slot);
+    const std::vector<WireRecord> words = FetchPolicyWords(live);
+    const bool holding = live.inspectingId != 0;
+    const WireRecord* targetRec = FindPolicyCard(words, column, slot);
+    const std::string targetName = targetRec ? RecField(*targetRec, "name") : std::string();
+    const std::string drop = (holding && targetRec) ? RecField(*targetRec, "drop") : std::string();
+
+    // The held card before the press: where it was and what it is called.
+    const GameUI::PolicyCard* heldCard = FindHeldPolicyCard(live);
+    const int heldId = live.inspectingId;
+    const int heldColumn = heldCard ? heldCard->column : -2;
+    const int heldSlot = heldCard ? heldCard->slot : -1;
+    const WireRecord* heldRec = heldCard ? FindPolicyCard(words, heldColumn, heldSlot) : nullptr;
+    const std::string heldName = heldRec ? RecField(*heldRec, "name") : std::string();
+
+    // The refusals the game makes SILENTLY, captioned at the keypress. drop == "0" is
+    // SelectCard's wordless negative click; empty hands on a blank or locked slot (cardId 0) or
+    // a vital card is CanDragCard() refusing without a sound at all. ⛔ The verb is still sent
+    // in every case - the game stays the authority on what happens, the caption only covers its
+    // silence, and the read-only calendar gate keeps its own voice (UICantChangeOrders through
+    // the popup recipe, announced once on the screen name).
+    const Vocab::Word* refusal = nullptr;
+    if (holding) {
+        if (drop == "0")
+            refusal = &Vocab::PolicyCantPlace;
+    } else if (live.canPlay && target) {
+        if (target->cardId == 0)
+            refusal = &Vocab::PolicyCantPick;
+        else if (target->vital)
+            refusal = &Vocab::PolicyCantMove;
+    }
+    if (refusal)
+        TTS::Speak(std::string(*refusal));
+    CallPolicyVerb("SelectPolicyCard", column, slot);
+    if (refusal || !live.canPlay)
+        return;
+
+    const GameUI::StrategyPolicyView after = GameUI::ReadStrategyPolicy(gScreen);
+    const int heldAfter = after.inspectingId;
+    if (!holding) {
+        if (heldAfter != 0 && !targetName.empty())
+            TTS::Speak(Vocab::Format(Vocab::PolicyPickedUp, targetName));
+        return;
+    }
+    if (heldAfter == heldId) {
+        // Nothing moved and nothing was predicted to refuse: the game's own silent no.
+        TTS::Speak(Vocab::PolicyCantPlace);
+        return;
+    }
+    if (heldAfter != 0) {
+        // Another hand card taken up in place of the first (SelectCard's hand-to-hand branch).
+        if (!targetName.empty())
+            TTS::Speak(Vocab::Format(Vocab::PolicyPickedUp, targetName));
+        return;
+    }
+    if (heldName.empty())
+        return;
+    if (column == heldColumn && slot == heldSlot) {
+        TTS::Speak(Vocab::PolicyPutBack); // Enter on the held card itself puts it down
+        return;
+    }
+    const GameUI::PolicyCard* landed = FindLivePolicyCardById(after, heldId);
+    if (landed && landed->column < 0) {
+        TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
+    } else if (landed) {
+        TTS::Speak(PolicyPlacedLine(words, heldName, landed->column, landed->slot));
+    } else if (column >= 0) {
+        // The board was not readable yet; the drop target is where a play or swap lands it.
+        TTS::Speak(PolicyPlacedLine(words, heldName, column, slot));
+    }
+}
+
+// Backspace on a slotted card: take it back out. Said when the slot no longer holds it.
+void PolicyRemoveCard(int column, int slot)
+{
+    const GameUI::StrategyPolicyView live = GameUI::ReadStrategyPolicy(gScreen);
+    const GameUI::PolicyCard* target = FindLivePolicyCard(live, column, slot);
+    const int cardId = target ? target->cardId : 0;
+    const std::vector<WireRecord> words = FetchPolicyWords(live);
+    const WireRecord* rec = FindPolicyCard(words, column, slot);
+    const std::string name = rec ? RecField(*rec, "name") : std::string();
+    CallPolicyVerb("RemovePolicyCard", column, slot);
+    if (cardId == 0 || name.empty())
+        return;
+    const GameUI::StrategyPolicyView after = GameUI::ReadStrategyPolicy(gScreen);
+    const GameUI::PolicyCard* now = FindLivePolicyCard(after, column, slot);
+    if (!now || now->cardId != cardId)
+        TTS::Speak(Vocab::Format(Vocab::PolicyRemoved, name));
+}
+
 // One card, whether it is an order, a locked slot or an empty one. The three read completely
 // differently and only the first has a name at all.
 NodeVtable PolicyCardNode(const GameUI::PolicyCard& card, const WireRecord* rec,
@@ -3886,27 +4240,9 @@ NodeVtable PolicyCardNode(const GameUI::PolicyCard& card, const WireRecord* rec,
 
     const int column = card.column;
     const int slot = card.slot;
-    // The refusals the game makes SILENTLY, captioned at the keypress. drop == "0" is
-    // SelectCard's wordless negative click; empty hands on a blank or locked slot (cardId 0) or
-    // a vital card is CanDragCard() refusing without a sound at all. ⛔ The verb is still sent
-    // in every case — the game stays the authority on what happens, the caption only covers its
-    // silence, and the read-only calendar gate keeps its own voice (UICantChangeOrders through
-    // the popup recipe, announced once on the screen name).
-    const Vocab::Word* refusal = nullptr;
-    if (holding) {
-        if (drop == "0")
-            refusal = &Vocab::PolicyCantPlace;
-    } else if (canPlay) {
-        if (card.cardId == 0)
-            refusal = &Vocab::PolicyCantPick;
-        else if (card.vital)
-            refusal = &Vocab::PolicyCantMove;
-    }
-    vt.OnActivate = [column, slot, refusal]() {
-        if (refusal)
-            TTS::Speak(std::string(*refusal));
-        CallPolicyVerb("SelectPolicyCard", column, slot);
-    };
+    // Refusal captions and the outcome line are decided at the press on a live read
+    // (PolicySelectCard), not from this render.
+    vt.OnActivate = [column, slot]() { PolicySelectCard(column, slot); };
 
     if (holding) {
         // While holding, Backspace means "put it back" everywhere — see PolicyCancelHold.
@@ -3918,7 +4254,7 @@ NodeVtable PolicyCardNode(const GameUI::PolicyCard& card, const WireRecord* rec,
         // order (MarkCardAsSpecial) cannot be removed at all.
         vt.Announcements.emplace_back(NodeAnnouncement::Static(removeLabel));
         vt.Announcements.back().Kind = AnnouncementKinds::Value;
-        vt.OnSecondary = [column, slot]() { CallPolicyVerb("RemovePolicyCard", column, slot); };
+        vt.OnSecondary = [column, slot]() { PolicyRemoveCard(column, slot); };
     }
     return vt;
 }
@@ -4051,6 +4387,37 @@ void ClearGeoscapeHover()
         }
     }
     gGeoHovered = nullptr;
+}
+
+// Polled from the navigator's tick, beside WatchPendingResearch and for the same reason: CONFIRM
+// ACTION raises the confirm alert ON the stack above the covert-actions screen, so the outcome is
+// judged only once that screen INSTANCE has left the stack (accepting the alert closes it) and
+// only if the action is then running. A cancelled alert leaves the screen up and never speaks.
+// Every exit is logged, so a live miss names its branch.
+void WatchPendingCovertLaunch()
+{
+    if (!gPendingCovertLaunch.active)
+        return;
+    if (CovertClock::now() - gPendingCovertLaunch.start > kCovertPendingWindow) {
+        LOG_INFO("MenuNavigator: pending covert launch timed out unanswered");
+        gPendingCovertLaunch = {};
+        return;
+    }
+    if (gPendingCovertLaunch.screen && GameUI::IsScreenOnStack(gPendingCovertLaunch.screen))
+        return; // the alert is open, or was cancelled back to the list
+    gPendingCovertLaunch = {};
+    const std::vector<WireRecord> recs
+        = FetchCompanionRecords(kCovertActionReaderClass, "DescribeCovertLaunch");
+    const WireRecord* rec = FindRecord(recs, "started");
+    const std::string name = rec ? RecField(*rec, "name") : std::string();
+    if (name.empty()) {
+        LOG_INFO("MenuNavigator: covert actions left without the action starting");
+        return;
+    }
+    std::string line = Vocab::Format(Vocab::CovertActionStarted, name);
+    AppendPhrase(line, JoinParts(*rec, {"durlabel", "duration"}));
+    TTS::Speak(line);
+    LOG_INFO("MenuNavigator: covert action started: %s", name.c_str());
 }
 
 // ---- the recipes this file defines ----

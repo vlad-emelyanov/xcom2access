@@ -47,6 +47,10 @@ class X2AccessCovertActionReader extends Object;
 // Written by the entry points; read by native immediately after the ProcessEvent returns.
 var string NativeResult;
 
+// The action CONFIRM ACTION was pressed on, remembered by RememberCovertLaunch and judged by
+// DescribeCovertLaunch once the confirm alert has been answered. An ObjectID: value type only.
+var int PendingLaunchID;
+
 // The wire format: records joined by REC_SEP, fields within a record by FLD_SEP, each field
 // key=value. PRINTABLE separators, matching every other reader's.
 const REC_SEP = "~|~";
@@ -58,8 +62,8 @@ const FLD_SEP = "~:~";
 
 // Records, in the screen's own reading order:
 //
-//   kind=screen   header  listheader
-//   kind=row      action=<ObjectID>  head  reason
+//   kind=screen   header  listheader  risktitle  rewardlabel  durlabel  remaininglabel
+//   kind=row      action=<ObjectID>  head  reason  reward  duration  started=1
 //   kind=card     name  narrative  loclabel  location  durlabel  duration
 //                 rewardlabel  reward  rewarddetails  locklabel  lockreason
 //   kind=faction  title  name  inflabel  influence
@@ -93,7 +97,10 @@ function DescribeCovertActions()
 	Emit("kind=screen"
 		$ FLD_SEP $ "header=" $ Screen.CovertActions_ScreenHeader
 		$ FLD_SEP $ "listheader=" $ Screen.CovertActions_ListHeader
-		$ FLD_SEP $ "risktitle=" $ Screen.CovertActions_RiskTitle);
+		$ FLD_SEP $ "risktitle=" $ Screen.CovertActions_RiskTitle
+		$ FLD_SEP $ "rewardlabel=" $ Screen.CovertActions_RewardHeader
+		$ FLD_SEP $ "durlabel=" $ Screen.CovertActions_Duration
+		$ FLD_SEP $ "remaininglabel=" $ Screen.CovertActions_TimeRemaining);
 
 	BuildRowRecords(Screen);
 
@@ -162,6 +169,20 @@ private function BuildRowRecords(UICovertActions Screen)
 			Rec $= FLD_SEP $ "head=" $ Head;
 		if (Reason != "")
 			Rec $= FLD_SEP $ "reason=" $ Reason;
+
+		// What the card draws for THIS action once it is selected - its reward and its duration,
+		// through the same action-state getters the screen's GetRewardString and
+		// GetDurationString forward to, and under the same two gates RefreshMainPanel applies
+		// (no reward line on a rewardless action, no duration while bShowCosts is off). Carried on
+		// the row so a player hears them while choosing, not only after Tab to the card.
+		if (ActionState.RewardRefs.Length > 0)
+			AddField(Rec, "reward", ActionState.GetRewardDescriptionString());
+		if (Screen.bShowCosts)
+		{
+			AddField(Rec, "duration", ActionState.GetDurationString());
+			if (ActionState.bStarted)
+				AddField(Rec, "started", "1");
+		}
 		Emit(Rec);
 	}
 }
@@ -589,6 +610,42 @@ function ClickCovertActionSlot(int Index)
 	Slot = ResolveSlot(Index);
 	if (Slot != none)
 		Slot.HandleClick("theButton");
+}
+
+// CONFIRM ACTION opens the confirm alert (UIConfirmCovertAction) and starts nothing; the action
+// starts only if the player accepts it there, and the screen then closes with no word of its
+// own. So the press remembers which action it was, and native asks DescribeCovertLaunch once the
+// covert-actions screen has left the stack.
+function RememberCovertLaunch()
+{
+	local UICovertActions Screen;
+
+	PendingLaunchID = 0;
+	Screen = UICovertActions(`SCREENSTACK.GetCurrentScreen());
+	if (Screen != none && Screen.GetAction() != none)
+		PendingLaunchID = Screen.GetAction().ObjectID;
+}
+
+// Records: kind=started  name  durlabel  duration - only when the remembered action is running.
+// The screen is gone by now, so the action's own state is the only thing left to ask.
+function DescribeCovertLaunch()
+{
+	local XComGameState_CovertAction ActionState;
+	local string Rec;
+
+	NativeResult = "";
+	if (PendingLaunchID == 0)
+		return;
+	ActionState = XComGameState_CovertAction(`XCOMHISTORY.GetGameStateForObjectID(PendingLaunchID));
+	if (ActionState == none || !ActionState.bStarted)
+		return;
+
+	Rec = "kind=started";
+	AddField(Rec, "name", ActionState.GetDisplayName());
+	AddField(Rec, "durlabel", class'UICovertActions'.default.CovertActions_TimeRemaining);
+	AddField(Rec, "duration", ActionState.GetDurationString());
+	Emit(Rec);
+	PendingLaunchID = 0;
 }
 
 // The slot's second button: open the armory loadout for the soldier standing in it. Bound to
