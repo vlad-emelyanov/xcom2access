@@ -1605,6 +1605,23 @@ future speech-scrollback key.
   Skipped on the mission's first turn (`PlayerTurnCount <= 1`) and before the orientation line; a load
   fires no `PlayerTurnBegun`. A replay never arms it (the tutorial submits no turn state). Unverified:
   that the XCom side has a group turn-begin frame at all; if not, the 50-poll limit speaks it.
+- ⛔ **Every readout of action points that fires on its own trigger stands down while the turn-start
+  brief is owed** (`X2AccessMissionPoll.TurnBriefPending`, true from `ArmTurnBrief` until the brief is
+  spoken), because until the group's turn-begin frame lands the points are last turn's. Two readers:
+  `I` pressed inside the window records a wish (`DeferSquadBrief`, `bBriefWanted`) and says nothing;
+  `PollTurnBrief` then speaks the FULL brief in place of the short one (and, if the turn passed first,
+  speaks the full brief anyway: a pressed key is owed an answer). `X2AccessUnitReader.PollSelection`
+  holds the first selection line of the turn, recording nothing (no poll cap; the pending state is capped at 60 s real time),
+  so it is spoken after the brief and reads dealt points. Cost: both are late by the length of the
+  wait (normally the visualizer finishing the turn handover), never wrong. `;` (`AnnounceUnit`) is NOT
+  deferred. Uncompiled, unmeasured: the live number to take is the gap from "Your Turn" to the brief.
+- **The arrival line can follow the next soldier's selection line, and is left that way.** It rides
+  `ELD_OnVisualizationBlockCompleted` on purpose (the walk IS the block; at block start it would name a
+  tile the picture has not reached), and the controller's own auto-advance to the next soldier, or a
+  Next Soldier press made while the unit is still walking, does not wait for that block. Moving the line
+  earlier means a position not yet reached; holding the selection line behind a busy visualizer would
+  delay EVERY switch during any animation. Neither is free, so the order stays; the arrival line names
+  its soldier, so it is never ambiguous.
 - **The arrival line** (`X2AccessTacticalEvents.NarrateArrival`, on `OnUnitMoveFinished`, after the
   sightings): `<Short name> arrived, <actions>, <cover edges, spoken even when none>, <sight clause>`; the closing
   period is added only when the line does not already end in a terminator.

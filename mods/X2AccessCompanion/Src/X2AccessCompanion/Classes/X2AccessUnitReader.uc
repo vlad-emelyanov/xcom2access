@@ -109,6 +109,13 @@ function PollSelection()
 	if (UnitState.GetTeam() != eTeam_XCom)
 		return;
 
+	// The first selection of a new turn carries the soldier's action points, and they are last
+	// turn's until the group's turn-begin frame lands. Hold the line, recording nothing, while the
+	// turn-start brief is owed: it is spoken after the brief, and by then the selected unit is the
+	// one the game settled on. The pending state itself is capped by real time in PollTurnBrief, so it cannot stick.
+	if (class'X2AccessMissionPoll'.static.TurnBriefPending())
+		return;
+
 	if (UnitState.ObjectID == LastSelectedID)
 		return;
 	LastSelectedID = UnitState.ObjectID;
@@ -145,8 +152,17 @@ function AnnounceUnit()
 // The on-demand half of the brief (the I key): the whole picture in one breath, whenever asked. A
 // pressed key must never be silent, and BuildSquadBrief always opens with the enemy count (or its
 // zero), so this can only be empty when there is no history to read at all.
+//
+// Right after "Your Turn" the points are last turn's until the group's turn-begin frame lands, and
+// the brief read then said everyone was Done. While that brief is still owed the key is not answered
+// here: the wish is recorded and X2AccessMissionPoll.PollTurnBrief speaks the full brief the moment
+// the points exist (a fraction of a second later), so the key is late and never wrong.
 function AnnounceSquad()
 {
+	NativeResult = "";
+	if (class'X2AccessMissionPoll'.static.DeferSquadBrief())
+		return;
+
 	NativeResult = BuildSquadBrief(false);
 	if (NativeResult == "")
 		NativeResult = class'X2AccessVocab'.default.NoUnitSelected;

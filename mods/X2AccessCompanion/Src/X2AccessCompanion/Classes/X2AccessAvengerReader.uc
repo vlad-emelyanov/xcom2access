@@ -57,6 +57,11 @@ var string NativeResult;
 var int LastAnnouncedIndex;
 var bool bWasOnGrid;
 
+// The slot the previous poll saw when it differed from LastAnnouncedIndex. A new selection is
+// spoken only on the SECOND poll that sees it, so a press that moves the selection twice (the
+// game's own focus settling after the move) speaks the room that ended selected and not both.
+var int PendingIndex;
+
 // One warning per visit when the ship does not have the 19 rooms the game's own function
 // hardcodes. Without it the line would repeat at the poll rate for as long as the grid is up.
 var bool bWarnedOverlayCount;
@@ -65,7 +70,9 @@ const INDEX_UNSET = -2;
 
 // The ant farm's 19 slots are a fixed, hardcoded layout: InitializeNavigationGrid names seven
 // core rooms by index and wires a 3-wide by 4-tall buildable core between them. The buildable
-// slots are indices 3..14 in row-major order, which is what makes "row R, column C" exact.
+// slots are FacilityOverlays indices 3..14 in row-major order, which is what makes "row R,
+// column C" exact. A slot is a FacilityOverlays index and nothing else: Navigator.SelectedIndex
+// is a different index space (see SelectedSlot) and must never be used as one.
 const CORE_FIRST = 3;
 const CORE_LAST = 14;
 const CORE_COLUMNS = 3;
@@ -95,13 +102,14 @@ function PollGrid()
 			bWasOnGrid = false;
 			bWarnedOverlayCount = false;
 			LastAnnouncedIndex = INDEX_UNSET;
+			PendingIndex = INDEX_UNSET;
 		}
 		return;
 	}
 
 	EnsureNavigationGrid(Grid);
 
-	Index = Grid.Navigator.SelectedIndex;
+	Index = SelectedSlot(Grid);
 
 	// First sighting of this visit announces where the keyboard cursor already is. The game
 	// leaves a room selected (OnInit does Navigator.SetSelected(FacilityOverlays[15])) but hides
@@ -109,10 +117,25 @@ function PollGrid()
 	// speak it anyway: arriving on a screen and hearing nothing at all is indistinguishable from
 	// the layer being broken, and the very next arrow reveals the same box for everyone.
 	if (!bWasOnGrid)
+	{
 		bWasOnGrid = true;
+		PendingIndex = INDEX_UNSET;
+	}
 	else if (Index == LastAnnouncedIndex)
+	{
+		PendingIndex = INDEX_UNSET;
 		return;
+	}
+	else if (Index != PendingIndex)
+	{
+		// A selection the previous poll did not see. Wait one more poll: if the game moves the
+		// selection again in the meantime (focus settling, a shortcut jump), the room that ENDED
+		// selected is the only one spoken. Costs one poll interval, 150 ms.
+		PendingIndex = Index;
+		return;
+	}
 
+	PendingIndex = INDEX_UNSET;
 	LastAnnouncedIndex = Index;
 	NativeResult = DescribeSelection(Grid, Index);
 }
@@ -132,7 +155,8 @@ function AnnounceRoom()
 
 	EnsureNavigationGrid(Grid);
 
-	LastAnnouncedIndex = Grid.Navigator.SelectedIndex;
+	PendingIndex = INDEX_UNSET;
+	LastAnnouncedIndex = SelectedSlot(Grid);
 	NativeResult = DescribeSelection(Grid, LastAnnouncedIndex);
 	if (NativeResult == "")
 		NativeResult = class'X2AccessVocab'.default.NoRoomSelected;
@@ -191,7 +215,7 @@ private function EnsureNavigationGrid(UIFacilityGrid Grid)
 
 	`log("X2Access: Avenger navigation grid installed;"
 		@ "overlay 0 targets=" $ string(Grid.FacilityOverlays[0].Navigator.NavigationTargets.Length)
-		@ "selected=" $ string(Grid.Navigator.SelectedIndex), , 'X2Access');
+		@ "selected slot=" $ string(SelectedSlot(Grid)), , 'X2Access');
 	LogRoomGeometry(Grid);
 }
 
@@ -199,10 +223,26 @@ private function EnsureNavigationGrid(UIFacilityGrid Grid)
 // Describing a room
 // ---------------------------------------------------------------------------
 
-// Navigator.SelectedIndex indexes NavigableControls, and the two arrays are in the same order —
-// confirmed live 2026-08-20 by six arrow steps whose indices matched the hardcoded graph exactly
-// (docs/avenger-view-recon.md §6.1). So a selection index IS a FacilityOverlays index, which is
-// what makes the fixed layout usable at runtime.
+// The selected room's SLOT: its index in FacilityOverlays, which is the index space the game's
+// navigation graph and this class's position table both use.
+//
+// ⛔ Navigator.SelectedIndex is NOT a slot. It indexes NavigableControls, which fills in SPAWN
+// order (UIFacilityGrid.InitScreen spawns one overlay per room in history iteration order, and
+// each registers with the navigator as it is built), while FacilityOverlays is sorted into
+// map-index order AFTER that, so the two orders agree only when the history happens to iterate
+// in map order. An earlier version trusted them to agree (one six-step live check) and spoke a
+// different room's label and row and column than the one the graph had selected. The graph
+// itself holds object references, so the selected OBJECT is the truth: look it up by reference.
+private function int SelectedSlot(UIFacilityGrid Grid)
+{
+	local UIFacilityGrid_FacilityOverlay Selected;
+
+	Selected = UIFacilityGrid_FacilityOverlay(Grid.Navigator.GetSelected());
+	if (Selected == none)
+		return INDEX_NONE;
+	return Grid.FacilityOverlays.Find(Selected);
+}
+
 private function string DescribeSelection(UIFacilityGrid Grid, int Index)
 {
 	local UIFacilityGrid_FacilityOverlay Overlay;
@@ -430,6 +470,14 @@ private function LogRoomGeometry(UIFacilityGrid Grid)
 	}
 
 	`log("X2Access: Avenger room geometry (slot/mapIndex:x,y,z)" $ Line, , 'X2Access');
+
+	// The navigator's own order, as the slot each NavigableControls entry holds. Anything but
+	// 0 1 2 ... 18 means Navigator.SelectedIndex is not a slot, which SelectedSlot exists for.
+	Line = "";
+	for (i = 0; i < Grid.Navigator.NavigableControls.Length; i++)
+		Line $= " " $ string(Grid.FacilityOverlays.Find(
+			UIFacilityGrid_FacilityOverlay(Grid.Navigator.NavigableControls[i])));
+	`log("X2Access: Avenger navigator order (slot per navigable index)" $ Line, , 'X2Access');
 }
 
 // ---------------------------------------------------------------------------

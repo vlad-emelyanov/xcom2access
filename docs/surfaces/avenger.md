@@ -69,6 +69,24 @@ when the game shows it.
   (`eUIState_Disabled`, `iAlpha` 0) and never presses it twice. Saying *locked* on arrival is
   parity with the dimming, and needs no `Enter` claim (`FXS_KEY_ENTER`/`FXS_KEY_SPACEBAR` are
   handled unconditionally by the overlay).
+- ⛔ **A selection is a SLOT, found by reference, never by `Navigator.SelectedIndex`.** That index
+  addresses `NavigableControls`, filled in SPAWN order (history iteration order, in `InitScreen`),
+  while `FacilityOverlays` is sorted into map-index order afterwards; the graph and the position table
+  both use the sorted order. The old code read `FacilityOverlays[SelectedIndex]`, so whenever the two
+  orders differed it spoke another room's name and row and column than the room the graph had
+  selected (the same Power Relay at two positions, a Down that seemed to skip a room). The
+  earlier "confirmed live by six arrows" comment held only because the orders agreed on that save.
+  `SelectedSlot` now does `FacilityOverlays.Find(Navigator.GetSelected())`, and the grid install logs
+  `Avenger navigator order` (slot per navigable index) so the disagreement is visible. Uncompiled.
+- ⛔ **One press speaks one room**: a new selection is spoken on the second poll that sees it
+  (`PendingIndex`), so a press that moves the selection twice speaks the room that ENDED selected.
+  Costs one poll, 150 ms. Delete is immediate.
+- The game's graph is NOT spatially symmetric, and the words stay true to it: slot 15 (Bridge) Right is
+  Armory, but Armory Left is slot 5 (row 1, column 3); slots 3, 6 and 12 go Left to Research, which
+  goes Right to slot 9; slots 4 and 5 go Up to the Bridge, whose Down is 5; slot 14 Right is
+  Engineering, whose Left is 11; slot 0 Right is the Bridge, whose Left is 16. Seven such
+  one-way links in the cardinal graph. All 19 rooms are reachable from every room by cardinal keys (the build-mode graph likewise
+  for its 12), so nothing is rewired. An arrow with no target stays a silent no-op.
 - ⚠ POSITION is spoken always — the highlight box's place is visible even when no title is
   drawn and, in the tutorial, is the only thing distinguishing one arrow press from the next.
   Core slots as `row R, column C` (indices 3-14, row-major, 3 wide x 4 tall), the seven fixed
