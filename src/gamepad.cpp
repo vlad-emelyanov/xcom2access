@@ -853,7 +853,9 @@ void OnTick()
                     sChordFired = false; // a fresh LT: nothing has fired under it yet
                     sTaken++;
                 } else {
-                    if (m.chord == Chord::LtHeld)
+                    // Anything the mod acts on while LT is held (a chord, or a kAny input such as a
+                    // stick or A in Menu / Hud) means LT was a modifier, so its release is no tap.
+                    if (m.chord == Chord::LtHeld || sLtTapHeld)
                         sChordFired = true;
                     const bool claimed = Send(m, /*down*/ true, /*repeat*/ false);
                     sTaken += claimed ? 1 : 0;
