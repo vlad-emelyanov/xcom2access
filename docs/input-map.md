@@ -179,7 +179,8 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 ⛔ **The pad's soldier switch is LT + RB / LT + LB in the Menu layer**, because the game's own
 bumpers are our section change there. The chords send F13 / F14, keys only the pad produces here,
 claimed in `avenger.cpp` while the TOP screen is a `UIArmory` descendant (main menu, loadout,
-promotion, implants, weapon upgrades), a `UICustomize` or a `UISoldierBondScreen`. The claim hands
+promotion, weapon upgrades), a `UICustomize` or a `UISoldierBondScreen`. The implant picker
+(`UIInventory_Implants`) is not a `UIArmory`, and the chord does nothing there. The claim hands
 that screen its own `FXS_BUTTON_RBUMPER` / `LBUMPER` (release), so the game's gates (tutorial,
 after-action promotion, squad select, a lone soldier) stay the game's, then speaks the new soldier
 (`X2AccessArmoryReader.DescribeCycledSoldier`) only if it changed. With LT up the bumpers stay Tab /

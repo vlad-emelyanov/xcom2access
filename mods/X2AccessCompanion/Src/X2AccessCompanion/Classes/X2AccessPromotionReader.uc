@@ -170,6 +170,7 @@ private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 	local array<SoldierClassAbilityType> AbilityTree;
 	local X2AbilityTemplateManager Manager;
 	local name ClassRowAbility;
+	local array<SoldierClassAbilityType> Earned;
 	local string Rec;
 	local int Rank, Branch;
 
@@ -189,12 +190,24 @@ private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 			Rec $= FLD_SEP $ "promote=1";
 		Emit(Rec);
 
-		// THE CLASS ROW IS NOT ADDRESSED BY TREE INDEX. On the classic and PsiOp screens the
-		// Squaddie row draws ONE ability, always in its SECOND icon, and that ability is tree
-		// entry 0 when it has a template and entry 1 otherwise (PopulateData, the ClassRowItem
-		// block: SetAbilityData with an empty first slot). Addressing it by tree index put the
+		// THE CLASS ROW IS NOT ADDRESSED BY TREE INDEX. On the classic screen the Squaddie row
+		// draws ONE ability, always in its SECOND icon, and that ability is tree entry 0 when it
+		// has a template and entry 1 otherwise (PopulateData, the ClassRowItem block:
+		// SetAbilityData with an empty first slot). Addressing it by tree index put the
 		// Grenadier's Launch Grenade (entry 0) on the hidden first icon, so the row read empty
 		// while the Specialist's, whose entry 0 has no template, happened to line up.
+		// The PsiOp screen draws the same second icon from a DIFFERENT list: the unit's EARNED
+		// abilities (GetEarnedSoldierAbilities), entry 0, and the locked placeholder when that
+		// entry has no template (UIArmory_PromotionPsiOp.PopulateData).
+		if (Rank == 0 && UIArmory_PromotionPsiOp(Screen) != none)
+		{
+			Earned = Unit.GetEarnedSoldierAbilities();
+			if (Earned.Length > 0 && Manager.FindAbilityTemplate(Earned[0].AbilityName) != none)
+				AppendCell(Screen, Unit, Rank, 1, Earned[0].AbilityName);
+			else
+				AppendLockedCell(Screen, Rank, 1);
+			continue;
+		}
 		if (Rank == 0 && UIArmory_PromotionHero(Screen) == none && AbilityTree.Length > 0)
 		{
 			ClassRowAbility = AbilityTree[0].AbilityName;
@@ -207,6 +220,21 @@ private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 		for (Branch = 0; Branch < AbilityTree.Length; Branch++)
 			AppendCell(Screen, Unit, Rank, Branch, AbilityTree[Branch].AbilityName);
 	}
+}
+
+// The game's own locked placeholder in one cell, for a slot the screen draws as locked whatever
+// the unit's rank (the PsiOp class row with no earned ability).
+private function AppendLockedCell(UIArmory_Promotion Screen, int Rank, int Branch)
+{
+	local string Rec;
+
+	Rec = "kind=cell";
+	Rec $= FLD_SEP $ "rank=" $ string(Rank);
+	Rec $= FLD_SEP $ "branch=" $ string(Branch);
+	Rec $= FLD_SEP $ "name=" $ Screen.m_strAbilityLockedTitle;
+	Rec $= FLD_SEP $ "state=locked";
+	Rec $= FLD_SEP $ "desc=" $ Screen.m_strAbilityLockedDescription;
+	Emit(Rec);
 }
 
 private function AppendCell(UIArmory_Promotion Screen, XComGameState_Unit Unit,

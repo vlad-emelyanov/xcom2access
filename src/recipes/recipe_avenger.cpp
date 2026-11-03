@@ -2464,7 +2464,10 @@ void RecruitRowAt(int index)
     gRecruitWords.Invalidate();
 
     GameUI::RecruitView after = GameUI::ReadRecruits(gScreen);
-    if (after.screen && after.recruits < countBefore) {
+    // Both counts must be real reads: a faulted read clamps to 0, and 0 after a good 20 would
+    // otherwise announce a hire that never happened.
+    if (before.recruitsRead && after.recruitsRead && after.screen
+        && after.recruits < countBefore) {
         if (name.empty())
             name = Vocab::SoldierFallback;
         LOG_INFO("MenuNavigator: recruited %s (%d -> %d)", name.c_str(), countBefore,

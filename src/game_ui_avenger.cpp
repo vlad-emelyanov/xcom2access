@@ -1695,6 +1695,7 @@ RecruitView ReadRecruits(void* screen)
     // the same array, and a pointer read here would be a UObject held for nothing.
     const int32_t recruits = ReadArrayCountRaw(screen, kRecruitArrayOffset);
     v.recruits = recruits < 0 ? 0 : recruits;
+    v.recruitsRead = recruits >= 0;
 
     v.list = ReadPtrRaw(screen, kRecruitListOffset);
     if (!v.list)
