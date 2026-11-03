@@ -77,6 +77,13 @@ struct Recipe {
     // "Rooms" for the ant farm). Named per recipe because two ambient layers now exist and the
     // player has to hear which one they fell back into. Null degrades to the tactical word.
     const Vocab::Word* ambientExitName = nullptr;
+
+    // True on a screen whose activations REBUILD it mid-transition (the Avenger HUD: A on a
+    // shortcut button hides the bar while the room it opens comes up). When the activated node
+    // is gone from the rebuilt render, the navigator does not speak where the kernel's fallback
+    // parked focus (a stray dark event); it stays silent and puts focus back on the activated
+    // node if it returns, until the next screen, a player move, or kActivationQuietMs.
+    bool quietActivationRebuild = false;
 };
 
 // Where the game's focus should follow ours (P11 write-back), per node.
@@ -134,6 +141,14 @@ void OnActivate();
 // is dangerous to stay standing on: a second press of the pad's accept button would end the next
 // turn too. Deferred until the handler returns because the graph is mid-call while it runs.
 void RequestAmbientExit();
+
+// Called from the load list's activation on a save row: a load may now be in flight. UILoadGame
+// pops itself the moment the save is read (ReadSaveGameComplete), before the map travel gates
+// the UI, so the shell menu or pause menu underneath is focused for a few frames and its attach
+// would read "Main menu, NEW GAME" as the game starts loading. The next attach of either menu
+// inside the window is silent; any other recipe attaching (the failed-load dialog, the list
+// itself again) ends the window.
+void NoteLoadStarted();
 
 // The Space action for a control backed by a game panel: speak its hover tooltip.
 std::function<void()> PanelTooltipAction(void* handle);

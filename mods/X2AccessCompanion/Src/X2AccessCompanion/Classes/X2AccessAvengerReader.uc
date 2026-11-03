@@ -246,6 +246,7 @@ private function int SelectedSlot(UIFacilityGrid Grid)
 private function string DescribeSelection(UIFacilityGrid Grid, int Index)
 {
 	local UIFacilityGrid_FacilityOverlay Overlay;
+	local XComGameState_FacilityXCom Facility;
 	local string Result, Condition, Status;
 
 	if (Index < 0 || Index >= Grid.FacilityOverlays.Length)
@@ -270,6 +271,16 @@ private function string DescribeSelection(UIFacilityGrid Grid, int Index)
 	// is what a sighted player reads the selection off, and its place in the ship is the part
 	// of that they can see even when no title is drawn.
 	Result = Overlay.Label;
+	// The title is set only under bIsFocused (UpdateFacility / UpdateCoreFacility), and coming
+	// back from the after-action the selected overlay has not been refreshed yet, so the read
+	// said the position alone. The title it is about to draw is the facility template's own
+	// DisplayName, the same expression those two functions use.
+	if (Result == "")
+	{
+		Facility = Overlay.GetFacility();
+		if (Facility != none && Facility.GetMyTemplate() != none)
+			Result = Facility.GetMyTemplate().DisplayName;
+	}
 	AppendPart(Result, PositionWords(Index));
 	AppendPart(Result, Condition);
 	AppendPart(Result, Status);

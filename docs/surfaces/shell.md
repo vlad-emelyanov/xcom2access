@@ -27,7 +27,15 @@ a reader, not a rescue — deliberately the thinnest recipe in the file.
 - ⛔ The layer must NOT claim `Delete` here: every other Delete claim in the project (tile cursor,
   shot HUD, hacking pad, ant farm) stands down while this screen is up, so the key is free and it
   is the screen's own delete verb — named once on attach in the row's own localized word, since
-  the game's nav help offers nothing but Back on mouse+keyboard.
+  the game's nav help offers nothing but Back on mouse+keyboard. In controller mode the hint rides
+  each REAL save row instead (`DELETE: X`), never the screen name: there it was heard once,
+  before the list, attached to no save.
+- ⛔ **A press on a load row opens a quiet window for the shell menus** (`NoteLoadStarted`).
+  `UILoadGame.ReadSaveGameComplete` pops the list BEFORE the map travel gates the UI, so the main
+  menu (or pause menu) underneath is focused for a few frames and its attach read *"Main menu,
+  NEW GAME, 1 of 9"* as the load began. Keyed on the press, not on the loading overlay; any other
+  recipe but a dialog attaching ends it (the version and DLC warnings' "load anyway" pops the list
+  too).
 - **Activation goes through the row's own `AcceptButton.Click()`**, which dispatches
   new-save-rename versus overwrite for free, **after** setting the selection — load-bearing rather
   than tidy: `UISaveGame.OnAccept` and `OnDelete` ignore the control they are handed and act on

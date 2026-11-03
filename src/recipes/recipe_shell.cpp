@@ -941,6 +941,8 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
                 GameUI::SaveLoadView live = GameUI::ReadSaveLoad(gScreen);
                 for (const GameUI::SaveSlot& s : live.slots) {
                     if (s.index == index) {
+                        if (!live.saving)
+                            NoteLoadStarted();
                         GameUI::ActivateSaveSlot(gScreen, s);
                         return;
                     }
@@ -956,6 +958,18 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
         // Offered on every REAL save, not on a visible Delete: controller mode hides the button on
         // rows not yet focused, and the new-save row (id -1) is the only one OnDelete refuses.
         if (KeyboardGate::ControllerMode() && slot.id != -1) {
+            // The verb's hint rides on the row it acts on — every real save, in the row's own
+            // localized word — never on the screen name, where it was heard once on entry,
+            // detached from any save, and before the list it applies to (live, pad).
+            if (!slot.deleteWord.empty()) {
+                vt.Announcements.emplace_back(
+                    [word = slot.deleteWord]() {
+                        return KeyboardGate::ControllerMode()
+                            ? word + ": " + std::string(Vocab::KeyBackspacePad)
+                            : std::string();
+                    },
+                    /*live*/ false, std::string());
+            }
             vt.OnSecondary = [index]() {
                 if (!KeyboardGate::ControllerMode())
                     return;
@@ -985,18 +999,13 @@ std::string SaveLoadName()
     // player reads it off the highlighted row's second button; this layer does not put that
     // button in the graph (see the section note), so this is where the affordance lives. The
     // game's own nav help offers nothing but Back on mouse+keyboard.
-    // Controller mode keys it on a REAL save rather than a visible button, the same test as the
-    // row's secondary: Delete is hidden on unfocused rows there, so on the save screen (whose
-    // first, focused row is the new-save slot with no Delete) the visible test never fired.
-    const bool pad = KeyboardGate::ControllerMode();
+    // Controller mode says it on each real save row instead (BuildSaveLoad): Delete is hidden on
+    // unfocused rows there, so the row the verb acts on is where the hint belongs.
+    if (KeyboardGate::ControllerMode())
+        return name;
     for (const GameUI::SaveSlot& slot : view.slots) {
-        const std::string& word = pad ? slot.deleteWord : slot.deleteLabel;
-        const bool offered = pad ? slot.id != -1 : slot.remove != nullptr;
-        if (offered && !word.empty()) {
-            AppendPhrase(name,
-                word + ": "
-                    + (pad ? std::string(Vocab::KeyBackspacePad) : std::string(Vocab::KeyBackspace)),
-                ". ");
+        if (slot.remove != nullptr && !slot.deleteLabel.empty()) {
+            AppendPhrase(name, slot.deleteLabel + ": " + std::string(Vocab::KeyBackspace), ". ");
             break;
         }
     }

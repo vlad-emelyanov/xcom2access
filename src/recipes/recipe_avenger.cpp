@@ -970,9 +970,12 @@ struct PendingResearch {
     std::string name;
     unsigned long long startMs = 0;
     void* screen = nullptr; // compared against the stack's entries only, never dereferenced
+    bool dialogSeen = false;           // the Switch Research dialog has been up since the press
+    unsigned long long dialogGoneMs = 0; // when it was first seen gone with the list still up
 };
 PendingResearch gPendingResearch;
 constexpr unsigned long long kPendingResearchMs = 180000;
+constexpr unsigned long long kSwitchCancelSettleMs = 500;
 
 // True when the press remembered by RememberCommodityRow now has a live research project.
 bool ResearchStartedNow()
@@ -1011,7 +1014,7 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
             LOG_INFO("MenuNavigator: research press refused by the row: %s", name.c_str());
             return false;
         }
-        gPendingResearch = {true, name, GetTickCount64(), researchScreen};
+        gPendingResearch = {true, name, GetTickCount64(), researchScreen, false, 0};
         LOG_INFO("MenuNavigator: research press opened a dialog, watching: %s", name.c_str());
         return false;
     }
@@ -1060,6 +1063,11 @@ std::unique_ptr<GraphRender> BuildCommodity()
         const bool build = RecField(rec, "build") == "1";
         const bool queued = RecField(rec, "queued") == "1";
         const bool research = RecField(rec, "research") == "1";
+        // The outcome line names the project, never the row: a research row's title carries the
+        // status tag the list draws after it ("[PAUSED]", instant, breakthrough), and "Research
+        // started: Hybrid Materials [PAUSED]" said the tag the press just made untrue.
+        const std::string tech = RecField(rec, "tech");
+        const std::string outcomeName = research && !tech.empty() ? tech : name;
         // The class row's description is a paragraph the row draws underneath, and the card those
         // screens hide would otherwise have carried it; it goes behind Space, where every other
         // description on the Avenger lives.
@@ -1100,7 +1108,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
             // Activation is offered even on a disabled row, unlike the room menu's. These screens
             // disagree about what disabled means — UIInventory_Implants greys an implant it will
             // still let you look at — so the refusal stays the game's, where it can be right.
-            vt.OnActivate = [index, name, build, queued, research]() {
+            vt.OnActivate = [index, name = outcomeName, build, queued, research]() {
                 GameUI::CommodityView live = GameUI::ReadCommodity(gScreen);
                 const GameUI::CommodityRow* target = nullptr;
                 for (const GameUI::CommodityRow& r : live.rows) {
@@ -3097,7 +3105,7 @@ std::string AvengerHudName()
 // probe instead). No SetListIndex: the HUD's panels hold no list this layer drives.
 const Recipe kAvengerHudRecipe{"Avenger HUD", ProbeAvengerHud, BuildAvengerHud, AvengerHudName,
     /*SetListIndex*/ nullptr, /*ambient*/ true, /*YieldFocus*/ nullptr,
-    /*ambientExitName*/ &Vocab::AvengerRoomsMode};
+    /*ambientExitName*/ &Vocab::AvengerRoomsMode, /*quietActivationRebuild*/ true};
 
 // Polled from the navigator's tick. A research press that opened the Switch Research dialog is
 // answered once the choose-research screen has left the stack - which is what accepting the dialog
@@ -3117,8 +3125,24 @@ void WatchPendingResearch()
         gPendingResearch = {};
         return;
     }
-    if (gPendingResearch.screen && GameUI::IsScreenOnStack(gPendingResearch.screen))
-        return; // the list is still on the stack: the dialog is open or was cancelled
+    if (gPendingResearch.screen && GameUI::IsScreenOnStack(gPendingResearch.screen)) {
+        // The list is still on the stack: the dialog is open, or it was cancelled. Cancel closes
+        // the dialog and leaves the list up, so a dialog seen and then gone for half a second with
+        // the list still there is the Cancel branch (accept pops the list in the same callback).
+        if (GameUI::FindDialogScreen()) {
+            gPendingResearch.dialogSeen = true;
+            gPendingResearch.dialogGoneMs = 0;
+        } else if (gPendingResearch.dialogSeen) {
+            if (!gPendingResearch.dialogGoneMs) {
+                gPendingResearch.dialogGoneMs = now;
+            } else if (now - gPendingResearch.dialogGoneMs >= kSwitchCancelSettleMs) {
+                LOG_INFO("MenuNavigator: switch research dialog cancelled, list still up: %s",
+                    gPendingResearch.name.c_str());
+                gPendingResearch = {};
+            }
+        }
+        return;
+    }
     const std::string name = gPendingResearch.name;
     gPendingResearch = {};
     if (ResearchStartedNow()) {

@@ -522,6 +522,24 @@ bool IsPositionalOperand(const FlashShadow::Call& call, size_t position)
     return false;
 }
 
+// A caption whose value operand, the one right after it, is empty: BuildPointOfInterestAvailable
+// Alert pushes m_strPOIReward ("REWARD:") with kInfo.strReward even when the builder left the
+// reward blank (the Black Market's arrival, the Supply Drop collected), so the panel draws a
+// caption over nothing and the read said "REWARD:" alone. A caption is a phrase ending in a
+// colon; the empty operand after it is what makes it a label with no value, and saying it tells
+// the player nothing.
+bool IsCaptionOverEmptyValue(const FlashShadow::Call& call, size_t position, const std::string& text)
+{
+    if (text.empty())
+        return false;
+    const bool colon = text.back() == ':'
+        || (text.size() >= 3 && text.compare(text.size() - 3, 3, "ï¼") == 0); // fullwidth
+    if (!colon || position + 1 >= call.args.size())
+        return false;
+    const FlashShadow::Value& next = call.args[position + 1];
+    return next.type == FlashShadow::ValueType::String && CleanText(next.s).empty();
+}
+
 // Every batch that has ever carried an alert's words is an `Update*` push or one of the two
 // `Set*` helpers (UIAlert's own BeginFunctionOp census, 2026-09-04: 20 Update* names,
 // SetFactionIcon, SetChosenName). A contributing batch outside that shape is not refused —
@@ -604,6 +622,11 @@ std::vector<std::string> ReadAlertCaptured(
             }
             if (std::find(buttons.begin(), buttons.end(), text) != buttons.end())
                 continue; // a button label; the button stop already says it
+            if (IsCaptionOverEmptyValue(call, position, text)) {
+                LOG_INFO("Popup: dropped caption '%s' over an empty value (operand %zu of %s.%s)",
+                    text.c_str(), position, alertName.c_str(), call.name.c_str());
+                continue;
+            }
             if (std::find(lines.begin(), lines.end(), text) != lines.end())
                 continue; // several panels push the same string into two fields
             lines.push_back(std::move(text));

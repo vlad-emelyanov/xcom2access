@@ -131,8 +131,9 @@ void OnTick()
     // speaks the selected overlay as it stands, and coming back from the geoscape the overlay's
     // title is not drawn again until the game has refreshed it: the first poll spoke the position
     // alone ("top middle") with no room name. A short wait lets that refresh land before the
-    // one-shot read. UNVERIFIED live: if the title stays empty past it, the fix is in
-    // X2AccessAvengerReader.DescribeSelection (fall back to the facility's own name).
+    // one-shot read. It did not always land (live: back from the after-action, "top middle"), so
+    // X2AccessAvengerReader.DescribeSelection also falls back to the facility's own DisplayName,
+    // the title the overlay draws once focused.
     static bool sWasActive = false;
     static int sActivePolls = 0;
     sActivePolls = active ? sActivePolls + 1 : 0;
