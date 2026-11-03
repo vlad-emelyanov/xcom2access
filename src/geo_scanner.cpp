@@ -253,8 +253,11 @@ void ToggleScan()
     if (!gate.map)
         return;
     const GameUI::GeoClock clock = GameUI::ReadGeoClock(gate.map);
-    if (clock.valid && clock.flight)
-        return; // the game takes no input in flight either
+    if (clock.valid && clock.flight) {
+        // The game takes no input in flight; a pressed key still answers, in its own words.
+        ClockSpeak(RefusalText());
+        return;
+    }
     if (!GameUI::FindCompanionCDO(kScannerClass)) {
         Narrator::Say(Narrator::Channel::Aid, Vocab::SurfaceUnavailable(Vocab::SurfaceGeoscapeScanner));
         return;

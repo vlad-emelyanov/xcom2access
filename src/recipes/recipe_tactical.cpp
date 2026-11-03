@@ -304,7 +304,10 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                         }
                         // Slot 0 is m_optEndTurn (UITacticalHUD_MouseControls). Same rule as the
                         // controller branch below: leave the layer and forget the focus.
-                        if (index == 0)
+                        // Not in the tutorial: OnAccept refuses End Turn there, so the layer
+                        // stays. An off-turn or mid-action refusal is decided inside
+                        // XGPlayer.EndTurn and is not cheaply detectable, so it is not handled.
+                        if (index == 0 && !GameUI::ReadTutorialState().valid)
                             RequestAmbientExit();
                     };
                 }

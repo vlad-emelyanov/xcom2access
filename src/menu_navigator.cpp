@@ -783,9 +783,20 @@ void OnArrow(GraphDir dir)
     // controller the pad has no other use for it in this layer (RB / LB change stop), so an
     // Up/Down that finds nothing steps the row the way Left/Right do. Controller mode only: the
     // keyboard HUD layer in mouse mode keeps its silent edge, as it always has.
-    if (!r.Moved && gActive && gActive->ambient && KeyboardGate::ControllerMode()
-        && (dir == GraphDir::Up || dir == GraphDir::Down))
-        r = gGraph->Move(dir == GraphDir::Down ? GraphDir::Right : GraphDir::Left);
+    if (!r.Moved && gActive == &kTacticalHudRecipe && KeyboardGate::ControllerMode()
+        && (dir == GraphDir::Up || dir == GraphDir::Down)) {
+        // Only on a stop that is a single row: no node of it has a vertical transition.
+        bool singleRow = false;
+        if (const GraphNode* cur = gGraph->CurrentNode(); cur && gGraph->Current()) {
+            singleRow = true;
+            for (GraphNode* n : gGraph->Current()->Order)
+                if (n->StopKey == cur->StopKey
+                    && (n->GetTransition(GraphDir::Up) || n->GetTransition(GraphDir::Down)))
+                    singleRow = false;
+        }
+        if (singleRow)
+            r = gGraph->Move(dir == GraphDir::Down ? GraphDir::Right : GraphDir::Left);
+    }
     if (r.Moved) {
         WriteBackFocus(r.To);
         // The native scroll cue lives only in the game's own key handler — the path our
@@ -1129,9 +1140,14 @@ void OnTick()
         }
         if (gated) {
             if (gAttached) {
-                gGateDetachRecipe = gActive;
-                gGateDetachScreen = gScreen;
-                gGateDetachMs = now;
+                // Only the main menu and the new-game difficulty page, and only while a load is
+                // under way: every other gate (a cinematic, a flight) re-attaches aloud.
+                if ((gActive == &kMainMenuRecipe || gActive == &kDifficultyRecipe)
+                    && GameUI::LoadScreenShowing()) {
+                    gGateDetachRecipe = gActive;
+                    gGateDetachScreen = gScreen;
+                    gGateDetachMs = now;
+                }
                 Detach();
             }
             return;
