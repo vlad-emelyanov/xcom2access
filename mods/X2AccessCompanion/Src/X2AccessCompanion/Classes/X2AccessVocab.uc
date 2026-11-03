@@ -783,6 +783,15 @@ var localized string TilesAcross_Many;
 // unseen movement. Direction words are the Geo* compass set; the distance only while the arrow is
 // shorter than its cap, because past it the drawn length says nothing more.
 var localized string NoiseHeard;
+var localized string NoiseHeardNear;
+var localized string NoiseFromNorth;
+var localized string NoiseFromSouth;
+var localized string NoiseFromEast;
+var localized string NoiseFromWest;
+var localized string NoiseFromNortheast;
+var localized string NoiseFromNorthwest;
+var localized string NoiseFromSoutheast;
+var localized string NoiseFromSouthwest;
 var localized string NoiseTiles_One;
 var localized string NoiseTiles_Few;
 var localized string NoiseTiles_Many;

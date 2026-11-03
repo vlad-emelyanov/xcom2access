@@ -382,7 +382,6 @@ private function bool ResolveShot(UITacticalHUD HUD, out AvailableAction Action,
 	out int TargetIndex)
 {
 	local X2TargetingMethod Method;
-	local int TargetedID, i;
 
 	TargetIndex = 0;
 	if (HUD.m_kAbilityHUD == none)
@@ -407,32 +406,18 @@ private function bool ResolveShot(UITacticalHUD HUD, out AvailableAction Action,
 	if (TargetIndex < Action.AvailableTargets.Length)
 		TargetRef = Action.AvailableTargets[TargetIndex].PrimaryTarget;
 
-	// The RETICLE's target, by the method's own answer. The method indexes the copy of the action it
-	// was initialised with, and the bar's copy (GetSelectedAction) is rebuilt by the HUD's own
-	// refreshes, so the two lists need not agree in order: an index read against the bar's copy
-	// could keep naming the first target while the bumpers walked the method's list, and a standard
-	// shot's target change spoke nothing (live 2026-11-03). The ID is the method's; the position
-	// is found in the bar's list when it is there.
-	if (Method != none)
+	// The RETICLE's target, read off the method's OWN list. The method indexes the copy of the
+	// action it was initialised with, and the bar's copy (GetSelectedAction) is rebuilt by the
+	// HUD's own refreshes, so the two lists need not agree in order: an index read against the
+	// bar's copy could keep naming the first target while the bumpers walked the method's list,
+	// and a standard shot's target change spoke nothing (live 2026-11-03). Index, target and count
+	// all come from that one list, so "N of M" can never name a position past its own end.
+	if (Method != none && Method.Action.AbilityObjectRef.ObjectID == Action.AbilityObjectRef.ObjectID
+		&& Method.Action.AvailableTargets.Length > 0)
 	{
-		TargetedID = Method.GetTargetedObjectID();
-		if (TargetedID > 0 && TargetedID != TargetRef.ObjectID)
-		{
-			for (i = 0; i < Action.AvailableTargets.Length; i++)
-			{
-				if (Action.AvailableTargets[i].PrimaryTarget.ObjectID == TargetedID)
-				{
-					TargetIndex = i;
-					TargetRef = Action.AvailableTargets[i].PrimaryTarget;
-					break;
-				}
-			}
-			if (TargetRef.ObjectID != TargetedID)
-			{
-				TargetRef.ObjectID = TargetedID;
-				TargetIndex = Max(Method.GetTargetIndex(), 0);
-			}
-		}
+		Action.AvailableTargets = Method.Action.AvailableTargets;
+		TargetIndex = Clamp(Method.GetTargetIndex(), 0, Action.AvailableTargets.Length - 1);
+		TargetRef = Action.AvailableTargets[TargetIndex].PrimaryTarget;
 	}
 
 	return true;
@@ -1660,15 +1645,14 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	{
 		LastTargetID = 0;
 		ResetAim();
-		Result = DescribeAbility(HUD, Action, AbilityState);
-		// Mouse and keyboard: the aim is not planted until the first arrow (see below), so the
-		// hint is the line. Controller: the left stick drives the game's own cursor, and its
-		// tile is the first aim point, adopted the way FreeAimSettle adopts a settled one.
+		// Mouse and keyboard: selecting a cursor ability raises the aim at once, so the same ID
+		// here can only be a poll that caught the HUD a frame before the method came up, and the
+		// target-list branch has just spoken the ability; saying it again doubled the line. Stay
+		// quiet, as before. Controller: the left stick drives the game's own cursor, and its tile
+		// is the first aim point, adopted the way FreeAimSettle adopts a settled one.
 		if (HUD.Movie != none && HUD.Movie.IsMouseActive())
-		{
-			AppendPart(Result, class'X2AccessVocab'.default.ArrowsToAim);
-			return Result;
-		}
+			return "";
+		Result = DescribeAbility(HUD, Action, AbilityState);
 		if (!GetAimContext(AimHUD, Method, AimAbility, Shooter, Cursor, WorldData))
 			return Result;
 		Pos = Cursor.GetCursorFeetLocation();

@@ -93,6 +93,10 @@ var config float HeldArrivalStart;
 // The noise indicator being shown, by its action's object name, once its line is spoken; cleared
 // on the first poll that finds no indicator playing (PollNoiseIndicator). Value-typed.
 var config string NoiseSpokenName;
+// The indicator first seen playing, and the game time it was first seen at: the arrow is drawn a
+// fixed sleep after the action starts, and the line waits for it.
+var config string NoiseSeenName;
+var config float NoiseSeenTime;
 
 // The enemy-turn moved-line budget. MovedSpoken counts the "moved" lines spoken in full since the
 // last turn handover; past MOVED_SPOKEN_CAP a plain move speaks nothing and bumps MovedSuppressed,
@@ -141,14 +145,19 @@ const MOVED_SPOKEN_CAP = 3;
 // one: the line is late, never lost.
 const HELD_ARRIVAL_LIMIT = 6.0;
 
-// The 6 s above counts only once the visualizer is idle: a reveal behind a Kismet camera and VO
-// reached its block 22 s after the move's (live 2026-11-03). This caps a visualizer that never
-// goes idle, in game seconds from the hold.
-const HELD_ARRIVAL_BUSY_CAP = 40.0;
+// The 6 s above counts only once the visualizer is idle, because a reveal can sit behind a Kismet
+// camera and VO (live 2026-11-03). This caps the whole hold, busy time included, in game seconds:
+// past it the line is DROPPED, not spoken, since by then other narration has played and a stale
+// arrival would describe a moment long gone.
+const HELD_ARRIVAL_BUSY_CAP = 10.0;
 
 // How many history frames past a move's root the arrival hold searches. Wider than
 // REVEAL_LOOKAHEAD: a Kismet sequence and the scamper's own states sit between the two.
 const ARRIVAL_REVEAL_LOOKAHEAD = 128;
+
+// X2Action_NoiseIndicator sleeps this long (game seconds, before its delay modifier) between the
+// alien callout and drawing the arrow.
+const NOISE_ARROW_DELAY = 1.5;
 
 static function array<X2DataTemplate> CreateTemplates()
 {
@@ -270,6 +279,8 @@ static function EventListenerReturn OnPlayerTurnBegun(Object EventData, Object E
 
 	// Every handover, every team — the memo's lifetime is "this turn", not "this banner".
 	ResetSpawnNarration();
+	// A held arrival belongs to the turn that just ended.
+	DropHeldArrival("the turn ended");
 
 	// Only the XCom turn is spoken here. The game draws NO banner for it
 	// (XComPresentationLayer.UIEndTurn, eTurnOverlay_Local: "do not show any banner for the start
@@ -2012,6 +2023,18 @@ static function FlushHeldArrival()
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
+// Forget the held line without speaking it, loudly in the log.
+static function DropHeldArrival(string Why)
+{
+	if (default.HeldArrival == "")
+		return;
+	`log("X2Access: held arrival dropped:" @ Why @ "|" @ default.HeldArrival, , 'X2Access');
+	default.HeldArrival = "";
+	default.HeldArrivalReveal = 0;
+	default.HeldArrivalTime = 0;
+	default.HeldArrivalStart = 0;
+}
+
 // The bound on a held line, from the mission poll's heartbeat: a reveal that never reaches its
 // block (or a world whose clock ran backwards) speaks the arrival late rather than never. GAME
 // time (WorldInfo.TimeSeconds), which stands still while the game is paused, so a held line is
@@ -2025,7 +2048,12 @@ static function PollHeldArrival()
 
 	WI = class'WorldInfo'.static.GetWorldInfo();
 	if (WI != none && WI.TimeSeconds >= default.HeldArrivalStart
-		&& WI.TimeSeconds - default.HeldArrivalStart <= HELD_ARRIVAL_BUSY_CAP
+		&& WI.TimeSeconds - default.HeldArrivalStart > HELD_ARRIVAL_BUSY_CAP)
+	{
+		DropHeldArrival("the hold cap passed");
+		return;
+	}
+	if (WI != none && WI.TimeSeconds >= default.HeldArrivalStart
 		&& class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
 	{
 		// Still playing what comes before the reveal: the idle clock starts over.
@@ -2042,20 +2070,23 @@ static function PollHeldArrival()
 
 // THE NOISE INDICATOR. While nothing hostile is in view, X2Action_HiddenMovement (turn start, from
 // XComGameStateContext_TacticalGameRule) and Kismet's SeqAct_ShowNoiseIndicator centre the camera
-// on the soldier nearest the noise, play a callout and draw an arrow from that soldier toward
-// TargetLocation (a pod's average position). The arrow is ALL a sighted player gets: a direction,
-// and a length that grows with the distance up to MaxNoiseIndicatorSizeInTiles and no further. So
-// the line is the direction, plus the distance only while it is under that cap; never the
-// enemy's kind, which nothing on screen shows. The action is an Actor with no event of its own,
-// so the mission poll looks for one playing. Spoken as the soldier's callout plays.
+// on the soldier nearest the noise, play the alien callout, wait a dramatic 1.5 s, then draw an
+// arrow from that soldier toward TargetLocation (a pod's average position) and play the
+// soldier's own callout. The arrow is ALL a sighted player gets: which soldier it stands on, a
+// direction, and a length that grows with the distance up to MaxNoiseIndicatorSizeInTiles and no
+// further. So the line names the soldier, the direction, and the distance only while it is under
+// that cap; never the enemy's kind, which nothing on screen shows. The action is an Actor with no
+// event of its own, so the mission poll looks for one playing, notes when it first saw it, and
+// speaks once the arrow is up (NOISE_ARROW_DELAY after that, the action's own Sleep).
 static function PollNoiseIndicator()
 {
 	local WorldInfo WI;
 	local XComWorldData WorldData;
 	local X2Action_NoiseIndicator Noise, Playing;
+	local XComGameState_Unit Hearer;
 	local vector FromPos, ToPos;
 	local TTile FromTile, ToTile;
-	local string Line, Direction;
+	local string Line, Direction, Who;
 	local float Tiles;
 	local int Rounded;
 
@@ -2075,9 +2106,20 @@ static function PollNoiseIndicator()
 	if (Playing == none)
 	{
 		default.NoiseSpokenName = "";
+		default.NoiseSeenName = "";
 		return;
 	}
 	if (default.NoiseSpokenName == string(Playing.Name))
+		return;
+
+	// First sight of this indicator: the arrow is not drawn yet, so wait for it.
+	if (default.NoiseSeenName != string(Playing.Name) || WI.TimeSeconds < default.NoiseSeenTime)
+	{
+		default.NoiseSeenName = string(Playing.Name);
+		default.NoiseSeenTime = WI.TimeSeconds;
+		return;
+	}
+	if (WI.TimeSeconds - default.NoiseSeenTime < NOISE_ARROW_DELAY)
 		return;
 	default.NoiseSpokenName = string(Playing.Name);
 
@@ -2088,11 +2130,17 @@ static function PollNoiseIndicator()
 	ToPos = Playing.TargetLocation;
 	FromTile = WorldData.GetTileCoordinatesFromPosition(FromPos);
 	ToTile = WorldData.GetTileCoordinatesFromPosition(ToPos);
-	Direction = CompassWords(FromTile, ToTile);
+	Direction = NoiseDirectionWords(FromTile, ToTile);
 	if (Direction == "")
 		return;
 
-	Line = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoiseHeard, Direction);
+	Hearer = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Playing.Unit.ObjectID));
+	Who = (Hearer != none) ? class'X2AccessHelper'.static.ShortName(Hearer) : "";
+	if (Who != "")
+		Line = class'X2AccessVocab'.static.FillS2(class'X2AccessVocab'.default.NoiseHeardNear, Who, Direction);
+	else
+		Line = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoiseHeard, Direction);
+
 	FromPos.Z = 0;
 	ToPos.Z = 0;
 	Tiles = VSize(ToPos - FromPos) / class'XComWorldData'.const.WORLD_StepSize;
@@ -2109,10 +2157,11 @@ static function PollNoiseIndicator()
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
-// Eight-way compass words for a tile offset, in the tactical calibration (the tile reader's
-// CardinalDelta) and the Geo compass words; "" for the same column. The minor axis is named only
-// when it is a real component, as the Geoscape bearing does.
-static function string CompassWords(TTile FromTile, TTile ToTile)
+// The direction the noise arrow points, in the noise line's own eight words (a language may need
+// a FROM form there, which the plain compass words are not). Tactical calibration (the tile
+// reader's CardinalDelta); "" for the same column. The minor axis is named only when it is a real
+// component, as the Geoscape bearing does.
+static function string NoiseDirectionWords(TTile FromTile, TTile ToTile)
 {
 	local int DX, DY, NDX, NDY, EDX, EDY, NorthAmt, EastAmt, AbsN, AbsE;
 
@@ -2125,16 +2174,16 @@ static function string CompassWords(TTile FromTile, TTile ToTile)
 		return "";
 	NorthAmt = DX * NDX + DY * NDY;
 	EastAmt = DX * EDX + DY * EDY;
-	AbsN = Abs(NorthAmt);
-	AbsE = Abs(EastAmt);
+	AbsN = int(Abs(float(NorthAmt)));
+	AbsE = int(Abs(float(EastAmt)));
 
 	if (AbsN * 5 < AbsE * 2)
-		return EastAmt > 0 ? class'X2AccessVocab'.default.GeoEast : class'X2AccessVocab'.default.GeoWest;
+		return EastAmt > 0 ? class'X2AccessVocab'.default.NoiseFromEast : class'X2AccessVocab'.default.NoiseFromWest;
 	if (AbsE * 5 < AbsN * 2)
-		return NorthAmt > 0 ? class'X2AccessVocab'.default.GeoNorth : class'X2AccessVocab'.default.GeoSouth;
+		return NorthAmt > 0 ? class'X2AccessVocab'.default.NoiseFromNorth : class'X2AccessVocab'.default.NoiseFromSouth;
 	if (NorthAmt > 0)
-		return EastAmt > 0 ? class'X2AccessVocab'.default.GeoNortheast : class'X2AccessVocab'.default.GeoNorthwest;
-	return EastAmt > 0 ? class'X2AccessVocab'.default.GeoSoutheast : class'X2AccessVocab'.default.GeoSouthwest;
+		return EastAmt > 0 ? class'X2AccessVocab'.default.NoiseFromNortheast : class'X2AccessVocab'.default.NoiseFromNorthwest;
+	return EastAmt > 0 ? class'X2AccessVocab'.default.NoiseFromSoutheast : class'X2AccessVocab'.default.NoiseFromSouthwest;
 }
 
 // Re-evaluate who the squad can see after one move. An ENEMY mover changes the picture for itself

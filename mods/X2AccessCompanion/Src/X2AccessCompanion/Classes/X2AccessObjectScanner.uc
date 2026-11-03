@@ -2425,10 +2425,7 @@ private function string SpanWords(int Span)
 // Shared plumbing
 // ---------------------------------------------------------------------------
 
-// Where distances and bearings are measured from. Outside free aim it is the ACTIVE SOLDIER, never
-// the planted tile cursor: the ring is how a player picks where to send the soldier, and a live
-// tester choosing move targets read "3 tiles north" as from the soldier when it was from wherever
-// the cursor was last left. The cursor's own readout already answers "what is around this tile".
+// Is the free-aim point the scan origin right now? (see ScanOrigin)
 private function bool AimIsOrigin()
 {
 	return class'X2AccessTacticalReader'.default.bWasFreeAim
@@ -2494,6 +2491,10 @@ private function ApplyCycleOrder(int Category, TTile Origin, out array<AccessMar
 		Entries = Ordered;
 }
 
+// Where distances and bearings are measured from. Outside free aim it is the ACTIVE SOLDIER, never
+// the planted tile cursor: the ring is how a player picks where to send the soldier, and a live
+// tester choosing move targets read "3 tiles north" as from the soldier when it was from wherever
+// the cursor was last left. The cursor's own readout already answers "what is around this tile".
 private function bool ScanOrigin(out TTile Origin)
 {
 	local XComGameState_Unit UnitState;

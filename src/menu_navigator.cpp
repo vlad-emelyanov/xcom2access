@@ -839,8 +839,13 @@ void EnterAmbientFocus()
     // it was left on. The remembered focus survived soldier switches, turns and rebuilds, so the
     // entry landed somewhere different each time, and once on End Turn, where the tester's A
     // ended the turn with two soldiers' actions unspent (live 2026-11-03). The first ability is a
-    // stop where A only raises the shot HUD. With no bar, the soldier stop; never Commands.
+    // stop where A only raises the shot HUD. With no bar, the soldier stop, then any other stop,
+    // then a command that is not End Turn; with End Turn the only node there is, no entry at all.
     if (gActive == &kTacticalHudRecipe && gGraph->Current()) {
+        auto isEndTurn = [](const GraphNode* n) {
+            const std::string& key = n->Id.StructuralKey;
+            return key.rfind("thud/cmd/0/", 0) == 0 || key.rfind("thud/cmd/pad/endturn/", 0) == 0;
+        };
         const GraphNode* landing = nullptr;
         for (const char* stop : {"abilities", "soldier"}) {
             for (GraphNode* n : gGraph->Current()->Order) {
@@ -852,12 +857,28 @@ void EnterAmbientFocus()
             if (landing)
                 break;
         }
-        // A COPY: Focus re-renders before it looks, which frees the node the id was read from.
-        if (landing) {
-            const ControlId id = landing->Id;
-            if (!gGraph->Focus(id))
-                LOG_WARN("MenuNavigator: tactical HUD entry could not land on its first stop");
+        for (GraphNode* n : gGraph->Current()->Order) {
+            if (landing)
+                break;
+            if (n->StopKey != "commands")
+                landing = n;
         }
+        for (GraphNode* n : gGraph->Current()->Order) {
+            if (landing)
+                break;
+            if (!isEndTurn(n))
+                landing = n;
+        }
+        if (!landing) {
+            gFocused = false;
+            LOG_WARN("MenuNavigator: tactical HUD holds only End Turn - entry refused");
+            TTS::Speak(Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
+            return;
+        }
+        // A COPY: Focus re-renders before it looks, which frees the node the id was read from.
+        const ControlId id = landing->Id;
+        if (!gGraph->Focus(id))
+            LOG_WARN("MenuNavigator: tactical HUD entry could not land on its first stop");
     }
     AnnounceEntry();
     LOG_INFO("MenuNavigator: %s focused (HUD mode)", gActive->logName);
