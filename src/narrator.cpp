@@ -3,6 +3,7 @@
 #include "tts.h"
 #include "ue3_reflection.h"
 #include "log.h"
+#include "flyover_match.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -46,6 +47,7 @@ struct Queued {
     Channel channel;
     Source source;
     std::string text;
+    bool consumed = false; // a flyover already matched to one state line
 };
 
 // How long a flyover keeps the floor. World messages linger on screen about five seconds, and the
@@ -58,57 +60,38 @@ std::deque<Queued> sPending;
 std::deque<Line> sHistory;
 
 // Caller holds sMutex.
-void Record(Channel channel, Source source, const std::string& text)
+void Record(const Queued& entry)
 {
-    sHistory.push_back({GetTickCount64(), channel, source, text});
+    sHistory.push_back({GetTickCount64(), entry.channel, entry.source, entry.text, entry.consumed});
     while (sHistory.size() > kHistoryDepth)
         sHistory.pop_front();
 }
 
-// Trailing punctuation is the only difference between "Osei: Overwatch" off a flyover and
-// "Osei: Overwatch." built from the state, so it cannot be part of the comparison.
-std::string WithoutTrailingPunctuation(const std::string& text)
-{
-    size_t end = text.size();
-    while (end > 0) {
-        const unsigned char c = static_cast<unsigned char>(text[end - 1]);
-        if (c > ' ' && c != '.' && c != '!')
-            break;
-        --end;
-    }
-    return text.substr(0, end);
-}
-
-// Does a flyover line say `key`? Either word for word, or with a caption in front: the game's banners
-// read "KIA X was killed!" where the state says "X was killed!", and the caption is the game's own
-// word, so the banner wins. The caption must end at a space, so "X was killed" never matches inside
-// a longer unit name.
-bool FlyoverCovers(const std::string& flyover, const std::string& key)
-{
-    const std::string said = WithoutTrailingPunctuation(flyover);
-    if (said == key)
-        return true;
-    return said.size() > key.size() + 1 && said[said.size() - key.size() - 1] == ' '
-        && said.compare(said.size() - key.size(), key.size(), key) == 0;
-}
-
 // Did the game already put these exact words on screen itself? Caller holds sMutex. Checks the
 // pending queue as well as the ring: a flyover queued this frame has not been recorded yet.
+//
+// A flyover covers ONE state line: the first match is marked consumed, so two units with the same
+// name dying close together still speak both deaths (the first state line is the flyover's echo,
+// the second is a different event).
 bool FlyoverAlreadySaid(const std::string& text, uint64_t now)
 {
     const std::string key = WithoutTrailingPunctuation(text);
     if (key.empty())
         return false;
 
-    for (const Queued& entry : sPending) {
-        if (entry.source == Source::Flyover && FlyoverCovers(entry.text, key))
+    for (Queued& entry : sPending) {
+        if (entry.source == Source::Flyover && !entry.consumed && FlyoverCovers(entry.text, key)) {
+            entry.consumed = true;
             return true;
+        }
     }
     for (auto it = sHistory.rbegin(); it != sHistory.rend(); ++it) {
         if (now - it->ms > kFlyoverEchoMs)
             break; // the ring is in time order, so everything older is older still
-        if (it->source == Source::Flyover && FlyoverCovers(it->text, key))
+        if (it->source == Source::Flyover && !it->consumed && FlyoverCovers(it->text, key)) {
+            it->consumed = true;
             return true;
+        }
     }
     return false;
 }
@@ -128,7 +111,7 @@ void Flush()
     for (const Queued& entry : batch) {
         {
             std::lock_guard<std::mutex> lock(sMutex);
-            Record(entry.channel, entry.source, entry.text);
+            Record(entry);
         }
         TTS::Speak(entry.text);
     }
