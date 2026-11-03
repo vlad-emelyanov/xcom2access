@@ -194,6 +194,7 @@ add_library(X2Access SHARED
     src/movie_subtitles.cpp
     src/tutorial_reader.cpp
     src/narrator.cpp
+    src/flyover_match.cpp
     # Compile-time verification of hand-transcribed offsets against the generated SDK
     src/sdk_layout_checks.cpp
     # Graph A11y Kernel — engine-neutral, STL-only (see src/Graph/ControlId.hpp)

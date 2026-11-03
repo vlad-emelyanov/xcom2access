@@ -60,6 +60,7 @@ struct Line {
     Channel channel;
     Source source;
     std::string text;
+    bool consumed = false; // flyover already matched to one state line
 };
 
 const char* ChannelName(Channel channel);

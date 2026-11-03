@@ -199,7 +199,11 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	Template.AddCHEvent('SquadConcealmentEntered', OnSquadConcealmentEntered, ELD_OnStateSubmitted, 50);
 	Template.AddCHEvent('UnitConcealmentEntered', OnUnitConcealmentEntered, ELD_OnStateSubmitted, 45);
 	Template.AddCHEvent('UnitPanicked', OnUnitPanicked, ELD_OnStateSubmitted, 45);
-	Template.AddCHEvent('ShieldsExpended', OnShieldsExpended, ELD_OnStateSubmitted, 40);
+	// The shield breaking is an OUTCOME of the shot, so it rides the same window as the damage line:
+	// XComGameState_Unit.TakeDamage triggers 'UnitTakeEffectDamage' (:5874) and then 'ShieldsExpended'
+	// (:5884) in one state, and the deferred queue keeps that order. On state submit it was spoken
+	// before the shot's own action line.
+	Template.AddCHEvent('ShieldsExpended', OnShieldsExpended, ELD_OnVisualizationBlockCompleted, 40);
 	Template.AddCHEvent('UnitEvacuated', OnUnitEvacuated, ELD_OnStateSubmitted, 40);
 
 	// Registration is the one failure mode with no symptom other than silence: an X2EventListener
@@ -538,8 +542,9 @@ static function ClaimAbilityNarration(int Root)
 {
 	local int At;
 
-	default.NarratedAbilityRoots = default.NarratedAbilityRoots $ (default.NarratedAbilityRoots == "" ? "|" : "")
-		$ string(Root) $ "|";
+	if (default.NarratedAbilityRoots == "")
+		default.NarratedAbilityRoots = "|";
+	default.NarratedAbilityRoots = default.NarratedAbilityRoots $ string(Root) $ "|";
 
 	if (Len(default.NarratedAbilityRoots) > 240)
 	{
@@ -844,6 +849,11 @@ static function EventListenerReturn OnShieldsExpended(Object EventData, Object E
 	Unit = XComGameState_Unit(EventData);
 	if (!IsNarratable(Unit))
 		return ELR_NoInterrupt;
+
+	// Cause before consequence, as the damage handler does it: the action line first if it has not
+	// been spoken yet.
+	if (GameState != none && NarrateAbilityOnce(GameState, none) == 3)
+		SpeakRelaxedCause(GameState);
 
 	class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
 		class'X2AccessVocab'.default.NoShieldLeft, UnitName(Unit)));

@@ -16,11 +16,13 @@ add_executable(GraphTests
     graph/FlyoutTests.cpp
     graph/GraphSheetTests.cpp
     graph/WireRecordTests.cpp
+    graph/FlyoverMatchTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphAnnouncer.cpp
     ${CMAKE_SOURCE_DIR}/src/wire_record.cpp
+    ${CMAKE_SOURCE_DIR}/src/flyover_match.cpp
 )
 
 target_include_directories(GraphTests PRIVATE
