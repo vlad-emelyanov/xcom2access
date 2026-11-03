@@ -36,6 +36,22 @@ class X2AccessCommodityReader extends Object
 // Written by the entry point; read by native immediately after the ProcessEvent returns.
 var string NativeResult;
 
+// The Build Items card's own hours: the engineering bay that opened the screen decides, and no
+// bay at all reads as zero exactly as UIInventory_BuildItems.GetConfirmItemString does.
+// GetItemBuildTime creates and purges a pending game state per call, so the answer is kept by
+// template name for the life of the screen (value types only, the GC rule). It is dropped when
+// the screen changes and before every purchase, because engineers change the time.
+var array<name> HoursNames;
+var array<int> HoursValues;
+var string HoursScreen;
+
+
+// Value-typed CDO state, the GC rule: the names of the resources a row's cost touches and what
+// the headquarters held of them before the press. Remembered BEFORE the activation because a
+// purchase can close the screen it was made on, and the outcome must not need that screen.
+var array<name> SpendNames;
+var int SpendBefore;
+
 // The wire format: records joined by REC_SEP, fields within a record by FLD_SEP, each field
 // key=value. PRINTABLE separators, matching every other companion reader's.
 const REC_SEP = "~|~";
@@ -264,14 +280,6 @@ private function string RowCostString(UIInventory Screen, UIInventory_ListItem R
 		Row.ItemComodity.Cost, Row.ItemComodity.CostScalars, Row.ItemComodity.DiscountPercent);
 }
 
-// The Build Items card's own hours: the engineering bay that opened the screen decides, and no
-// bay at all reads as zero exactly as UIInventory_BuildItems.GetConfirmItemString does.
-// GetItemBuildTime creates and purges a pending game state per call, so the answer is kept by
-// template name for the life of the screen (value types only, the GC rule). It is dropped when
-// the screen changes and before every purchase, because engineers change the time.
-var array<name> HoursNames;
-var array<int> HoursValues;
-var string HoursScreen;
 
 private function int BuildHours(UIInventory Screen, UIInventory_ListItem Row)
 {
@@ -298,12 +306,6 @@ private function int BuildHours(UIInventory Screen, UIInventory_ListItem Row)
 // ---------------------------------------------------------------------------------------
 // Purchase outcome
 // ---------------------------------------------------------------------------------------
-
-// Value-typed CDO state, the GC rule: the names of the resources a row's cost touches and what
-// the headquarters held of them before the press. Remembered BEFORE the activation because a
-// purchase can close the screen it was made on, and the outcome must not need that screen.
-var array<name> SpendNames;
-var int SpendBefore;
 
 function RememberCommodityRow(int RowIndex)
 {
