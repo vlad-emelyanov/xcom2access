@@ -271,6 +271,8 @@ function ActivateRingSelection()
 	local XComGameState_WorldRegion Region;
 	local XComGameState_ScanningSite Here;
 	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_Continent Continent;
+	local XComGameState_StrategyCard BonusCard;
 
 	NativeResult = "";
 
@@ -284,8 +286,29 @@ function ActivateRingSelection()
 	Entity = XComGameState_GeoscapeEntity(`XCOMHISTORY.GetGameStateForObjectID(LastKey));
 	if (Entity == none || XComHQ == none || `HQPRES == none)
 	{
-		// A continent is a place on the globe and not a pin: there is nothing to press.
+		// The entry's state object is gone (or the HQ is not up): there is nothing to press.
 		NativeResult = class'X2AccessVocab'.default.GeoNothingToOpen;
+		return;
+	}
+
+	// A continent pin answers a click with nothing: XComGameState_Continent.CanInteract returns
+	// false, so AttemptSelectionCheckInterruption would run silently and claim to have acted. What
+	// the pin offers a sighted player is its tooltip (UIStrategyMapItem_Continent.GetTooltipString:
+	// the bonus card's summary), so the refusal reads that summary, then says there is nothing to
+	// open. The bonus name and status are already in the entry's own line.
+	Continent = XComGameState_Continent(Entity);
+	if (Continent != none)
+	{
+		BonusCard = Continent.GetContinentBonusCard();
+		if (BonusCard != none)
+		{
+			NativeResult = Join(BonusCard.GetSummaryText(),
+				class'X2AccessVocab'.default.GeoNothingToOpen);
+		}
+		else
+		{
+			NativeResult = class'X2AccessVocab'.default.GeoNothingToOpen;
+		}
 		return;
 	}
 
@@ -693,6 +716,28 @@ function DescribeEntryLead(int ObjectID)
 	NativeResult = "";
 	NativeResult = EntryLead(XComGameState_GeoscapeEntity(
 		`XCOMHISTORY.GetGameStateForObjectID(ObjectID)));
+}
+
+// kind=scan when A on this tray pin would start or stop the scan rather than click it. The game's
+// own controller A on a tray icon (UIStrategyMap_MissionIcon.OnUnrealCommand, FXS_BUTTON_A) tests
+// exactly this: the Avenger is parked at the pin's site and the site can be scanned, so it calls
+// ToggleScan; anything else is the click. Empty means click.
+function DescribeTrayPress(int ObjectID)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_ScanningSite Here;
+
+	NativeResult = "";
+	XComHQ = `XCOMHQ;
+	if (XComHQ == none || ObjectID == 0)
+	{
+		return;
+	}
+	Here = XComHQ.GetCurrentScanningSite();
+	if (Here != none && Here.ObjectID == ObjectID && Here.CanBeScanned())
+	{
+		Emit("kind=scan");
+	}
 }
 
 // The pin's name, the way the tooltip titles it: a scan site by its own title, a mission by the

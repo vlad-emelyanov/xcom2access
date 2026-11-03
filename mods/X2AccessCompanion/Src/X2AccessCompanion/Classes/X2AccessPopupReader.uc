@@ -503,8 +503,11 @@ private function DescribeChosenEncountered(UIChosenEncountered Popup)
 	if (Popup == none)
 		return;
 
+	// The title is the one string the screen sends as a heading (AS_UpdateData queues
+	// ChosenEncounteredTitle first, "CHOSEN REVEALED"). ChosenEncounteredLabel ("INTEL
+	// DISCOVERED") is declared and localized but nothing in the class ever queues it, so it is not
+	// read: speaking it put a heading on the popup that the screen does not draw.
 	PushHeader("UIChosenEncountered", Popup.ChosenEncounteredTitle);
-	PushLine(Popup.ChosenEncounteredLabel);
 
 	Chosen = XComGameState_AdventChosen(`XCOMHISTORY.GetGameStateForObjectID(Popup.ChosenRef.ObjectID));
 	if (Chosen != none)

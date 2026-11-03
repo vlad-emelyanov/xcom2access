@@ -99,6 +99,11 @@ struct Observer {
 /// Register BEFORE the game hooks go live, or from the game thread — same contract as claims.
 void RegisterObserver(Observer observer);
 
+/// How many mouse button presses (left, right, middle) the window procedure has seen. A
+/// counter, recorded and nothing else, so the tick can tell that the player used the mouse
+/// since it last looked (the Geoscape ring hands A back to the tray on a click).
+uint32_t MouseButtonDownCount();
+
 /// The pure claim predicate the chokepoint evaluates. True when some registered claim with an
 /// exact (vk, mods) match is currently active.
 bool IsClaimed(uint8_t vk, uint8_t mods);
