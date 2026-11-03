@@ -1,6 +1,7 @@
 #include "hacking_screen.h"
 #include "game_ui.h"
 #include "input_arbiter.h"
+#include "keyboard_gate.h"
 #include "narrator.h"
 #include "ue3_reflection.h"
 #include "vocab.h"
@@ -65,10 +66,10 @@ bool ScreenUp()
 // One outbound call to the companion reader, then speak whatever it wrote to NativeResult.
 // Game thread only, which is what outbound ProcessEvent requires. An empty result is a
 // deliberate "nothing to say" — the poll answers that way on every tick after the first.
-bool Call(const char* funcName, Narrator::Channel channel)
+bool Call(const char* funcName, Narrator::Channel channel, void* params = nullptr)
 {
     std::string result;
-    if (!GameUI::CallCompanion(kReaderClass, funcName, nullptr, &result))
+    if (!GameUI::CallCompanion(kReaderClass, funcName, params, &result))
         return false; // the shared helper logs both a missing companion and a failed call
     if (!result.empty())
         Narrator::Say(channel, result);
@@ -151,7 +152,13 @@ void OnTick()
     // Speaks twice per hack and is silent in between: the opening burst when the pad appears,
     // and the outcome when the meter stops. Alert, not Focus: nothing the player pressed produced
     // either line — a modal took over the screen, which is a change in what the player can DO.
-    if (!Call("PollHack", Narrator::Channel::Alert))
+    // The opening burst ends with how to drive the pad, and the keys differ by input mode: the
+    // companion cannot see which one the player is in (the macro that decides it is the movie's
+    // mouse-active flag), so native hands it the answer, the same one the pad layer uses.
+    struct {
+        uint32_t bController;
+    } pollParams{KeyboardGate::ControllerMode() ? 1u : 0u};
+    if (!Call("PollHack", Narrator::Channel::Alert, &pollParams))
         return;
 
     void* cdo = GameUI::FindCompanionCDO(kReaderClass);

@@ -227,6 +227,111 @@ bool gCinematic = false;  // bCinematicMode as of the last poll — logged becau
 
 std::unique_ptr<KeyGraph> gGraph;
 
+// ---- arrival titles ----
+//
+// Four screens reach the player with no title of their own: the After Action report and the
+// Geoscape (their recipes attach late, or come back as a resumed attach that skips the name), the
+// class-intro cinematic (a card with no widgets, so no recipe can exist) and the photobooth. This
+// watcher says the title once when the screen becomes the topmost one - a NEW instance, or for the
+// Geoscape also the return from the Avenger - whether or not a recipe is attached by then. The
+// screen it spoke for is remembered, and the recipe's own attach skips its name for that screen
+// (AnnounceEntry), so the title is heard once and the landing still follows it.
+void* gTitleSpokenFor = nullptr;
+
+std::string CinematicTitle()
+{
+    // The card swallows every key (UISoldierIntroCinematic.OnUnrealCommand returns true for all of
+    // them; the matinee's own end event pops it), so the movie line's "Start skips" would promise
+    // a skip that does not exist here.
+    return Vocab::CinematicStart;
+}
+
+std::string PhotoboothTitle()
+{
+    std::string title = Vocab::GameString("UIPhotoboothBase", "m_PhotoboothTitle");
+    AppendPhrase(title,
+        KeyboardGate::ControllerMode() ? std::string(Vocab::PhotoboothLeavePad)
+                                       : std::string(Vocab::PhotoboothLeave),
+        ". ");
+    return title;
+}
+
+std::string AfterActionTitle()
+{
+    return kAfterActionRecipe.ScreenName();
+}
+
+std::string GeoscapeTitle()
+{
+    return kGeoscapeRecipe.ScreenName();
+}
+
+struct ArrivalWatch {
+    const char* className;
+    std::string (*Title)();
+    bool afterAvenger; // the Geoscape: coming back from the Avenger is an arrival too
+    void* seen;        // the last instance announced
+    bool armed;        // the screen has been away (not topmost) since the last announcement
+};
+ArrivalWatch gArrivals[] = {
+    {"UIAfterAction", AfterActionTitle, false, nullptr, true},
+    {"UIStrategyMap", GeoscapeTitle, true, nullptr, true},
+    {"UISoldierIntroCinematic", CinematicTitle, false, nullptr, true},
+    {"UIArmory_Photobooth", PhotoboothTitle, false, nullptr, true},
+};
+constexpr int kArrivalCount = sizeof(gArrivals) / sizeof(gArrivals[0]);
+bool gSawAvenger = false;
+
+void WatchArrivals()
+{
+    if (Avenger::IsGridActive())
+        gSawAvenger = true;
+
+    // One walk for all four. Identity comes from where the class sits on the stack at all: a
+    // screen a popup merely COVERS is still the same instance, so its title is not owed again
+    // when the popup closes; only an instance that has left the stack forgets itself.
+    const char* names[kArrivalCount];
+    void* found[kArrivalCount];
+    void* top = nullptr;
+    for (int i = 0; i < kArrivalCount; i++)
+        names[i] = gArrivals[i].className;
+    GameUI::StackSnapshot(names, kArrivalCount, found, &top);
+
+    for (int i = 0; i < kArrivalCount; i++) {
+        ArrivalWatch& w = gArrivals[i];
+        void* screen = found[i];
+        if (!screen) {
+            // Gone for good: a freed address may be handed to the next one, so the memory of this
+            // instance must not outlive it.
+            if (gTitleSpokenFor && gTitleSpokenFor == w.seen)
+                gTitleSpokenFor = nullptr;
+            w.seen = nullptr;
+            w.armed = true;
+            continue;
+        }
+        if (screen != top) {
+            w.armed = true;
+            continue;
+        }
+        if (!w.armed)
+            continue;
+        w.armed = false;
+        const bool fresh = screen != w.seen;
+        const bool returned = w.afterAvenger && gSawAvenger;
+        w.seen = screen;
+        if (w.afterAvenger)
+            gSawAvenger = false;
+        if (!fresh && !returned)
+            continue;
+        const std::string title = w.Title();
+        if (title.empty())
+            continue;
+        TTS::Speak(title);
+        gTitleSpokenFor = screen;
+        LOG_INFO("MenuNavigator: arrival title for %p: %s", screen, title.c_str());
+    }
+}
+
 // What the last GATE detach took away (the stack's input block or a movie, not a screen opening on
 // top): the recipe, the screen instance and when. Attach compares against it to tell a return
 // from an arrival. Comparison tokens only, never dereferenced.
@@ -443,7 +548,10 @@ void Detach()
 // to (a slot now holding the soldier they just picked) is the news.
 void AnnounceEntry(bool resumed = false, bool quiet = false)
 {
-    if (!resumed && !quiet)
+    // The arrival watcher may have said this screen's title already; once is the rule.
+    const bool titleSpoken = gTitleSpokenFor && gTitleSpokenFor == gScreen;
+    gTitleSpokenFor = nullptr;
+    if (!resumed && !quiet && !titleSpoken)
         TTS::Speak(gActive->ScreenName());
     GraphNode* landing = gGraph->CurrentNode();
     if (landing) {
@@ -1135,6 +1243,11 @@ void OnTick()
         auto hiddenByCinematic = [&](void* screen) {
             return cinematic && !GameUI::ScreenShowsDuringCinematic(screen);
         };
+        // Before the gates: the class-intro cinematic and the After Action walk-up are announced
+        // while the game has the UI gated, which is when a sighted player sees them arrive. A
+        // full-screen movie has its own announcement.
+        if (!movie)
+            WatchArrivals();
         if (gated != gGated) {
             gGated = gated;
             LOG_INFO("MenuNavigator: UI %s (movie %d, input blocked %d, screens hidden %d, "

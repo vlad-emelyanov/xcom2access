@@ -846,6 +846,12 @@ CommodityRowSpeech ComposeCommodityRow(const WireRecord& rec, const GameUI::Comm
             AppendPhrase(owned, qty);
             AppendPhrase(out.label, owned);
         }
+    } else if (RecField(rec, "research") == "1") {
+        // A research project is chosen by what it costs and how long it takes, both drawn on the
+        // card beside the list; the card is a separate stop, so the row carries them (the game's
+        // own strings, joined by AppendPhrase) the way the Build Items rows do.
+        AppendPhrase(out.label, RecField(rec, "cost"));
+        AppendPhrase(out.label, time);
     } else {
         // The right-hand quantity column belongs to every item row, but "1" adds nothing to its
         // name. The loot receipt is the exception: it IS the list of what was recovered, so each
@@ -926,7 +932,7 @@ CommodityRowSpeech ComposeCommodityRowLive(int index)
 // be gone. A press that spent nothing says nothing unless the row was red or grey - then the
 // reasons are the answer, since the game's own refusal is a sound.
 bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& name, bool build,
-    bool queued, bool gone)
+    bool queued, bool research, bool gone)
 {
     const std::vector<WireRecord> out
         = FetchCompanionRecords(kCommodityReaderClass, "DescribeCommodityOutcome");
@@ -934,9 +940,12 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
     // Screen or row gone also proves the press took (a zero-cost purchase spends nothing).
     const bool spent = outcome && RecField(*outcome, "spent") == "1";
     if (spent || gone) {
-        const Vocab::Word& format = !build ? Vocab::CommodityDone
-            : queued                       ? Vocab::CommodityQueued
-                                           : Vocab::CommodityBuilt;
+        // "Done" is the wrong word for starting a project: the work has only begun, and the
+        // game draws no word of its own for it (the picker simply closes onto the room).
+        const Vocab::Word& format = research ? Vocab::CommodityResearchStarted
+            : !build                         ? Vocab::CommodityDone
+            : queued                         ? Vocab::CommodityQueued
+                                             : Vocab::CommodityBuilt;
         std::string line = Vocab::Format(format, name);
         const std::string left = spent ? RecField(*outcome, "left") : std::string();
         if (!left.empty())
@@ -976,6 +985,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
             continue;
         const bool build = RecField(rec, "build") == "1";
         const bool queued = RecField(rec, "queued") == "1";
+        const bool research = RecField(rec, "research") == "1";
         // The class row's description is a paragraph the row draws underneath, and the card those
         // screens hide would otherwise have carried it; it goes behind Space, where every other
         // description on the Avenger lives.
@@ -1016,7 +1026,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
             // Activation is offered even on a disabled row, unlike the room menu's. These screens
             // disagree about what disabled means — UIInventory_Implants greys an implant it will
             // still let you look at — so the refusal stays the game's, where it can be right.
-            vt.OnActivate = [index, name, build, queued]() {
+            vt.OnActivate = [index, name, build, queued, research]() {
                 GameUI::CommodityView live = GameUI::ReadCommodity(gScreen);
                 const GameUI::CommodityRow* target = nullptr;
                 for (const GameUI::CommodityRow& r : live.rows) {
@@ -1040,7 +1050,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
                 const bool closed = GameUI::FindCommodityScreen() != live.screen;
                 const bool rowGone = !closed && ComposeCommodityRowLive(index).label.empty();
                 gCommodityEchoRow
-                    = SpeakCommodityOutcome(before, name, build, queued, closed || rowGone);
+                    = SpeakCommodityOutcome(before, name, build, queued, research, closed || rowGone);
             };
             // The line after a press, when focus held still: the updated row, so a count that
             // went up or a row that just turned red is heard at once. SpeakStateAfterChange runs

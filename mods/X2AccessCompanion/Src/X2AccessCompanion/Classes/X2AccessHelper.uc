@@ -67,6 +67,28 @@ static function AppendComma(out string Result, string Part)
 	AppendJoined(Result, Part, ", ");
 }
 
+// A sitrep is drawn as its name over its description, and the description usually opens with the
+// same words ("The Lost" over "The Lost are known to..."), so reading both back to back said the
+// name twice. When the description already begins with the name, the description is the whole
+// line; otherwise the two are joined as sentences.
+static function string JoinNameAndDescription(string Name, string Description)
+{
+	local string Result, Next;
+
+	// The prefix must end on a word boundary: "The Lost" opens "The Lost are..." but not
+	// "The Lostwithiel...".
+	if (Name != "" && Len(Description) >= Len(Name) && Left(Description, Len(Name)) ~= Name)
+	{
+		Next = Mid(Description, Len(Name), 1);
+		if (Next == "" || InStr(" .,:;!?-", Next) != INDEX_NONE)
+			return Description;
+	}
+
+	Result = Name;
+	AppendPart(Result, Description);
+	return Result;
+}
+
 // True when Value already says the name in Label, so a banner that draws a name twice is spoken
 // once. Deliberately narrow, because dropping a real alert is the worst failure here and a doubled
 // name is only noise: it matches the FULL label, or the label with a leading rank token removed

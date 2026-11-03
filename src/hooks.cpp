@@ -6,6 +6,7 @@
 #include "gamepad.h"
 #include "keyboard_gate.h"
 #include "menu_navigator.h"
+#include "game_ui.h"
 #include "tile_reader.h"
 #include "avenger.h"
 #include "resource_strip.h"
@@ -202,6 +203,26 @@ static void RegisterEventHandlers() {
         // claiming nothing, and muting every legacy listener for that long would be a
         // regression the split never asked for.
         if (MenuNavigator::OwnsInput())
+            return;
+
+        // ⛔ The four shell listeners whose screens a recipe now covers speak BEFORE that recipe
+        // can attach (a listener's OnInit fires the frame the screen opens, the navigator settles
+        // two polls later), so every shell arrival came out as the listener's line, then its
+        // focus poll's stray row ("Veteran selected", then "Rookie" on the difficulty screen; the
+        // narrative screen's row description ahead of its title; "Main menu. NEW GAME" ahead of
+        // the recipe's own "Main menu"), and then the recipe's title and landing as well. The
+        // recipe is the one voice for these screens. The listener still runs for its side effects.
+        // The main-menu listener also serves the DEVELOPER shell (UIShell, launched without
+        // -review), which no recipe covers; it is muted only while the UIFinalShell recipe's
+        // screen exists.
+        static const char* const kRecipeCovered[]
+            = {"UIScreenListener_Difficulty", "UIScreenListener_NarrativeContent",
+                "UIScreenListener_SoundtrackPicker"};
+        for (const char* covered : kRecipeCovered) {
+            if (GameUI::IsScreenKindOf(obj, covered))
+                return;
+        }
+        if (GameUI::IsScreenKindOf(obj, "UIScreenListener_MainMenu") && GameUI::FindMainMenuShell())
             return;
 
         std::string text = UE3Reflect::ReadStringProperty(obj, "AccessibilityData");

@@ -13,6 +13,13 @@ namespace GameUI {
 void* FindEndGameStatsScreen();
 void* FindMemorialDetailsScreen();
 
+/// The class-intro cinematic card (UISoldierIntroCinematic) when it is the topmost screen, or
+/// null. Not a screen a player sees: it exists to swallow input while a matinee plays.
+void* FindSoldierIntroCinematic();
+
+/// The photobooth (UIArmory_Photobooth) when it is the topmost screen, or null.
+void* FindPhotobooth();
+
 // ---- armory loadout (UIArmory_Loadout) ----
 //
 // The screen squad select hands the player to, and the one place armour and a soldier's actual

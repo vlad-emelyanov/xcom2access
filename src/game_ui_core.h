@@ -99,6 +99,12 @@ bool IsScreenFocused(void* screen);
 /// Mod Config Menu. False for screens the stack does not manage (UIDialogueBox).
 bool IsTopmostScreen(void* screen);
 
+/// ONE walk of the stack answering two questions for a set of classes: which live screen is on top
+/// (`top`, mouse guards skipped), and where each class is on the stack at all, covered or not
+/// (`found[i]`, null when it is not on the stack). Identity decisions need the second; "does it
+/// hold the keys" needs the first. Game thread only.
+void StackSnapshot(const char* const* classNames, int count, void** found, void** top);
+
 /// Is this exact screen instance a LIVE entry anywhere in the game's own screen stack — covered
 /// or not? What the navigator needs to know about a screen it parked focus on: while the answer
 /// stays yes, the instance is the same one the player will come back to; the first no means it

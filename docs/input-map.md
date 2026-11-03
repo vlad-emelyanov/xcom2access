@@ -145,7 +145,14 @@ LAYER the pad is in, computed each tick from the same gates the claims use:
 | Targeting | the shot HUD is raised with a target list | `TacticalHUD::IsTargeting() && !FreeAim::IsActive()` |
 | FreeAim | the shot HUD is raised on a cursor-targeted ability (grenade, cone, line) | `TacticalHUD::IsTargeting() && FreeAim::IsActive()` |
 | AntFarm | the Avenger grid is current and nothing is focused | `Avenger::IsGridActive()` |
+| Hack | the hacking overlay is up and the hack is not yet committed (controller mode only) | `HackingScreen::IsActive()` |
 | None | everything else: no recipe, cutscene, game not in front | nothing hidden, nothing acted on |
+
+⛔ **The Hack layer maps four inputs and nothing else**: D-pad Left / Right and left stick Left / Right
+are the arrow keys the hacking claims feed to the screen as its own D-pad command (`X2AccessHackingReader`),
+Y is Delete (re-announce). A starts the hack and B cancels it in the game's own `UIHackingScreen.OnUnrealCommand`,
+so both stay the game's; before this layer existed the D-pad worked natively and said nothing. The
+opening line names the buttons in controller mode ("Left and right to choose, A to hack, B to cancel").
 
 ⛔ **Past the shell a layer exists only while `KeyboardGate::ControllerMode()` is true.** In mouse
 mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse mode cannot break.

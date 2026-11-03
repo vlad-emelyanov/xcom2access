@@ -2907,12 +2907,17 @@ std::unique_ptr<GraphRender> BuildPopup()
     }
     // Flash order is Button0 = confirm, Button1 = cancel — the same order UIAlert's own
     // OnUnrealCommand maps Enter and Escape onto.
-    // The promotion family (TrainingComplete, ClassEarned, SoldierPromoted) routes BOTH A and Enter
-    // to OnCancelClicked and swallows B while a button is hidden, so the key cannot reach the
-    // visible button the player is told about (the pad run's undismissable "Soldier Promoted").
-    // Those press the handler the button's own click delegate is bound to (InitButton in
-    // UIAlert.OnInit: Button1 -> OnConfirmClicked, Button2 -> OnCancelClicked), which is what a
-    // mouse click on the drawn button runs.
+    // ⛔ Slot 1 (Flash Button1 = UIAlert.Button2, bound to OnCancelClicked by InitButton in
+    // UIAlert.OnInit) is pressed through its handler, never through Escape. In controller mode
+    // UIAlert.OnUnrealCommand SWALLOWS Escape and B whenever either button is hidden ("if we don't
+    // tell the user they can exit using the back button, we can't allow it"), and a single-button
+    // alert that draws its OK in slot 1 (BuildSitrepIntroAlert, BuildSoldierCompatibilityIntroAlert:
+    // Button 0 queued empty, Button1.Hide()) was therefore undismissable: every key reached the
+    // lone button as Escape. The one exception is eAlert_Objective, whose builder rebinds
+    // Button2.OnClickedDelegate to TellMeMore (UIAlert.uc:1671), so its second button runs that.
+    // Slot 0 keeps the Enter route, which carries the game's own affordability gates for Contact
+    // and Outpost that a direct OnConfirmClicked call would skip; the promotion family is the
+    // exception because its A and Enter go to OnCancelClicked and cannot reach the confirm button.
     const bool promotionAlert = alertName == "eAlert_TrainingComplete"
         || alertName == "eAlert_ClassEarned" || alertName == "eAlert_SoldierPromoted";
     // Strictly parallel to choices: one entry beside every choice, null where there is no verb.
@@ -2920,8 +2925,12 @@ std::unique_ptr<GraphRender> BuildPopup()
     for (size_t i = 0; i < alertButtons.size(); i++) {
         const int slot = alertSlots[i];
         choices.push_back({alertButtons[i], slot == 0 ? GameUI::kCmdEnter : GameUI::kCmdEscape});
-        verbs.push_back(promotionAlert ? (slot == 0 ? "OnConfirmClicked" : "OnCancelClicked")
-                                       : nullptr);
+        const char* verb = nullptr;
+        if (slot == 1)
+            verb = alertName == "eAlert_Objective" ? "TellMeMore" : "OnCancelClicked";
+        else if (promotionAlert)
+            verb = "OnConfirmClicked";
+        verbs.push_back(verb);
     }
     if (choices.empty()) {
         choices.push_back({std::string(Vocab::PopupContinue()), GameUI::kCmdEnter});
@@ -4164,27 +4173,29 @@ constexpr const char* kPromotionReaderClass = "X2AccessPromotionReader";
 // of the key: nothing here is the selection's shadow — the description panel is the game's own
 // repaint, not something we read — so re-asking on every arrow press would walk the whole tree
 // through the template manager once per keystroke for no new words.
-struct PromotionWords {
-    std::vector<WireRecord> records;
-    std::vector<void*> key;
-};
-
-PromotionWords gPromotionWords;
+//
+// ⛔ A WireCache, so Detach() drops it. The first version kept its own record vector, and the
+// purchase asks a confirm dialog: the dialog detaches this recipe, the buy rewrites the rows IN
+// PLACE (UIArmory_Promotion.PopulateData reuses its list items and only spawns them when missing,
+// so the row pointers in the key do not change), and the recipe came back to the old words —
+// "promotion available, Blood Trail, available" about an ability the soldier had just learned.
+// `extra` folds in each row's eligible and disabled bits and each icon's visibility, the flags
+// the buy flips on the very same widgets, so a purchase that never detached (the hero screen)
+// still re-asks.
+WireCache gPromotionWords(kPromotionReaderClass, "DescribePromotion");
 
 const std::vector<WireRecord>& FetchPromotionWords(const GameUI::PromotionView& view)
 {
-    std::vector<void*> key;
-    key.reserve(view.rows.size() + 1);
-    for (const GameUI::PromotionRow& row : view.rows)
-        key.push_back(row.handle);
-    key.push_back(view.screen);
-
-    if (key != gPromotionWords.key) {
-        gPromotionWords.records
-            = FetchCompanionRecords(kPromotionReaderClass, "DescribePromotion");
-        gPromotionWords.key = std::move(key);
+    long long signature = 0;
+    for (const GameUI::PromotionRow& row : view.rows) {
+        signature = signature * 31 + (row.eligible ? 1 : 0) + (row.disabled ? 2 : 0);
+        for (const GameUI::PromotionCell& cell : row.cells)
+            signature = signature * 31 + (cell.visible ? 1 : 0);
     }
-    return gPromotionWords.records;
+    // The soldier is part of the key: CycleToSoldier rebuilds the same screen over the same row
+    // widgets, so the pointers and flags alone can match another soldier's tree.
+    signature = signature * 31 + view.unitId;
+    return FetchWordsKeyedOnRows(gPromotionWords, view.screen, view.rows, signature);
 }
 
 // The companion addresses every cell by (rank, branch) rather than by position, so a slot the
@@ -4388,6 +4399,9 @@ std::unique_ptr<GraphRender> BuildPromotion()
                 int r = PromotionRowByRank(live, rank);
                 if (r >= 0)
                     GameUI::ActivatePromotionCell(live, r, branch);
+                // The verb may buy in place (no confirm dialog on a path the game keeps for
+                // itself), and the rebuild right behind this call must not serve the old words.
+                gPromotionWords.Invalidate();
             };
 
             // Each cell's own line in the row summary: the name plus its state, which is what a

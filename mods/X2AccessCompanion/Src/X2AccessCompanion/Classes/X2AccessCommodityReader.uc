@@ -220,7 +220,7 @@ private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, o
 {
 	local UISimpleCommodityScreen Simple;
 	local UIInventory_BuildItems Build;
-	local string Cost;
+	local string Cost, TimeLabel;
 	local int Hours;
 
 	if (Row.XComDatabaseEntry != none)
@@ -255,6 +255,16 @@ private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, o
 	Cost = RowCostString(Screen, Row);
 	AddField(Rec, "short", FormatReq(Shortfall(Cost)));
 	AddField(Rec, "req", FormatReq(CommodityReqString(Row)));
+	// The research list (UIChooseResearch and its Shadow Chamber sibling): the cost and the
+	// duration the screen draws on the card beside the list. The player chooses a project by
+	// exactly these two facts, and the card is a separate stop, so they ride the row the way the
+	// Build Items rows carry theirs. Same strings as the card (PopulateResearchCostData).
+	if (!Screen.bUseSimpleCard && Row.ItemComodity.bTech && UIResearchArchives(Screen) == none)
+	{
+		AddField(Rec, "research", "1");
+		AddField(Rec, "cost", FormatReq(Cost));
+		AddField(Rec, "time", ResearchTime(Screen, Row, TimeLabel));
+	}
 	Simple = UISimpleCommodityScreen(Screen);
 	if (Simple != none && Simple.IsItemPurchased(Simple.GetItemIndex(Row.ItemComodity)))
 		AddField(Rec, "purchased", "1");
@@ -519,14 +529,13 @@ private function AppendSimpleCommodityCost(UIInventory Screen, UIInventory_ListI
 	AddCostFields(Screen, Rec, Cost, TimeLabel, Time, CommodityReqString(Row));
 }
 
-// UIItemCard.PopulateResearchCostData.
-private function AppendResearchCost(UIInventory Screen, UIInventory_ListItem Row, out string Rec)
+// The duration string UIItemCard.PopulateResearchCostData draws, and the label that goes with it.
+// Empty when the card draws none: a negative OrderHours, and a finished tech that cannot repeat.
+private function string ResearchTime(UIInventory Screen, UIInventory_ListItem Row,
+	out string TimeLabel)
 {
 	local XComGameState_Tech TechState;
-	local string Cost, Time, TimeLabel;
-
-	Cost = class'UIUtilities_Strategy'.static.GetStrategyCostString(
-		Row.ItemComodity.Cost, Row.ItemComodity.CostScalars, Row.ItemComodity.DiscountPercent);
+	local string Time;
 
 	TimeLabel = Screen.ItemCard.m_strTimeToBuildLabel;
 	if (Row.ItemComodity.OrderHours < 0)
@@ -542,7 +551,7 @@ private function AppendResearchCost(UIInventory Screen, UIInventory_ListItem Row
 		Time = class'UIUtilities_Text'.static.GetTimeRemainingString(Row.ItemComodity.OrderHours);
 	}
 
-	// A finished, non-repeatable tech shows no time at all — the card blanks BOTH strings, and
+	// A finished, non-repeatable tech shows no time at all - the card blanks BOTH strings, and
 	// so must this, or a researched tech would keep advertising a duration.
 	TechState = XComGameState_Tech(`XCOMHISTORY.GetGameStateForObjectID(Row.ItemRef.ObjectID));
 	if (Row.ItemComodity.bTech && `XCOMHQ.TechIsResearched(Row.ItemRef)
@@ -551,7 +560,17 @@ private function AppendResearchCost(UIInventory Screen, UIInventory_ListItem Row
 		TimeLabel = "";
 		Time = "";
 	}
+	return Time;
+}
 
+// UIItemCard.PopulateResearchCostData.
+private function AppendResearchCost(UIInventory Screen, UIInventory_ListItem Row, out string Rec)
+{
+	local string Cost, Time, TimeLabel;
+
+	Cost = class'UIUtilities_Strategy'.static.GetStrategyCostString(
+		Row.ItemComodity.Cost, Row.ItemComodity.CostScalars, Row.ItemComodity.DiscountPercent);
+	Time = ResearchTime(Screen, Row, TimeLabel);
 	AddCostFields(Screen, Rec, Cost, TimeLabel, Time, CommodityReqString(Row));
 }
 

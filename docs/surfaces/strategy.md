@@ -907,3 +907,40 @@ buttons now press the handler their own click delegate is bound to (Button0 `OnC
 Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps its Flash caption
 ("View Soldier" when `UIArmory_Promotion` is stacked), so the companion's alert record carries
 `hide0`/`hide1` from `UIButton.bIsVisible` and the recipe drops the hidden ones. Unverified live.
+
+## Round 8 batch X: alerts, arrivals, research
+
+- ⛔ **A single-button alert whose OK is Flash slot 1 cannot be closed by Escape.**
+  `BuildSitrepIntroAlert` and `BuildSoldierCompatibilityIntroAlert` queue an empty Button 0 and
+  `Button1.Hide()`, leaving the only button in `Button2` (bound to `OnCancelClicked` by
+  `InitButton`, `UIAlert.uc:1101`). The pad layer sent that button Escape, and in controller mode
+  `UIAlert.OnUnrealCommand` swallows Escape and B whenever either button is hidden
+  (`UIAlert.uc:5604`). The recipe now presses slot 1 through `OnCancelClicked` for every alert, and
+  slot 0 through the Enter route (which carries the Contact and Outpost affordability gates a
+  direct `OnConfirmClicked` would skip). The one alert that binds differently is `eAlert_Objective`,
+  whose builder rewires `Button2.OnClickedDelegate` to `TellMeMore` (`UIAlert.uc:1671`), so its
+  slot 1 runs that. Unverified live.
+- ⛔ **Resistance Faction Located is not a `UIAlert`.** It is `UIFactionPopup` (title
+  `m_strFactionMetTitle`). The companion read only the faction name; it now mirrors `BuildScreen`:
+  the header block, one row per unlock (`GetNewStrategyCardsListString`,
+  `GetNowAvailableCovertActionListString`) and the leader quote. Unverified live.
+- ⛔ **A hand-rolled word cache is invisible to `Detach()`.** The promotion recipe kept its own
+  record vector, keyed on row pointers that `PopulateData` never changes (it reuses its list
+  items), so the confirm dialog's detach and the purchase behind it left the old words standing
+  ("promotion available, Blood Trail, available"). It is a `WireCache` now, with the row flags in
+  `extra`, and the activation invalidates it.
+- The mission blade's GOps IGNORE button (`UIMission_GOps.IgnoreButton`, a widget of its own, not
+  `Button2`) was never offered; it is `BTN_IGNORE` now. A sitrep's description opens with its own
+  name ("The Lost" over "The Lost are known..."), so `X2AccessHelper.JoinNameAndDescription` drops
+  the name when the description already begins with it.
+- Research rows carry the cost and the duration the card draws (`research=1` on the row record),
+  and starting a project says "Research started" (`CommodityResearchStarted`); the game draws no
+  word of its own for it, the picker just closes.
+- ⛔ **Arrival titles** (`WatchArrivals` in `menu_navigator.cpp`): the After Action report, the
+  Geoscape (new instance, or back from the Avenger), the class-intro cinematic card and the
+  photobooth say their title once when they become the topmost screen, recipe or not. The recipe's
+  own attach then skips its name for that screen. The cinematic card swallows every key
+  (`UISoldierIntroCinematic.OnUnrealCommand`), so it says "Cinematic" with no skip hint.
+- ⛔ **The four shell listeners a recipe covers are muted in `X2Access_Speak`** (difficulty, main
+  menu, narrative content, soundtrack): they spoke before the recipe could attach, which made every
+  shell arrival a stray row, a doubled title or a row description ahead of its title.

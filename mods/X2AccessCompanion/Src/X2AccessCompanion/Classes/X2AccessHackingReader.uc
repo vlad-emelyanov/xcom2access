@@ -62,7 +62,11 @@ var bool bAnnouncedResult;
 // The automatic narrator, called on the C++ tick while UIHackingScreen owns the tactical surface.
 // Announces the screen ONCE per hack and is silent afterwards; the on-demand keys below are the
 // ones that always answer.
-function PollHack()
+//
+// bController is native's answer to "is the player on a pad", which only the ASI can tell (the
+// macro that decides it is the 2D movie's mouse-active flag): the opening burst names the keys,
+// and a pad player is told the buttons instead.
+function PollHack(bool bController)
 {
 	local UIHackingScreen HackScreen;
 	local int TargetID;
@@ -104,7 +108,7 @@ function PollHack()
 		NativeResult = DescribeHeader(HackScreen);
 		AppendPart(NativeResult, DescribeGuaranteedSummary(HackScreen));
 		AppendPart(NativeResult, DescribeCursor(HackScreen));
-		AppendPart(NativeResult, DescribeControls(HackScreen));
+		AppendPart(NativeResult, DescribeControls(HackScreen, bController));
 		return;
 	}
 
@@ -474,16 +478,29 @@ private function string DescribeResult(UIHackingScreen HackScreen)
 // navigation help in an announcement rather than behind a key: the screen is a modal with no
 // other discovery surface, it holds no list to dump, and the game's own button labels
 // (ВЗЛОМАТЬ / ОТМЕНИТЬ) are pure Flash.
-private function string DescribeControls(UIHackingScreen HackScreen)
+//
+// The pad wording is the game's own pad map for this screen (UIHackingScreen.OnUnrealCommand): A
+// starts the hack and B cancels it, and the D-pad chooses a card. The left and right words are the
+// same in both modes because the pad layer maps the D-pad onto the arrow keys the claims use.
+private function string DescribeControls(UIHackingScreen HackScreen, bool bController)
 {
 	local string Result;
 
 	if (CardCount(HackScreen) > 1)
 		Result = class'X2AccessVocab'.default.LeftRightChoose;
 
-	AppendComma(Result, class'X2AccessVocab'.default.EnterToHack);
-	if (HackScreen.CanCancel())
-		AppendComma(Result, class'X2AccessVocab'.default.EscapeToCancel);
+	if (bController)
+	{
+		AppendComma(Result, class'X2AccessVocab'.default.AToHack);
+		if (HackScreen.CanCancel())
+			AppendComma(Result, class'X2AccessVocab'.default.BToCancel);
+	}
+	else
+	{
+		AppendComma(Result, class'X2AccessVocab'.default.EnterToHack);
+		if (HackScreen.CanCancel())
+			AppendComma(Result, class'X2AccessVocab'.default.EscapeToCancel);
+	}
 
 	return Result;
 }

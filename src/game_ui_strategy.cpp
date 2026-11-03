@@ -30,6 +30,18 @@ void* FindMemorialDetailsScreen()
     return screen && IsTopmostScreen(screen) ? screen : nullptr;
 }
 
+void* FindSoldierIntroCinematic()
+{
+    void* screen = FindStackScreenRaw("UISoldierIntroCinematic", ClassMatch::Derived);
+    return screen && IsTopmostScreen(screen) ? screen : nullptr;
+}
+
+void* FindPhotobooth()
+{
+    void* screen = FindStackScreenRaw("UIArmory_Photobooth", ClassMatch::Derived);
+    return screen && IsTopmostScreen(screen) ? screen : nullptr;
+}
+
 namespace {
 
 // ---- squad select: UISquadSelect + its cards (docs/squad-select-recon.md §3) ----
