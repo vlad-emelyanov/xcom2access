@@ -551,7 +551,8 @@ var localized string NoAbilitySelected;
 var localized string NoFreeAimBreakdown;
 var localized string NoShotBreakdown;
 // LT+Y on a target the shot HUD shows no hit chance for (every non-unit target: StandardAim sets
-// HideShotBreakdown for them). StrValue0 is the target name.
+// HideShotBreakdown for them). Joined after the target name with a comma, never a colon: the name
+// can already be "Objective: <name>".
 var localized string NoHitChanceShown;
 var localized string PercentValue;
 var localized string PercentWord;

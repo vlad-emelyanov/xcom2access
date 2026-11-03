@@ -130,7 +130,7 @@ const REVEAL_LOOKAHEAD = 64;
 // Moved lines spoken in full per enemy turn phase; each one past this is counted, not spoken.
 const MOVED_SPOKEN_CAP = 3;
 
-// Longest an arrival line waits for its pod reveal before it is spoken anyway, in real seconds.
+// Longest an arrival line waits for its pod reveal before it is spoken anyway, in game seconds.
 // The reveal's block starts right behind the move's, so this only bounds a reveal that never builds
 // one: the line is late, never lost.
 const HELD_ARRIVAL_LIMIT = 6.0;
@@ -763,15 +763,15 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 // shot, and the line for the first shot was the second shot's number with the dead unit's tail
 // (live 2026-11-03: "Faceless, 5 damage." twice, one hit lost). So the unit is re-read as of the
 // delivered state (FrameVersion), the hit is found by its own context anywhere in the array
-// (FindDamageGroup), and the claim names the HIT: the state that owns the context and the index of
-// its last entry. That still dedupes the block-start and block-complete deliveries of one hit,
+// (FindDamageGroup), and the claim names the HIT: the delivered state and the index of the hit's
+// last entry. That still dedupes the block-start and block-complete deliveries of one hit,
 // because both find the same entries.
 static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameState)
 {
 	local XComGameState_Unit Frame;
 	local XComGameStateContext Context;
 	local string Line;
-	local int First, Last, HitState;
+	local int First, Last;
 
 	if (Unit == none || GameState == none)
 		return;
@@ -789,12 +789,10 @@ static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameSta
 		Frame = Unit;
 	}
 
-	HitState = GameState.HistoryIndex;
-	if (Context.AssociatedState != none)
-		HitState = Context.AssociatedState.HistoryIndex;
-
+	// The delivered state IS the hit's state (its context is the one the entries were found by), so
+	// its frame is the hit's frame.
 	DetectHistoryRewind();
-	if (!ClaimDamageNarration(HitState, Unit.ObjectID, Last))
+	if (!ClaimDamageNarration(GameState.HistoryIndex, Unit.ObjectID, Last))
 		return;
 
 	Line = BuildDamageLine(Frame, Context, true);
@@ -908,18 +906,54 @@ static function bool FindDamageGroup(XComGameState_Unit Unit, XComGameStateConte
 	return Last >= 0;
 }
 
-// True when the unit is dead in the CURRENT history, whatever version we hold.
-static function bool IsDeadNow(XComGameState_Unit Unit)
+// True when the unit is dead in the CURRENT history and the last damage it took there (the blow
+// that killed it) came from an ability one of the squad's units fired.
+static function bool FatalBlowBySquad(XComGameState_Unit Unit)
 {
 	local XComGameState_Unit Now;
 
 	if (Unit == none)
 		return false;
-	if (Unit.IsDead())
-		return true;
 
 	Now = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
-	return Now != none && Now.IsDead();
+	if (Now == none || !Now.IsDead() || Now.DamageResults.Length == 0)
+		return false;
+
+	return KilledBySquad(Now, Now.DamageResults[Now.DamageResults.Length - 1].Context);
+}
+
+// True when a unit of the XCom squad could see this unit as of the frame of the given context's
+// state: the game's own squad-sight test (X2TacticalVisibilityHelpers.CanSquadSeeTarget) asked of
+// that history frame rather than of the present.
+static function bool SquadSawAtFrame(int UnitID, XComGameStateContext Context)
+{
+	local XComGameStateHistory History;
+	local array<StateObjectReference> Viewers;
+	local StateObjectReference Viewer, XComPlayer;
+	local array<X2Condition> Conditions;
+	local XComGameState_Unit ViewerUnit;
+	local int Frame;
+
+	if (Context == none || Context.AssociatedState == none)
+		return false;
+	Frame = Context.AssociatedState.HistoryIndex;
+	if (Frame < 0)
+		return false;
+
+	History = `XCOMHISTORY;
+	XComPlayer = class'X2TacticalVisibilityHelpers'.static.GetPlayerFromTeamEnum(eTeam_XCom);
+	Conditions.AddItem(class'X2TacticalVisibilityHelpers'.default.GameplayVisibilityCondition);
+
+	class'X2TacticalVisibilityHelpers'.static.GetVisibilityMgr().GetAllViewersOfTarget(
+		UnitID, Viewers, class'XComGameState_Unit', Frame, Conditions);
+
+	foreach Viewers(Viewer)
+	{
+		ViewerUnit = XComGameState_Unit(History.GetGameStateForObjectID(Viewer.ObjectID, , Frame));
+		if (ViewerUnit != none && ViewerUnit.ControllingPlayer.ObjectID == XComPlayer.ObjectID)
+			return true;
+	}
+	return false;
 }
 
 // What one unit took from ONE game state, or "" when that state did nothing to it. Shared with the
@@ -931,17 +965,25 @@ static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateCon
 {
 	local int i, First, Last, Damage, Blocked, Shielded;
 	local string Line;
-	local bool bDead;
 
 	if (Unit == none || Context == none)
 		return "";
 	// A unit stops being visible the moment it dies, so IsNarratable is false for exactly the hit
 	// that killed it and the damage line vanished from every killing shot. The same parity rule as
 	// NarrateDeath: what the squad's own attack did is shown to the player whatever is still in sight.
-	bDead = Unit.IsDead();
+	//
+	// Live (bJudgeNow) the visibility test is a NOW test on a hit that may be seconds old, so an
+	// unseen unit passes on two other grounds only: the squad saw it at THIS hit's frame, or this hit
+	// is the squad's and the blow that has killed it since is the squad's too. A squad grenade
+	// splashing a fogged unit that something else then kills says nothing.
 	if (bJudgeNow)
-		bDead = IsDeadNow(Unit);
-	if (!IsNarratable(Unit) && !(bDead && KilledBySquad(Unit, Context)))
+	{
+		if (!IsNarratable(Unit)
+			&& !SquadSawAtFrame(Unit.ObjectID, Context)
+			&& !(KilledBySquad(Unit, Context) && FatalBlowBySquad(Unit)))
+			return "";
+	}
+	else if (!IsNarratable(Unit) && !(Unit.IsDead() && KilledBySquad(Unit, Context)))
 		return "";
 
 	// DamageResults accumulates across the whole mission, so "the last entry" is not necessarily
@@ -1806,7 +1848,7 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 
 	// An older held line is owed before this one, whatever became of its reveal.
 	FlushHeldArrival();
-	if (HoldArrivalForReveal(Line, RootIndex))
+	if (HoldArrivalForReveal(Line, Mover.ObjectID, RootIndex))
 		return;
 	class'X2AccessNarrator'.static.Combat(Line);
 }
@@ -1823,11 +1865,18 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 // "Not spoken yet" is the reveal memo: BuildRevealLine claims every unit of a reveal it reaches,
 // so a reveal whose block already ran (one shown mid-move) has its units claimed and holds nothing.
 // A reveal that never reaches its block is bounded by HELD_ARRIVAL_LIMIT (PollHeldArrival).
-static function bool HoldArrivalForReveal(string Line, int RootIndex)
+//
+// Only a reveal THIS MOVER caused: the begin context carries CausedRevealUnit_ObjectID, copied from
+// the group's RevealInstigatorUnitObjectID (set by MarkGroupSighted) when the reveal is submitted.
+// Any other reveal in the window, an enemy-turn pod reveal submitted ahead of visualization for
+// one, would otherwise capture the line. The scan also stops at the first turn-end rule state: a
+// reveal past it belongs to another turn.
+static function bool HoldArrivalForReveal(string Line, int MoverID, int RootIndex)
 {
 	local XComGameStateHistory History;
 	local XComGameState FrameState;
 	local XComGameStateContext_RevealAI RevealContext;
+	local XComGameStateContext_TacticalGameRule RuleContext;
 	local WorldInfo WI;
 	local int i, j, LastFrame;
 
@@ -1839,8 +1888,12 @@ static function bool HoldArrivalForReveal(string Line, int RootIndex)
 		FrameState = History.GetGameStateFromHistory(i);
 		if (FrameState == none)
 			continue;
+		RuleContext = XComGameStateContext_TacticalGameRule(FrameState.GetContext());
+		if (RuleContext != none && RuleContext.GameRuleType == eGameRule_PlayerTurnEnd)
+			break;
 		RevealContext = XComGameStateContext_RevealAI(FrameState.GetContext());
-		if (RevealContext == none || RevealContext.RevealAIEvent != eRevealAIEvent_Begin)
+		if (RevealContext == none || RevealContext.RevealAIEvent != eRevealAIEvent_Begin
+			|| RevealContext.CausedRevealUnit_ObjectID != MoverID)
 			continue;
 
 		for (j = 0; j < RevealContext.RevealedUnitObjectIDs.Length; j++)
@@ -1851,7 +1904,7 @@ static function bool HoldArrivalForReveal(string Line, int RootIndex)
 			WI = class'WorldInfo'.static.GetWorldInfo();
 			default.HeldArrival = Line;
 			default.HeldArrivalReveal = i;
-			default.HeldArrivalTime = (WI != none) ? WI.RealTimeSeconds : 0.0;
+			default.HeldArrivalTime = (WI != none) ? WI.TimeSeconds : 0.0;
 			`log("X2Access: arrival held for the pod reveal at frame" @ i, , 'X2Access');
 			return true;
 		}
@@ -1871,11 +1924,14 @@ static function FlushHeldArrival()
 	Line = default.HeldArrival;
 	default.HeldArrival = "";
 	default.HeldArrivalReveal = 0;
+	default.HeldArrivalTime = 0;
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
 // The bound on a held line, from the mission poll's heartbeat: a reveal that never reaches its
-// block (or a world whose clock ran backwards) speaks the arrival late rather than never.
+// block (or a world whose clock ran backwards) speaks the arrival late rather than never. GAME
+// time (WorldInfo.TimeSeconds), which stands still while the game is paused, so a held line is
+// never spoken over the pause menu.
 static function PollHeldArrival()
 {
 	local WorldInfo WI;
@@ -1884,8 +1940,8 @@ static function PollHeldArrival()
 		return;
 
 	WI = class'WorldInfo'.static.GetWorldInfo();
-	if (WI == none || WI.RealTimeSeconds < default.HeldArrivalTime
-		|| WI.RealTimeSeconds - default.HeldArrivalTime > HELD_ARRIVAL_LIMIT)
+	if (WI == none || WI.TimeSeconds < default.HeldArrivalTime
+		|| WI.TimeSeconds - default.HeldArrivalTime > HELD_ARRIVAL_LIMIT)
 	{
 		`log("X2Access: held arrival spoken without its reveal", , 'X2Access');
 		FlushHeldArrival();
@@ -2145,6 +2201,7 @@ static function ResetSightings()
 		`log("X2Access: session ended - dropping held arrival line" @ default.HeldArrival, , 'X2Access');
 	default.HeldArrival = "";
 	default.HeldArrivalReveal = 0;
+	default.HeldArrivalTime = 0;
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;
 	default.MovedSuppressed = 0;

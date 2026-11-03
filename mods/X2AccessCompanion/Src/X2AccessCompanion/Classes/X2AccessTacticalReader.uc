@@ -292,8 +292,9 @@ function AnnounceBreakdown()
 			&& TargetRef.ObjectID != AbilityState.OwnerStateObject.ObjectID
 			&& XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID)) == none)
 		{
-			NativeResult = class'X2AccessVocab'.static.FillS(
-				class'X2AccessVocab'.default.NoHitChanceShown, DescribeNonUnitTarget(TargetRef));
+			Result = DescribeNonUnitTarget(TargetRef);
+			AppendComma(Result, class'X2AccessVocab'.default.NoHitChanceShown);
+			NativeResult = Result;
 			return;
 		}
 		NativeResult = class'X2AccessVocab'.default.NoShotBreakdown;

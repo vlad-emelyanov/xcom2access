@@ -1513,11 +1513,13 @@ live confirmation is still owed.
   had hit; the line for the first shot read the second shot's entry with the dead unit's tail
   ("Faceless, 5 damage." twice, one hit lost). `NarrateDamageOnce` now re-reads the unit as of the
   delivered state (`FrameVersion`), finds the hit's entries by their own context anywhere in
-  `DamageResults` (`FindDamageGroup`, no longer tail-only), and claims the HIT: the context's own
-  state index, the unit, and the index of the hit's last entry. The block-start and block-complete
-  deliveries of one hit still find the same entries and stay one line. The visibility gate is judged
-  on the unit NOW (`bJudgeNow`), since a unit alive at the first shot is out of sight once the second
-  killed it. A death claim keeps its old key shape (`|frame:-id|`), which a hit key (`|frame:id#n|`)
+  `DamageResults` (`FindDamageGroup`, no longer tail-only), and claims the HIT: the delivered
+  state's index, the unit, and the index of the hit's last entry. The block-start and block-complete
+  deliveries of one hit still find the same entries and stay one line. ⛔ The visibility gate is a
+  NOW test on a hit seconds old, so live (`bJudgeNow`) an unseen unit passes only when the squad saw
+  it at the HIT's frame (`SquadSawAtFrame`, `GetAllViewersOfTarget` at that index) or when this hit
+  is the squad's and so is the blow that has killed it since (`FatalBlowBySquad`): a squad grenade
+  splashing a fogged unit that something else then kills must say nothing. A death claim keeps its old key shape (`|frame:-id|`), which a hit key (`|frame:id#n|`)
   never meets.
 - **A prop target is named by its kind and its objective.** A plain destructible has no localized
   words anywhere (`XComDestructibleActor` carries no localized field; its archetype name is an English
@@ -1529,16 +1531,21 @@ live confirmation is still owed.
   spoken for a non-unit target, because the game draws none**: `X2AbilityToHitCalc_StandardAim`
   sets `HideShotBreakdown` for every non-unit target, and `UITacticalHUD_ShotHUD.Update` then clears
   the shot and crit chance and the reticle's percentages. LT+Y says so by name
-  (`NoHitChanceShown`) instead of the bare `NoShotBreakdown`. The supply raid's "Avoid destroying
+  (name, then `NoHitChanceShown` joined with a comma, since the name can already carry the
+  objective colon) instead of the bare `NoShotBreakdown`. The supply raid's "Avoid destroying
   critical supplies" is an `ObjectiveTextPools` line in the objective list, not a targeting warning;
   no targeting class draws one, so the objective prefix is the parity.
 - **An arrival waits for the pod reveal its move triggered.** The reveal's block starts only after
   the move's block completes, which is where the arrival is built, so "Seen by 2, flanked" came ahead
   of the "Enemy sighted" that explained it. `NarrateArrival` holds the line (`HeldArrival`) when a
   `RevealAI` begin with an unclaimed unit sits after the move's root, and `OnScamperBegin` speaks it
-  right behind the reveal line. A reveal already shown has its units claimed by `BuildRevealLine`
+  right behind the reveal line. ⛔ Only a reveal THIS mover caused (`CausedRevealUnit_ObjectID`, the
+  group's `RevealInstigatorUnitObjectID` from `MarkGroupSighted`), and the scan stops at the first
+  `eGameRule_PlayerTurnEnd` frame: an enemy-turn reveal submitted ahead of visualization must not
+  capture a soldier's arrival. A reveal already shown has its units claimed by `BuildRevealLine`
   and holds nothing. Bounded: the mission poll speaks a held line after `HELD_ARRIVAL_LIMIT` (6 s)
-  real time, the next arrival flushes it first, and a session end drops it with a log line.
+  of GAME time (`WorldInfo.TimeSeconds`, which stops on pause, so nothing is spoken over the pause
+  menu), the next arrival flushes it first, and a session end drops it with a log line.
 
 ### The narrator bridge (`X2AccessNarrator.uc` + `src/narrator.cpp`)
 
