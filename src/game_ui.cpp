@@ -2874,10 +2874,16 @@ std::string CleanText(const std::string& text)
     // "<br>") between lines it means to keep apart — a covert-action slot's tooltip is the
     // soldier's name, a break, then the reward — and stripping it outright fused the two into
     // one word. Every other tag is presentation (<font>, <img>, <p>) and still vanishes.
+    //
+    // ⛔ And a break is a PHRASE boundary, not just a space: the two lines it separates are two
+    // phrases, so they take AppendPhrase's rule (", " unless the first already ended itself).
+    // As a plain space it read "MODULAR CONSTRUCTION Facility ..." and "Decreases Covert Action
+    // Duration Mike Martin" as one run-on. A raw newline is the same break.
     std::string out;
     out.reserve(text.size());
     bool inTag = false;
     bool pendingSpace = false;
+    bool pendingBreak = false;
     char tag[3] = {}; // the tag's first letters, lower-cased, enough to recognise "br"
     size_t tagLen = 0;
     for (char c : text) {
@@ -2891,8 +2897,10 @@ std::string CleanText(const std::string& text)
                 inTag = false;
                 const bool isBreak = tagLen >= 2 && tag[0] == 'b' && tag[1] == 'r'
                     && (tagLen == 2 || tag[2] == ' ' || tag[2] == '/');
-                if (isBreak)
+                if (isBreak) {
                     pendingSpace = !out.empty();
+                    pendingBreak = pendingSpace;
+                }
             } else if (tagLen < sizeof(tag)) {
                 tag[tagLen++] = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
             }
@@ -2900,9 +2908,22 @@ std::string CleanText(const std::string& text)
         }
         if (std::isspace(static_cast<unsigned char>(c))) {
             pendingSpace = !out.empty();
+            if (c == '\n' || c == '\r')
+                pendingBreak = pendingSpace;
             continue;
         }
-        if (pendingSpace) {
+        if (pendingBreak) {
+            // The next line starts a phrase: the kernel's join rule, testing the accumulated tail.
+            // A line the game ended on a comma takes only the space.
+            pendingBreak = false;
+            pendingSpace = false;
+            if (out.back() == ',') {
+                out += ' ';
+                out += c;
+            } else
+                X2Access::Graph::AppendPhrase(out, std::string(1, c));
+            continue;
+        } else if (pendingSpace) {
             out += ' ';
             pendingSpace = false;
         }

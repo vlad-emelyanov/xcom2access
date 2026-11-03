@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 // Geoscape ring — the strategy layer's object scanner, and the sibling of src/object_scanner.cpp.
 // A PULL surface beside the tray recipe's push, exactly as the tactical scanner sits beside the
@@ -47,6 +48,16 @@ bool FlightUnderway();
 
 /// GetTickCount64() of the last departure line, 0 for none. Game thread only.
 uint64_t LastDepartureMs();
+
+/// Where the Avenger is parked: XComHQ.CurrentLocation (the ObjectID a tray pin keys on, 0 while
+/// in flight or from a companion too old to send it) and the site's name. `ok` is false when the
+/// companion did not answer. One outbound call; game thread only.
+struct AvengerSite {
+    bool ok = false;
+    int id = 0;
+    std::string name;
+};
+AvengerSite AvengerLocation();
 
 /// Has the player stepped the ring since they last moved the tray's focus? While it is, A (the
 /// menu's activate) belongs to the ring's selection: the ring never moves the tray's focus, so

@@ -152,6 +152,7 @@ struct ClockFacts {
     bool allowed = false;   // UIStrategyMap would run ToggleScan from here
     std::string here;       // the scan site the Avenger is at
     std::string dest;       // the pending destination
+    int hereId = 0;         // XComHQ.CurrentLocation's ObjectID, 0 in flight or from an older build
     /// An airship (the Avenger or the Skyranger) is actually in flight. True when the companion
     /// does not send the field (an older build): the departure line is then spoken on the UI
     /// edge alone, as it always was.
@@ -171,6 +172,7 @@ ClockFacts FetchClockFacts()
         facts.allowed = RecField(rec, "allowed") == "1";
         facts.here = RecField(rec, "here");
         facts.dest = RecField(rec, "dest");
+        facts.hereId = atoi(RecField(rec, "hereid").c_str());
         const std::string fly = RecField(rec, "fly");
         if (!fly.empty())
             facts.flying = fly == "1";
@@ -388,6 +390,18 @@ bool FlightUnderway()
 uint64_t LastDepartureMs()
 {
     return gDepartureMs;
+}
+
+AvengerSite AvengerLocation()
+{
+    AvengerSite site;
+    const ClockFacts facts = FetchClockFacts();
+    if (!facts.ok)
+        return site;
+    site.ok = true;
+    site.id = facts.hereId;
+    site.name = facts.here;
+    return site;
 }
 
 bool RingArmed()

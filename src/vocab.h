@@ -803,6 +803,9 @@ inline constexpr Word CovertSlotAssigned{"CovertSlotAssigned"};
 inline constexpr Word CovertSlotCleared{"CovertSlotCleared"};
 inline constexpr Word CovertCostPaid{"CovertCostPaid"};
 inline constexpr Word CovertCostRefunded{"CovertCostRefunded"};
+// A on another action row while soldiers are staffed: the game's ClearSlots empties every slot
+// and refunds every cost of the action being left, with no word of its own.
+inline constexpr Word CovertStaffCleared{"CovertStaffCleared"};
 
 // ---- the armory hub (UIArmory_MainMenu) ----
 //
@@ -889,6 +892,10 @@ inline constexpr Word ClockScanStarted{"ClockScanStarted"};
 inline constexpr Word ClockScanStopped{"ClockScanStopped"};
 inline constexpr Word ClockDeparting{"ClockDeparting"};
 inline constexpr Word ClockDepartingTo{"ClockDepartingTo"};
+// The landing: the tray came back with the Avenger parked somewhere new. ClockArrivedAt takes the
+// site's name in {0}, for a site the tray holds no pin for.
+inline constexpr Word ClockArrived{"ClockArrived"};
+inline constexpr Word ClockArrivedAt{"ClockArrivedAt"};
 inline constexpr Word GeoScanUnavailable{"GeoScanUnavailable"};
 // The tray's scan node (the pad's route to a scan): the game's own two nav-help verbs, the one it
 // draws beside the A button there. Emergency word is the generic button role.

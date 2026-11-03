@@ -10,9 +10,16 @@
 #include "ue3_reflection.h"
 #include "flash_shadow.h"
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 class UObject;
 
@@ -459,6 +466,56 @@ bool LooksLikeAssetPath(const std::string& s)
     return true;
 }
 
+// A raw colour operand: six (or eight) hex digits, optionally behind '#' or "0x", with at least one
+// digit AND one letter among them so a six-letter word ("DEFACE") or a plain number survives. Heard
+// live as "bf1e2e, 1 of 7" leading a Research Complete alert: the UI's red pushed as a string.
+bool LooksLikeColorToken(const std::string& s)
+{
+    std::string hex = s;
+    if (!hex.empty() && hex[0] == '#')
+        hex.erase(0, 1);
+    else if (hex.size() > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X'))
+        hex.erase(0, 2);
+    if (hex.size() != 6 && hex.size() != 8)
+        return false;
+    bool digit = false, letter = false;
+    for (unsigned char c : hex) {
+        if (c >= '0' && c <= '9')
+            digit = true;
+        else if ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+            letter = true;
+        else
+            return false;
+    }
+    return digit && letter;
+}
+
+// A gamepad button-icon NAME (UIUtilities_Input's ICON_* constants, "Icon_RSCLICK_R3", behind the
+// platform prefix GetGamepadIconPrefix adds: "CIcon_RSCLICK_R3"). Nav help pushes them as bare
+// strings beside its label, and the label is what carries the meaning, so the token is dropped
+// rather than translated. Heard live as an alert row: "CIcon_RSCLICK_R3".
+bool LooksLikeIconToken(const std::string& s)
+{
+    const size_t at = s.find("Icon_");
+    if (at == std::string::npos || at > 4)
+        return false;
+    for (unsigned char c : s) {
+        const bool ident = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9') || c == '_';
+        if (!ident)
+            return false;
+    }
+    return true;
+}
+
+// How far before the alert was first read a batch on its cache index may have been recorded and
+// still be the alert's own. UIAlert paints in the frame its screen inits, and the popup recipe
+// reads it within a settle or two of that; a batch much older than the first read was left on a
+// RECYCLED index by its previous owner (no CLEANUP_OP seen). Heard live: a Research Complete alert
+// read "DARK EVENTS" and "CHIEF SCIENTIST, Richard Tygan", the geoscape HUD's and the research
+// screen's words, none of them on the alert.
+constexpr uint64_t kAlertStaleBatchMs = 3000;
+
 // A batch that FEEDS a child list rather than painting the frame around it — pushed BEFORE the
 // frame because Flash needs the rows in hand to lay them out, and therefore read AFTER it.
 //
@@ -581,8 +638,8 @@ bool IsExpectedTextBatch(const FlashShadow::Call& call)
 // `buttons` are matched out by EXACT STRING. A confirm/ignore label rides in the same argument
 // list as the prose, and the button read already speaks it — without this they would be said
 // twice.
-std::vector<std::string> ReadAlertCaptured(
-    void* screen, const std::vector<std::string>& buttons, const std::string& alertName)
+std::vector<std::string> ReadAlertCaptured(void* screen, const std::vector<std::string>& buttons,
+    const std::string& alertName, uint64_t firstReadMs)
 {
     std::vector<std::string> lines;
     void* panel = ReadPtrRaw(screen, kAlertLibraryPanelOffset);
@@ -622,6 +679,11 @@ std::vector<std::string> ReadAlertCaptured(
                     text.c_str(), alertName.c_str(), call.name.c_str());
                 continue;
             }
+            if (LooksLikeColorToken(text) || LooksLikeIconToken(text)) {
+                LOG_INFO("Popup: dropped colour/icon token '%s' from %s.%s",
+                    text.c_str(), alertName.c_str(), call.name.c_str());
+                continue;
+            }
             if (std::find(buttons.begin(), buttons.end(), text) != buttons.end())
                 continue; // a button label; the button stop already says it
             if (IsEmptyPoiRewardCaption(call, position, text, poiReward)) {
@@ -645,7 +707,32 @@ std::vector<std::string> ReadAlertCaptured(
         }
     };
 
-    const std::vector<FlashShadow::Call> calls = FlashShadow::GetCalls(index);
+    std::vector<FlashShadow::Call> calls = FlashShadow::GetCalls(index);
+
+    // Batches a previous owner of this index left behind: older than the alert's first read by
+    // more than a paint can be. Dropped only when the alert has batches of its own inside the
+    // window, so an alert first read late degrades to reading everything, as before.
+    const uint64_t cut = firstReadMs > kAlertStaleBatchMs ? firstReadMs - kAlertStaleBatchMs : 0;
+    const bool anyFresh = std::any_of(calls.begin(), calls.end(),
+        [cut](const FlashShadow::Call& c) { return c.ms >= cut && !IsStructuralBatch(c); });
+    if (anyFresh) {
+        std::string stale;
+        std::erase_if(calls, [&](const FlashShadow::Call& c) {
+            if (c.ms >= cut)
+                return false;
+            if (!stale.empty())
+                stale += '+';
+            stale += c.name;
+            return true;
+        });
+        if (!stale.empty()) {
+            LOG_INFO("Popup: %s dropped stale batch(es) %s on cache index %d (recorded more than "
+                     "%llu ms before the alert was first read)",
+                alertName.c_str(), stale.c_str(), index,
+                static_cast<unsigned long long>(kAlertStaleBatchMs));
+        }
+    }
+
     for (const FlashShadow::Call& call : calls) {
         if (IsStructuralBatch(call)) {
             if (!skipped.empty())
@@ -799,7 +886,16 @@ AlertView ReadAlertText(
     // fallbacks, in the order they are trustworthy — the screen's own localized vars (right for
     // the 81 names that follow the stem convention, over-reading by a suffix or two), then the
     // Flash field sweep (right where a field is a plain TextField rather than a scrolling one).
-    v.lines = AlertText::ReadAlertCaptured(screen, v.buttons, alertName);
+    // When this alert's library panel was first read, the anchor for refusing a recycled index's
+    // leftovers. Kept outside the text cache, which Detach resets on every screen change. The
+    // panel is per alert instance (BindLibraryItem spawns a fresh one); a comparison token only.
+    static void* sFirstReadPanel = nullptr;
+    static uint64_t sFirstReadMs = 0;
+    if (panelNow != sFirstReadPanel) {
+        sFirstReadPanel = panelNow;
+        sFirstReadMs = GetTickCount64();
+    }
+    v.lines = AlertText::ReadAlertCaptured(screen, v.buttons, alertName, sFirstReadMs);
 
     if (v.lines.empty()) {
         LOG_INFO("Popup: nothing captured for '%s' — falling back to the localized vars",

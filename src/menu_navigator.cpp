@@ -370,6 +370,10 @@ void WatchArrivals()
         } else if (DepartureNear(gDeferredGeoTitleMs)) {
             LOG_INFO("MenuNavigator: held geoscape title for %p dropped - a flight began", map);
             gDeferredGeoTitle = nullptr;
+            // Dropped, not owed: the departing line stood in for it. Without the mark, an alert
+            // up on arrival took gTitleSpokenFor's place and the tray's attach after it said
+            // "Geoscape" seven seconds after "Avenger departing" for the same map.
+            gGeoTitleSpokenMap = map;
         } else if (GetTickCount64() - gDeferredGeoTitleMs >= gDeferredGeoGraceMs) {
             gDeferredGeoTitle = nullptr;
             SpeakArrivalTitle(map, GeoscapeTitle());
@@ -419,6 +423,8 @@ void WatchArrivals()
             if (DepartureNear(nowMs)) {
                 LOG_INFO("MenuNavigator: %s instance %p came up with a flight - not an arrival",
                     w.className, screen);
+                // Same as a held title dropped for a flight: this map is not owed its title.
+                gGeoTitleSpokenMap = screen;
                 continue;
             }
             gDeferredGeoTitle = screen;
@@ -510,6 +516,24 @@ constexpr std::size_t kMaxParked = 8; // deeper than any push chain the game bui
 // suggests this key; the kernel consumes the suggestion either way and falls back to the start
 // node when the entity is gone. A string, never a pointer.
 std::string gGeoFocusKey;
+
+// Where the Avenger was parked at the last successful Geoscape attach (XComHQ.CurrentLocation's
+// ObjectID, the key a tray pin carries), 0 for not known yet. The focus memory above is right after
+// an alert or a blade and wrong after a LANDING: after the Supply Drop and Eastern U.S. flights the
+// tray came back on the site the player had left, and nothing said the Avenger had arrived. The
+// location changes only by flying (OnXComLeaveSite empties it, OnXComEnterSite sets it), so an
+// attach that finds it moved is a landing: focus goes to the landing site and the line leads.
+// Dropped with gGeoFocusKey, for the same reason: another save's ObjectIDs name other things.
+int gGeoAvengerSite = 0;
+// The landing line the next AnnounceEntry speaks after the title, empty for none.
+std::string gGeoLandingLine;
+
+void ForgetGeoFocus()
+{
+    gGeoFocusKey.clear();
+    gGeoAvengerSite = 0;
+    gGeoLandingLine.clear();
+}
 
 constexpr int kSettlePolls = 2;
 constexpr uint64_t kPollIntervalMs = 100;
@@ -700,6 +724,11 @@ void AnnounceEntry(bool resumed = false, bool quiet = false)
     gTitleSpokenFor = nullptr;
     if (!resumed && !quiet && !titleSpoken)
         TTS::Speak(gActive->ScreenName());
+    // The Avenger's landing (Attach found it parked somewhere new): after the title, before the
+    // pin it lands on, which is the landing site itself whenever the tray holds it.
+    if (!gGeoLandingLine.empty() && !quiet)
+        TTS::Speak(gGeoLandingLine);
+    gGeoLandingLine.clear();
     GraphNode* landing = gGraph->CurrentNode();
     if (landing) {
         std::string line = GraphAnnouncer::ComposeFull(landing);
@@ -719,11 +748,32 @@ void Attach()
     // Back on the Geoscape after an alert, a blade or a flight: the entity the player was on, if
     // the tray still holds it (gGeoFocusKey). The main menu ends the campaign it belonged to.
     if (gActive == &kMainMenuRecipe)
-        gGeoFocusKey.clear();
+        ForgetGeoFocus();
     if (!resumed && gActive == &kGeoscapeRecipe && !gGeoFocusKey.empty()) {
         gState.NextSuggestedMove = ControlId::Structural(gGeoFocusKey);
         LOG_INFO("MenuNavigator: geoscape attach suggests the last focus \"%s\"",
             gGeoFocusKey.c_str());
+    }
+    // A landing since the last attach overrides both the focus memory and a parked cursor: the
+    // place the Avenger came down is the news, as it was before the memory existed. One outbound
+    // call per Geoscape attach. Committed to gGeoAvengerSite only once the attach succeeds, so a
+    // retry next poll still sees the landing.
+    GeoScanner::AvengerSite landedAt;
+    std::string landedKey;
+    int seenSite = 0;
+    if (gActive == &kGeoscapeRecipe) {
+        const GeoScanner::AvengerSite site = GeoScanner::AvengerLocation();
+        if (site.ok && site.id != 0) {
+            seenSite = site.id;
+            if (gGeoAvengerSite != 0 && site.id != gGeoAvengerSite) {
+                landedAt = site;
+                landedKey = "geoscape/e" + std::to_string(site.id);
+                gState.NextSuggestedMove = ControlId::Structural(landedKey);
+                LOG_INFO("MenuNavigator: geoscape attach after a landing (site %d -> %d) - "
+                         "focus goes to the landing site",
+                    gGeoAvengerSite, site.id);
+            }
+        }
     }
     gLastSpoken = {};
     gLiveBase.clear();
@@ -748,6 +798,17 @@ void Attach()
     }
     gAttached = true;
     gFocused = !gActive->ambient;
+    if (seenSite)
+        gGeoAvengerSite = seenSite;
+    if (!landedKey.empty()) {
+        // On the landing site's own pin, whose lead already says "Avenger here" and names it, the
+        // line only needs to say it arrived; a site the tray holds no pin for is named.
+        const GraphNode* cur = gGraph->CurrentNode();
+        const bool onSite = cur && cur->Id.StructuralKey == landedKey;
+        gGeoLandingLine = onSite || landedAt.name.empty()
+            ? std::string(Vocab::ClockArrived)
+            : Vocab::Format(Vocab::ClockArrivedAt, landedAt.name);
+    }
     if (resumed)
         LOG_INFO("MenuNavigator: resumed parked focus on %s at \"%s\"", gActive->logName,
             gState.CurKey.StructuralKey.c_str());
@@ -1300,7 +1361,7 @@ void RequestAmbientExit()
 void NoteLoadStarted()
 {
     gLoadStartedMs = GetTickCount64();
-    gGeoFocusKey.clear(); // another save's ObjectIDs name other things
+    ForgetGeoFocus(); // another save's ObjectIDs name other things
     LOG_INFO("MenuNavigator: load requested from the save list - shell menus attach quietly");
 }
 
@@ -1407,6 +1468,16 @@ void Init()
     // silent).
     RegisterClaim({VK_SPACE, ModNone, attachedNotGeoscape,
         [](const KeyEvent& e) { if (e.down && !e.repeat) OnTooltipKey(); }, "menu: tooltip"});
+    // On the Geoscape the KEYBOARD's Space is the game's scan toggle and stays the game's; the
+    // pad's Y arrives as a synthetic Space that only mod claims can run, so it did nothing on the
+    // tray while the menu help promised "Y reads the details". Taken for the synthetic route only.
+    RegisterClaim({VK_SPACE, ModNone,
+        []() {
+            return InputArbiter::InjectingSynthetic() && gAttached && gFocused
+                && gActive == &kGeoscapeRecipe;
+        },
+        [](const KeyEvent& e) { if (e.down && !e.repeat) OnTooltipKey(); },
+        "geoscape: pad details"});
     RegisterClaim({VK_PRIOR, ModNone, optionsAttached, onDown([]() { OnTabPage(-1); }),
         "settings: previous tab"});
     RegisterClaim({VK_NEXT, ModNone, optionsAttached, onDown([]() { OnTabPage(1); }),
@@ -1519,9 +1590,9 @@ void OnTick()
         if (gated) {
             // A world change (a quickload, a load from anywhere, a mission travel): the remembered
             // Geoscape entity belongs to the world being left.
-            if (!gGeoFocusKey.empty() && GameUI::LoadScreenShowing()) {
+            if ((!gGeoFocusKey.empty() || gGeoAvengerSite) && GameUI::LoadScreenShowing()) {
                 LOG_INFO("MenuNavigator: world change - geoscape focus memory dropped");
-                gGeoFocusKey.clear();
+                ForgetGeoFocus();
             }
             if (gAttached) {
                 // Only the main menu and the new-game difficulty page, and only while a load is

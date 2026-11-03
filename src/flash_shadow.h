@@ -88,6 +88,10 @@ struct Call {
     /// so can tell a new push from the previous one still sitting in the panel's history — which
     /// a position or a count cannot, because the per-panel ring evicts from the front.
     uint64_t seq = 0;
+    /// GetTickCount64() when it was recorded. What lets a reader refuse a batch a PREVIOUS owner
+    /// of a recycled cache index left behind (no CLEANUP_OP seen): it is older than the panel
+    /// reading it (ReadAlertCaptured).
+    uint64_t ms = 0;
 
     // ⛔ Non-string operands are KEPT, as typed entries rather than dropped. A repeating field
     // emitted without its empties shifts every value after it — CLAUDE.md's wire-format rule —

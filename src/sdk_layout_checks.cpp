@@ -1064,6 +1064,10 @@ static_assert(offsetof(AUIResistanceReport_ChosenEvents, ChosenLevelUpRefs) == 0
     "UIResistanceReport_ChosenEvents::ChosenLevelUpRefs (the flag dword follows at 0x650)");
 static_assert(offsetof(AUIResistanceReport_ChosenEvents, UIDisplayMIC) == 0x654,
     "UIResistanceReport_ChosenEvents::UIDisplayMIC (the flag dword precedes at 0x650)");
+static_assert(offsetof(AUIResistanceReport_ChosenEvents, WarningButton) == 0x664,
+    "UIResistanceReport_ChosenEvents::WarningButton (DismissChosenWarning's argument)");
+static_assert(sizeof(AUIResistanceReport_ChosenEvents_execOnPopupButton_Params) == 0x08,
+    "OnPopupButton takes one UIButton pointer");
 
 // ---- the black market (game_ui_avenger.cpp: UIBlackMarket, UIBlackMarket_Sell, _SellItem) ----
 //
