@@ -55,6 +55,64 @@ own hover tooltip.
   `GetMissionDifficultyLabel(true)` — the coloured default voiced `<font color=…>` — while the
   scanner's native half now runs every companion payload through `CleanText`, the rule
   `script_call.h` already states for the other three bridge consumers.
+- ⛔ **Every tray and ring entry LEADS with its kind, and the tooltip never says it.** A scan site
+  and a mission read alike ("CONVOY AMBUSH" was a scan site); the player chose it expecting a
+  mission, accepted the game's "We have not finished scanning at this location" dialog and the
+  Avenger left. The map's own tooltip and pin text carry no kind word, so the lead is built from
+  the words the screens around it use: `UISquadSelect.m_strMission` for a mission, OUR noun
+  `GeoKindScanSite` for a scan site (`UIStrategyMap.m_strScanSite` is a nav-help verb, an imperative in
+  Russian, and `m_ScanSiteLabel` is the HUD's MISSIONS header), and for a
+  locked mission `UIMission.m_strLocked` ("MISSION LOCKED!"), which names both. A locked scan site
+  adds `UIX2SimpleScreen.m_strResLocked`. `X2AccessGeoScanner.EntryLead` builds it for both the
+  ring and the tray (`DescribeEntryLead`, asked at announce time with the pin's ObjectID), so the
+  two cannot word it apart. The empty-word fallbacks are the mod keys `GeoKindScanSite`,
+  `GeoLocked`.
+- ⛔ **The padlock is Flash art computed in `UIStrategyMap_MissionIcon.SetMissionSite` /
+  `SetScanSite`, so the lock is MIRRORED, branch for branch, never read.** Mission: never for
+  Broadcast the Truth, `bNotAtThreshold` for a Chosen stronghold, else region not contacted and
+  `bNotAtThreshold`. Scan site: black market locked when it NEEDS a scan, a haven never, else
+  `!CanBeScanned()`. A change to either function in a mod is a change to ours. Hours to expiry stay
+  refused (audit section 6), as does any secret text.
+- **"Avenger here" and "scanning" are art the game draws without a word** (the landed Avenger, the
+  scan button animated while `IsScanning() && IsAvengerLandedHere()`), so those two are ours.
+- **Chosen territory is drawn on the REGION pin, under one gate** (`UIStrategyMapItem_Region`: the
+  controlling Chosen has met XCOM, is not defeated, and the region is contacted), and the ring's
+  region entry reads the game's own `GetChosenRegionText()` under exactly that gate.
+- ⛔ **Clicking a scan site that cannot be scanned is a silent no-op by design**: the click path is
+  `AttemptSelectionCheckInterruption`, whose first test is `CanInteract()`, which for a scan site is
+  `CanBeScanned()`. The padlock and the lead are the only places the refusal is visible.
+
+## The clock
+
+The geoscape's clock is `XGGeoscape.m_fTimeScale`, and nothing on any widget retains it: Space starts and
+stops a scan, picking another site stops one (the interruption dialog pauses it), a flight runs the
+clock at the `InFlightTimeScale` config and the landing resets it to ONE_MINUTE. A blind player heard
+nothing for any of it, the Avenger flying away included.
+
+- **Polled in native, from outside the recipe** (`GeoScanner::OnTick`, the doom meter's shape): the scale
+  is read at +0x274 of the `XGGeoscape` actor (pinned in `sdk_layout_checks.cpp`) and the flight state
+  from the map's `m_eUIState`. `IsScanning()` is `m_fTimeScale == TWELVE_HOURS (43200)`, a flight is
+  1800 or 3600, a landing 60, a pause 0 — so the scale alone tells a scan from a flight. A flight detaches
+  the tray recipe, which is why the watch cannot be a node.
+- ⛔ **One line per EDGE, never per poll**: scan started ("Scanning at <site>"), scan stopped, Avenger
+  departing (with the destination when the companion has one). The names come from
+  `X2AccessGeoScanner.DescribeClock`, asked only at a transition. A scan that starts or stops while a
+  popup covers the map is NOT announced afterwards (the popup said it, and "scan stopped" after its close
+  is stale); a DEPARTURE is, because the flight begins after the dialog that asked for it closes. A
+  departure subsumes a stop that arrived in the same poll.
+- ⛔ **The geoscape object is found by class scan and dropped whenever the map instance changes.** A
+  collected `XGGeoscape` from an earlier campaign is still a well-formed instance, the same corpse problem
+  the screen finders have.
+- **A refused Space is spoken with the game's own text.** `UIStrategyMap.OnUnrealCommand` runs `ToggleScan`
+  only when `IsScanningAllowedAtCurrentLocation()` and says nothing otherwise; `m_strScanDisabled` ("NO SCAN
+  AVAILABLE / Select a pin to fly to a scannable location") is declared on the screen and called by
+  nothing, and is exactly this refusal. The press is seen by an arbiter OBSERVER (the key must reach the
+  game), recorded, and judged on the tick: no edge followed, the clock is not scanning, and the companion
+  says scanning is not allowed here. The two lines of the text are joined as phrases, since `CleanText`
+  would fuse them.
+- ⚠ **Pad A is not Space.** In controller mode A is Enter, claimed by the tray recipe, which sends the
+  icon the mouse click; it never reaches `ToggleScan`, and the pad's Y reaches the game as Dark Events. No
+  route in our layer starts a scan on the parked site from the pad, and none refuses aloud. Unverified live.
 
 ## Region actions — make contact, install a radio relay
 
@@ -223,6 +281,13 @@ mission text and the buttons; `X2AccessSkyrangerReader` supplies every word. Bui
   lost to it before the header was reread; the rule is now in `CLAUDE.md`.
 
 ## Modals, alerts, and the transient family
+
+- ⛔ **The two-button `UIDialogueBox` is one ROW, and a pad's D-pad Down went nowhere.** The game gives the
+  box no focus and no navigator: A and Enter take the accept label, B and Escape the cancel label, and the
+  buttons carry no D-pad route at all. The recipe's row answered Left and Right only, so Down to the second
+  button was silent. Up and Down now walk the same two buttons. The geoscape's "We have not finished
+  scanning at this location" is this box (`DisplayInterruptionPopup`, accept and cancel labels), not a
+  one-button popup.
 
 One recipe for every modal notification in the game — `UIAlert`'s 118 variants, the bespoke
 faction/bond/Chosen/UFO popups, the blocking progress dialog — which look nothing alike and share

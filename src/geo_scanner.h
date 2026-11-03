@@ -26,6 +26,11 @@ namespace GeoScanner {
 /// Register key claims. Call during init, BEFORE the game hooks go live.
 void Init();
 
+/// Game-tick pump: the clock watch. Speaks one line when the geoscape clock starts or stops a scan
+/// or the Avenger departs, and the game's own reason when Space cannot start a scan. Throttled
+/// internally; off the geoscape it is one stack walk. Game thread only.
+void OnTick();
+
 /// Is the ring live — the geoscape up and nothing over it? Shared with the menu navigator so the
 /// tray recipe and the ring stand down at the same instants rather than each deciding separately.
 bool IsActive();
