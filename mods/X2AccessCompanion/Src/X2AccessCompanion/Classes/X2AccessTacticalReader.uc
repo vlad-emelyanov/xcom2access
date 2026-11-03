@@ -75,6 +75,10 @@ var bool bLandPending;
 // FreeAimSettle poll, and for how many polls in a row it has not changed. Speech waits for it to
 // hold still; the aim tile above is adopted only when it is spoken.
 var int SeenX, SeenY, SeenZ;
+
+// Counts how many times the shot HUD has been raised. The tile reader stamps a pending move preview
+// with it, so a preview made before a trip through targeting is never committed after it.
+var int RaiseCount;
 var int SettleStable;
 
 // ---------------------------------------------------------------------------
@@ -146,7 +150,10 @@ function PollTargeting()
 	// Raised again: any pending cancel check is void.
 	bPendingMapCheck = false;
 	if (!bWasRaised)
+	{
 		RaisedFrameCount = `XCOMHISTORY.GetNumGameStates();
+		RaiseCount++;
+	}
 	bWasRaised = true;
 
 	if (!ResolveShot(HUD, Action, AbilityState, TargetRef, TargetIndex))

@@ -58,6 +58,7 @@ var int PlantedMissionID;
 var bool bMovePending;
 var TTile PendingMoveTile;
 var int PendingMoveUnitID;
+var int PendingRaiseCount;   // X2AccessTacticalReader.RaiseCount when the preview was made
 
 // The floor LEVEL the player last heard (or our own code last set), CursorFloorPoll's change
 // detector. -1 until the first observation. The game's m_iRequestedFloor is the truth; this
@@ -462,7 +463,8 @@ function CursorMoveTo()
 	}
 
 	if (!bMovePending || !SameTile(PendingMoveTile, Dest)
-		|| PendingMoveUnitID != UnitState.ObjectID)
+		|| PendingMoveUnitID != UnitState.ObjectID
+		|| PendingRaiseCount != class'X2AccessTacticalReader'.default.RaiseCount)
 	{
 		// First press: preview. The path is the one the pathing pawn already built for this
 		// cursor position, exactly what the game would run.
@@ -472,6 +474,7 @@ function CursorMoveTo()
 		bMovePending = true;
 		PendingMoveTile = Dest;
 		PendingMoveUnitID = UnitState.ObjectID;
+		PendingRaiseCount = class'X2AccessTacticalReader'.default.RaiseCount;
 		return;
 	}
 
