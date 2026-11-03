@@ -52,6 +52,11 @@ var string HoursScreen;
 var array<name> SpendNames;
 var int SpendBefore;
 
+// The tech a choose-research press was aimed at (its ObjectID, a plain int), remembered by
+// RememberCommodityRow and judged by DescribeResearchStarted. The Switch Research dialog opens
+// on the press and the project starts only if the player accepts it.
+var int PendingTechID;
+
 // The wire format: records joined by REC_SEP, fields within a record by FLD_SEP, each field
 // key=value. PRINTABLE separators, matching every other companion reader's.
 const REC_SEP = "~|~";
@@ -324,15 +329,24 @@ function RememberCommodityRow(int RowIndex)
 	local StrategyCost Scaled;
 	local float EngBonus;
 	local int i;
+	local UIChooseResearch ResearchScreen;
 
 	SpendNames.Length = 0;
 	SpendBefore = 0;
 	HoursNames.Length = 0;
 	HoursValues.Length = 0;
+	PendingTechID = 0;
 
 	Screen = UIInventory(`SCREENSTACK.GetCurrentScreen());
 	if (Screen == none || Screen.List == none)
 		return;
+
+	// The choose-research list keeps the tech behind each row in m_arrRefs, by the same index.
+	ResearchScreen = UIChooseResearch(Screen);
+	if (ResearchScreen != none && RowIndex >= 0 && RowIndex < ResearchScreen.m_arrRefs.Length)
+	{
+		PendingTechID = ResearchScreen.m_arrRefs[RowIndex].ObjectID;
+	}
 	Row = UIInventory_ListItem(Screen.List.GetItem(RowIndex));
 	if (Row == none || Row.XComDatabaseEntry != none)
 		return;
@@ -383,6 +397,39 @@ function DescribeCommodityOutcome()
 		AddField(Rec, "spent", "1");
 	AddField(Rec, "left", LeftText);
 	Emit(Rec);
+}
+
+// Did the remembered choose-research press actually start its project? True only when a research
+// project on that tech is in the headquarters list and not force-paused, which is what
+// SetNewResearchProject leaves behind. Asked after the dialog has resolved, never on the press:
+// with a project already running the press opens the Switch Research dialog and starts nothing.
+function DescribeResearchStarted()
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersProjectResearch Project;
+	local string Rec;
+	local int i;
+
+	NativeResult = "";
+	XComHQ = `XCOMHQ;
+	if (PendingTechID == 0 || XComHQ == none)
+	{
+		return;
+	}
+
+	for (i = 0; i < XComHQ.Projects.Length; i++)
+	{
+		Project = XComGameState_HeadquartersProjectResearch(
+			`XCOMHISTORY.GetGameStateForObjectID(XComHQ.Projects[i].ObjectID));
+		if (Project != none && !Project.bForcePaused
+			&& Project.ProjectFocus.ObjectID == PendingTechID)
+		{
+			Rec = "kind=research";
+			AddField(Rec, "started", "1");
+			Emit(Rec);
+			return;
+		}
+	}
 }
 
 // UIInventory_ListItem.PopulateData's own branch order, which is also the only place these

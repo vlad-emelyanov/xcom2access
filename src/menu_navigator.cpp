@@ -1,5 +1,6 @@
 #include "menu_navigator.h"
 #include "game_ui.h"
+#include "geo_scanner.h"
 #include "input_arbiter.h"
 #include "keyboard_gate.h"
 #include "recipes/recipe_context.h"
@@ -318,9 +319,22 @@ void WatchArrivals()
         w.armed = false;
         const bool fresh = screen != w.seen;
         const bool returned = w.afterAvenger && gSawAvenger;
+        // ⛔ A new Geoscape instance that REPLACES the old one with no gap is not an arrival. The
+        // game spawns a fresh UIStrategyMap on a flight start as well as on a return from the
+        // Avenger (XComHQPresentationLayer.StrategyMap_FinishTransitionEnter), and a sighted
+        // player sees the same globe carry on - "Geoscape" was spoken again between the contact
+        // confirm closing and "Avenger departing". An arrival needs evidence the player was
+        // elsewhere: the old instance was seen gone (w.seen reset to null above), or the Avenger
+        // grid was the current screen since the last announcement.
+        const bool replaced = fresh && w.afterAvenger && w.seen && !returned;
         w.seen = screen;
         if (w.afterAvenger)
             gSawAvenger = false;
+        if (replaced) {
+            LOG_INFO("MenuNavigator: %s instance replaced in place (%p) - not an arrival",
+                w.className, screen);
+            continue;
+        }
         if (!fresh && !returned)
             continue;
         const std::string title = w.Title();
@@ -459,6 +473,8 @@ void SpeakMove(const GraphNode* from, const GraphNode* to, const std::string& tr
     std::string line = GraphAnnouncer::Compose(from, to, transition);
     if (!line.empty())
         TTS::Speak(line);
+    // The tray's focus has moved, so the geoscape ring no longer owns A (see Recipes::OnActivate).
+    GeoScanner::DisarmRing();
     gLastSpoken = to->Id;
     RefreshLiveBaseline(to);
 }
@@ -511,6 +527,7 @@ void Detach()
     const char* name = gActive ? gActive->logName : "?";
     ParkFocus();
     ClearGeoscapeHover();
+    GeoScanner::DisarmRing();
     // The alert text cache is keyed on symbol+path+name, which is self-invalidating for a
     // REPLACED alert — but a second alert of the same kind, raised after the first closed,
     // reuses all three, so without this it would be answered from the first one's reading.
@@ -1016,6 +1033,15 @@ void OnActivate()
 {
     if (!gGraph)
         return;
+    // ⛔ On the Geoscape, A belongs to the ring while the ring is the last thing the player used.
+    // The ring never moves the tray's focus, so the tray's own activate would act on the pin the
+    // tray happened to be parked on - the Avenger flew to Reaper HQ after the ring said Western
+    // U.S. - and with the tray empty or parked on a label it did nothing at all. The game's own
+    // answer to A on a place is the companion's (docs/surfaces/strategy.md, "Region actions").
+    if (gActive == &kGeoscapeRecipe && GeoScanner::RingArmed()) {
+        GeoScanner::ActivateRingSelection();
+        return;
+    }
     gAmbientExitRequested = false;
     const bool activated = gGraph->Activate();
     if (gAmbientExitRequested) {
@@ -1246,8 +1272,10 @@ void OnTick()
         // Before the gates: the class-intro cinematic and the After Action walk-up are announced
         // while the game has the UI gated, which is when a sighted player sees them arrive. A
         // full-screen movie has its own announcement.
-        if (!movie)
+        if (!movie) {
             WatchArrivals();
+            Recipes::WatchPendingResearch();
+        }
         if (gated != gGated) {
             gGated = gated;
             LOG_INFO("MenuNavigator: UI %s (movie %d, input blocked %d, screens hidden %d, "

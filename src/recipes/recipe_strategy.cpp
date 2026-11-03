@@ -9,6 +9,7 @@
 #include "doom_meter.h" // CountdownLine — the Avatar stop and the change watch share the words
 #include "game_ui.h"
 #include "geo_scanner.h"
+#include "keyboard_gate.h"
 #include "log.h"
 #include "tts.h"
 #include "vocab.h"
@@ -1563,7 +1564,7 @@ std::unique_ptr<GraphRender> BuildWeaponUpgrade()
             // The game's own line — m_strNoUpgradeAvailable is the title above — so the node
             // only gives the player something to stand on and the way back.
             b.AddLabel(ControlId::Structural("wupgrade/upgrades/empty"),
-                []() { return std::string(Vocab::CommodityLeaveHint); });
+                []() { return std::string(CommodityLeaveHintText()); });
         }
         if (!title.empty())
             b.PopContext();
@@ -1833,7 +1834,9 @@ NodeVtable CustomizeOptionVtable(const GameUI::OptionRow& row, const GameUI::Cus
     if (!preview.empty()) {
         // Advertised as well as bound: an unadvertised verb is one nobody presses.
         vt.Announcements.emplace_back(
-            NodeAnnouncement::Static(preview + ": " + Vocab::KeyBackspace));
+            NodeAnnouncement::Static(preview + ": "
+                + (KeyboardGate::ControllerMode() ? std::string(Vocab::KeyBackspacePad)
+                                                  : std::string(Vocab::KeyBackspace))));
         vt.Announcements.back().Kind = AnnouncementKinds::Value;
     }
     if (row.index == view.startingIndex) {
@@ -2356,7 +2359,7 @@ std::unique_ptr<GraphRender> BuildGeoscape()
         // matters most here, as it does in an empty room — with no nodes to move between, a
         // player has nothing to feel their way with.
         b.AddLabel(ControlId::Structural("geoscape/empty"), []() {
-            return std::string(Vocab::GeoscapeTrayEmpty) + ". " + Vocab::GeoscapeLeaveHint;
+            return std::string(Vocab::GeoscapeTrayEmpty) + ". " + GeoscapeLeaveHintText();
         });
         // Time must still be able to pass from an empty tray.
         b.BeginStop("actions");
@@ -4892,7 +4895,7 @@ std::unique_ptr<GraphRender> BuildBondScreen()
         // The game draws an empty list and no line here, so the line is ours.
         std::string text = Vocab::BondsEmpty;
         text += ". ";
-        text += Vocab::CommodityLeaveHint;
+        text += CommodityLeaveHintText();
         b.AddLabel(ControlId::Structural("bonds/empty"), [text]() { return text; });
         AddResourceStop(b);
         return b.Build();

@@ -547,6 +547,15 @@ std::vector<Call> GetCalls(int32_t cacheIndex)
     return it->second.calls;
 }
 
+uint64_t LatestSeq(int32_t cacheIndex)
+{
+    std::lock_guard<std::mutex> lock(gMutex);
+    auto it = gPanels.find(cacheIndex);
+    if (it == gPanels.end() || it->second.calls.empty())
+        return 0;
+    return it->second.calls.back().seq;
+}
+
 int32_t PanelCacheIndex(void* panel)
 {
     if (!panel)

@@ -428,6 +428,7 @@ inline std::string ScreenLoadFallback() { return GameString("UILoadGame", "m_sLo
 inline constexpr Word SaveLoadEmpty{"SaveLoadEmpty"};
 inline constexpr Word SaveLoadBusy{"SaveLoadBusy"};
 inline constexpr Word KeyBackspace{"KeyBackspace"};
+inline constexpr Word KeyBackspacePad{"KeyBackspacePad"};
 
 // Inside a room on the Avenger. A room's verbs come from two places: its own bottom bar, and
 // the game's shortcut submenu on the HUD screen BELOW it. "Nothing here" is legitimate when a
@@ -469,6 +470,7 @@ inline constexpr Word ScreenChooseUpgradeFallback{"ScreenChooseUpgradeFallback"}
 inline constexpr Word ScreenCommodityFallback{"ScreenCommodityFallback"};
 inline constexpr Word CommodityEmpty{"CommodityEmpty"};
 inline constexpr Word CommodityLeaveHint{"CommodityLeaveHint"};
+inline constexpr Word CommodityLeaveHintPad{"CommodityLeaveHintPad"};
 inline constexpr Word CommodityUnaffordable{"CommodityUnaffordable"};
 inline constexpr Word CommodityOwned{"CommodityOwned"};
 /// The card's own answer to WHICH cost item is stopping the build: GetStrategyCostString draws
@@ -836,6 +838,7 @@ inline constexpr Word CharInfoNoValue{"CharInfoNoValue"};
 // than a shipped binding — and naming the key the whole game uses beats naming the odd one out.
 inline std::string ScreenGeoscapeFallback() { return GameString("UIControllerMap", "m_sGeoscape", ScreenUnnamed); }
 inline constexpr Word GeoscapeLeaveHint{"GeoscapeLeaveHint"};
+inline constexpr Word GeoscapeLeaveHintPad{"GeoscapeLeaveHintPad"};
 // The resistance-network overlay is a map MODE, and a sighted player reads its state off the
 // globe redrawing itself. The verb's own label ("ПЕРЕКЛЮЧИТЬ СЕТЬ СОПРОТИВЛЕНИЯ") names the
 // action but not which way it is currently set, so speech supplies that.

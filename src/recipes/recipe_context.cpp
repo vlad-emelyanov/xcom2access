@@ -8,6 +8,7 @@
 // in GameDefines.hpp must be included inside #pragma pack(4)" cannot arise in this file.
 #include "recipes/recipe_context.h"
 
+#include "keyboard_gate.h"
 #include "log.h"
 #include "script_call.h"
 #include "ue3_reflection.h"
@@ -86,6 +87,18 @@ std::string JoinPhrases(const std::string& first, const std::string& second)
     std::string line = first;
     AppendPhrase(line, second);
     return line;
+}
+
+std::string CommodityLeaveHintText()
+{
+    return KeyboardGate::ControllerMode() ? std::string(Vocab::CommodityLeaveHintPad)
+                                          : std::string(Vocab::CommodityLeaveHint);
+}
+
+std::string GeoscapeLeaveHintText()
+{
+    return KeyboardGate::ControllerMode() ? std::string(Vocab::GeoscapeLeaveHintPad)
+                                          : std::string(Vocab::GeoscapeLeaveHint);
 }
 
 const WireRecord* FindRecord(const std::vector<WireRecord>& records, const char* kind)

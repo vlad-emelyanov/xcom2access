@@ -944,3 +944,34 @@ Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps 
 - ⛔ **The four shell listeners a recipe covers are muted in `X2Access_Speak`** (difficulty, main
   menu, narrative content, soundtrack): they spoke before the recipe could attach, which made every
   shell arrival a stray row, a doubled title or a row description ahead of its title.
+
+## Round 9 batch Z1: ring activation, research outcome, alerts
+
+- ⛔ **A on the Geoscape ring acts on the RING, not the tray.** The ring (PageUp/Down, the right
+  stick) never moves the tray's focus, so the menu's activate hit whatever the tray was parked on:
+  after "Western U.S." an A flew the Avenger to Reaper HQ, and with the tray empty it did nothing.
+  `GeoScanner` now holds a ring-armed flag (set by every ring step, cleared by any tray move through
+  `SpeakMove`, by `Detach` and by the activation), and `Recipes::OnActivate` routes to
+  `X2AccessGeoScanner.ActivateRingSelection` while it is set. The companion mirrors the pin's own A
+  (`UIStrategyMapItem_Region.OnUnrealCommand`, FXS_BUTTON_A): contact button drawn, make contact;
+  else relay button drawn, install it; else `AttemptSelectionCheckInterruption`, which is the
+  region's `OnDefaultClicked` and every other pin's icon delegate. The target is the ObjectID the
+  ring last spoke, re-fetched, never an index. Both modes (Enter and pad A). Unverified live.
+- ⛔ **"Research started" is judged by the research state.** With a project running the press opens
+  `UIChooseResearch.ConfirmSwitchResearchPopup`; the list stops being the focused screen, the row
+  read as gone and the outcome was spoken before the player answered. `RememberCommodityRow` keeps
+  the tech's ObjectID (`m_arrRefs`), `DescribeResearchStarted` finds a non-paused project on it, and
+  `WatchPendingResearch` (navigator tick) speaks once the choose-research screen has left the stack
+  and the project is running. A cancelled dialog never speaks.
+- ⛔ **The alert text cache is keyed on the alert's own panel.** Symbol, path and name are shared by
+  queued alerts of one family, so a replaced alert was served its predecessor's words under its own
+  title. The key now carries the screen, the library panel, its Flash cache index and the newest
+  batch's sequence number (`FlashShadow::LatestSeq`).
+- **A new Geoscape instance with no gap is not an arrival** (`WatchArrivals`): the game spawns a
+  fresh `UIStrategyMap` on a flight start too, and "Geoscape" was spoken between the contact
+  confirm closing and "Avenger departing".
+- **Pad wording** for hints spoken in controller mode: `CommodityLeaveHintPad`,
+  `GeoscapeLeaveHintPad`, `KeyBackspacePad` (the voice preview verb, X on the pad). The save
+  list's delete hint in the shell recipe still says Backspace.
+- `CleanText` collapses exactly two stops in a row: the game's own strings end a sentence on a
+  region name ("ADVENT control has risen in Eastern U.S..").

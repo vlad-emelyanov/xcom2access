@@ -284,6 +284,10 @@ Every word is a RETAINED widget read, no `XCOMHISTORY` and no Flash: `FacilityHe
 (`UIX2ScreenHeader`) keeps `LocationField`/`RoomField`, the staff container keeps
 `Title`/`Icon`/`Skill` **even while hidden**, and each row keeps its own localized `Text`.
 
+- ⛔ **One stop for the crew line, slots, covert-op line, bottom bar and submenu actions.** The crew
+  line was a stop of its own, so on the Research lab Down from "SCIENTISTS: n" had nowhere to go
+  (Up/Down move within a stop) and stayed silent; Enter on a label only points at the first button.
+  Tab still reaches the resource strip and the shortcut bar.
 - ⛔ **The name comes from `RoomField` and must keep coming from there**: the room TEMPLATES'
   own `DataName`s are systematically wrong — `PowerCore` is Research, `Hangar` is the Armory,
   `Storage` is Engineering — the same trap as the ant farm's local variables, in shipped data
@@ -792,7 +796,7 @@ recipe with `X2AccessRecapReader`. Built 2026-09-03 from source; **not yet run l
 - **The outcome is colour alone on this screen** (the name is green or red), so the companion
   borrows `UIMissionSummary`'s `m_strMissionComplete` / `m_strMissionFailed` — the words the
   player heard one screen earlier — keyed on `WasMissionSuccessful()`.
-- **Rewards and effects are one node each**, where the screen compacts the rewards into slots and
+- **All the rewards are ONE node (caption first), the effects one each**, where the screen compacts the rewards into slots and
   fuses the effects into one space-joined string. The reward index carried is the SLOT (empties
   skipped, as `BuildScreen` skips them); the effects come off the plain `RecapGlobalEffectsGood` /
   `…Bad` arrays, good first. The captions ride the header only when the screen would draw them.

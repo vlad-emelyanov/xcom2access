@@ -294,6 +294,12 @@ const std::vector<WireRecord>& FetchWordsKeyedOnRows(WireCache& cache, void* scr
 std::string JoinParts(const WireRecord& rec, std::initializer_list<const char*> keys);
 std::string JoinPhrases(const std::string& first, const std::string& second);
 
+// The "how to go back" hints, worded for the input the player is using: Escape on the keyboard,
+// B in controller mode (KeyboardGate::ControllerMode, the published flag). Read at the moment the
+// hint is composed. Mouse mode is the keyboard wording, unchanged.
+std::string CommodityLeaveHintText();
+std::string GeoscapeLeaveHintText();
+
 // The first record of a given `kind` in a payload, or null.
 const WireRecord* FindRecord(const std::vector<WireRecord>& records, const char* kind);
 
@@ -319,6 +325,11 @@ bool AddResourceStop(GraphBuilder& b);
 // Adds nothing outside those modes. Defined in recipe_tle_mission.cpp (the score HUDs are
 // narrate-only: no widget a player acts on, so no recipe — docs/tle-mission-recon.md §1).
 bool AddTLEHudStop(GraphBuilder& b);
+
+// Speaks "Research started" for a choose-research press that raised the Switch Research dialog,
+// once the dialog is answered and the research state shows the project running. Called from the
+// navigator's tick; silent when nothing is pending. Defined in recipe_avenger.cpp.
+void WatchPendingResearch();
 
 } // namespace Recipes
 } // namespace MenuNavigator

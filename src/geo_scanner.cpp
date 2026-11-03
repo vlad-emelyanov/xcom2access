@@ -48,8 +48,13 @@ void Call(const char* funcName, void* params)
         Narrator::Say(Narrator::Channel::Aid, GameUI::CleanText(result));
 }
 
+// Set by every ring key, cleared when the tray's focus moves or the ring's selection is acted on.
+// Game-thread state: the claims' handlers run from the arbiter's tick drain.
+bool gRingArmed = false;
+
 void StepCall(const char* funcName, int32_t delta)
 {
+    gRingArmed = true;
     struct {
         int32_t delta;
     } params{delta};
@@ -276,6 +281,33 @@ void ToggleScan()
     // or "stopped"), and a time-sensitive warning is a popup the popup recipe reads.
     GameUI::ToggleGeoScan(gate.map);
     LOG_INFO("GeoScanner: scan node: ToggleScan called");
+}
+
+bool RingArmed()
+{
+    return gRingArmed;
+}
+
+void DisarmRing()
+{
+    gRingArmed = false;
+}
+
+void ActivateRingSelection()
+{
+    gRingArmed = false;
+    const GameUI::GeoscapeGate gate = GameUI::ReadGeoscapeGate();
+    if (!gate.map)
+        return;
+    const GameUI::GeoClock clock = GameUI::ReadGeoClock(gate.map);
+    if (clock.valid && clock.flight) {
+        ClockSpeak(RefusalText());
+        return;
+    }
+    // Any words the companion has (nothing to open, the Avenger is already there) are spoken by
+    // Call; a success is an alert, a prompt or a flight, each of which speaks for itself.
+    SimpleCall("ActivateRingSelection");
+    LOG_INFO("GeoScanner: ring selection activated");
 }
 
 bool IsActive()

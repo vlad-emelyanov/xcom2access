@@ -2899,6 +2899,22 @@ std::string CleanText(const std::string& text)
         }
         out += c;
     }
+    // ⛔ The game's own loc strings splice a region name into a sentence and end it with a stop:
+    // "ADVENT control has risen in <region>." with the region "Eastern U.S." is "Eastern U.S..", on
+    // screen too. A screen reader voices both stops, so exactly TWO in a row collapse to one. Three
+    // or more are an ellipsis and stay untouched.
+    for (size_t i = 0; i + 1 < out.size();) {
+        if (out[i] != '.') {
+            i++;
+            continue;
+        }
+        size_t run = 1;
+        while (i + run < out.size() && out[i + run] == '.')
+            run++;
+        if (run == 2)
+            out.erase(i, 1);
+        i += (run == 2 ? 1 : run);
+    }
     return out;
 }
 
