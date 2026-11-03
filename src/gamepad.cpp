@@ -1,5 +1,6 @@
 #include "gamepad.h"
 #include "avenger.h"
+#include "free_aim.h"
 #include "game_ui.h"
 #include "input_arbiter.h"
 #include "keyboard_gate.h"
@@ -52,15 +53,20 @@ constexpr uint64_t kOwnershipGraceMs = 400;
 
 // The layer the pad is in this tick. One computed value decides what the mod acts on and what is
 // hidden from the engine; None is the vanilla pad, untouched.
-enum class Layer : uint8_t { None, Menu, Hud, World, Targeting, AntFarm };
-constexpr int kLayerCount = 6;
-constexpr const char* kLayerNames[kLayerCount] = {"none", "menu", "hud", "world", "targeting", "antfarm"};
+//
+// FreeAim is Targeting plus the free-aim extras (right stick = scanner, LT+RB aim at the selection,
+// LT+D-pad one-tile steps). It is its own layer, not a flag on Targeting, so the filter thread reads
+// ONE atomic and a prebuilt hide mask for it: the extras are hidden from the game only here.
+enum class Layer : uint8_t { None, Menu, Hud, World, Targeting, AntFarm, FreeAim };
+constexpr int kLayerCount = 7;
+constexpr const char* kLayerNames[kLayerCount]
+    = {"none", "menu", "hud", "world", "targeting", "antfarm", "freeaim"};
 
 constexpr uint8_t LayerBit(Layer l)
 {
     return l == Layer::None ? 0 : static_cast<uint8_t>(1u << (static_cast<int>(l) - 1));
 }
-constexpr uint8_t kLbMenu = 1, kLbHud = 2, kLbWorld = 4, kLbTarget = 8, kLbFarm = 16;
+constexpr uint8_t kLbMenu = 1, kLbHud = 2, kLbWorld = 4, kLbTarget = 8, kLbFarm = 16, kLbFree = 32;
 constexpr uint8_t kLbMenuHud = kLbMenu | kLbHud;
 
 enum class Source {
@@ -118,7 +124,7 @@ constexpr Source kBtn = Source::Button;
 const Mapping kMap[] = {
     // LT: tap = enter the HUD layer (World, Avenger grid) or re-announce the shot (Targeting).
     {"LT", Source::LeftTrigger, 0, kLbWorld | kLbFarm, kAny, kTap, VK_TAB, kNone, false},
-    {"LT", Source::LeftTrigger, 0, kLbTarget, kAny, kTap, VK_DELETE, kNone, false},
+    {"LT", Source::LeftTrigger, 0, kLbTarget | kLbFree, kAny, kTap, VK_DELETE, kNone, false},
     // Menu and Hud: PageUp on RELEASE, so LT can also be a chord modifier (LT+Back = help). LT has
     // never repeated here, so nothing is lost but the press-time edge.
     {"LT", Source::LeftTrigger, 0, kLbMenuHud, kAny, kTap, VK_PRIOR, kNone, false},
@@ -174,11 +180,30 @@ const Mapping kMap[] = {
     {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
     {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
     // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
-    {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK, kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm,
+    {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK, kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm | kLbFree,
         kHeld, kPress, VK_OEM_2, kShift, false},
 
     // Targeting: the game steers and confirms; LT adds the hit breakdown on Y.
-    {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbTarget, kHeld, kPress, 'H', kNone, false},
+    {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbTarget | kLbFree, kHeld, kPress, 'H', kNone, false},
+
+    // Free aim only (grenade, cone, line: the aim point is a POINT). The left stick and the plain
+    // D-pad stay the game's: the stick moves the aim point and the D-pad turns the camera or cycles
+    // abilities. The right stick does nothing in the game here, so it drives the object scanner as
+    // in World. LT+D-pad steps the aim point one tile (the keyboard arrows, each with its readout;
+    // floor changes stay Ctrl+comma / Ctrl+period). LT+RB is `/`: aim at the scanner's selection.
+    // Each chord button is hidden from the game only while LT is held (buttonsLt). LT+D-pad is
+    // also mapped in Targeting, only to hide it from the game across the short window at the start
+    // of free aim before the layer flips; the arrow claims are gated on FreeAim::IsActive, so there
+    // they do nothing.
+    {"RUp", Source::RStickUp, 0, kLbFree, kAny, kPress, VK_PRIOR, kCtrl, false},
+    {"RDown", Source::RStickDown, 0, kLbFree, kAny, kPress, VK_NEXT, kCtrl, false},
+    {"RLeft", Source::RStickLeft, 0, kLbFree, kAny, kPress, VK_PRIOR, kNone, false},
+    {"RRight", Source::RStickRight, 0, kLbFree, kAny, kPress, VK_NEXT, kNone, false},
+    {"LT+DUp", kBtn, XINPUT_GAMEPAD_DPAD_UP, kLbTarget | kLbFree, kHeld, kPress, VK_UP, kNone, false},
+    {"LT+DDown", kBtn, XINPUT_GAMEPAD_DPAD_DOWN, kLbTarget | kLbFree, kHeld, kPress, VK_DOWN, kNone, false},
+    {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget | kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
+    {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget | kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
+    {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbFree, kHeld, kPress, VK_OEM_2, kNone, false},
 };
 constexpr int kMapCount = static_cast<int>(sizeof(kMap) / sizeof(kMap[0]));
 
@@ -295,6 +320,56 @@ bool sChordFired = false; // a chord ran while LT was held, so its release is no
 
 uint64_t sPresses = 0;
 uint64_t sTaken = 0;
+
+// Free aim, left stick: the game moves the aim point itself, so the mod says nothing while it moves
+// and reads the point once it comes to rest. Game thread only (the companion call is outbound).
+// While the stick is deflected, and for kSettleTailMs after it returns to centre, the companion is
+// asked every kSettlePollMs and speaks once the tile has held still for about 300 ms (it speaks a
+// tile once, so asking again costs nothing but the call); the end of the tail asks for the readout
+// at once. Moving the stick again, or leaving the layer, cancels the tail.
+constexpr uint64_t kSettlePollMs = 100;
+constexpr uint64_t kSettleTailMs = 400; // the cursor may still glide after the stick is released
+bool sAimStickHeld = false;
+bool sAimTail = false;
+uint64_t sAimTailEndMs = 0;
+uint64_t sAimNextPollMs = 0;
+
+void TickFreeAimSettle(Layer layer, uint64_t now)
+{
+    if (layer != Layer::FreeAim) {
+        sAimStickHeld = false;
+        sAimTail = false;
+        return;
+    }
+    if (sLeft.dir != Source::Button) {
+        sAimTail = false; // moving again cancels the window
+        if (!sAimStickHeld) {
+            sAimStickHeld = true;
+            sAimNextPollMs = now + kSettlePollMs;
+        } else if (now >= sAimNextPollMs) {
+            sAimNextPollMs = now + kSettlePollMs;
+            FreeAim::Settle(/*commit*/ false);
+        }
+        return;
+    }
+    if (sAimStickHeld) {
+        // Released: keep polling for a tail, then commit at its end.
+        sAimStickHeld = false;
+        sAimTail = true;
+        sAimTailEndMs = now + kSettleTailMs;
+        sAimNextPollMs = now + kSettlePollMs;
+        return;
+    }
+    if (!sAimTail)
+        return;
+    if (now >= sAimTailEndMs) {
+        sAimTail = false;
+        FreeAim::Settle(/*commit*/ true);
+    } else if (now >= sAimNextPollMs) {
+        sAimNextPollMs = now + kSettlePollMs;
+        FreeAim::Settle(/*commit*/ false);
+    }
+}
 
 #ifdef X2ACCESS_DEVSERVER
 // One virtual press: up to three inputs held together ("LT+DUp"), each with the game command that
@@ -661,7 +736,7 @@ Layer ComputeLayer(uint64_t now, bool foreground)
         if (MenuNavigator::OwnsInput())
             return Layer::Hud; // an ambient recipe holding input
         if (TacticalHUD::IsTargeting())
-            return Layer::Targeting;
+            return FreeAim::IsActive() ? Layer::FreeAim : Layer::Targeting;
         if (TileReader::IsActive())
             return Layer::World;
         if (Avenger::IsGridActive())
@@ -817,6 +892,7 @@ void OnTick()
     }
     UpdateStickDirection(sLeft, snap.lx, snap.ly, /*right*/ false);
     UpdateStickDirection(sRight, snap.rx, snap.ry, /*right*/ true);
+    TickFreeAimSettle(layer, now);
 
     const bool ltDown = foreground && snap.lt >= kTriggerPress;
     const bool rtDown = foreground && snap.rt >= kTriggerPress;
