@@ -174,6 +174,7 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
 | LT + LB | | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
+| LT + B | | | `'` next recommended position (object scanner) | | | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **LT is a chord modifier in every layer now.** In Menu and Hud LT was a plain PageUp press; it is a
@@ -433,8 +434,12 @@ targeting, where the game owns the arrows, Tab and F1-F8. That is the whole supp
 **Punctuation is where the budget actually is**, and it costs even less: `;` and `'` carry NO
 `Bindings=` entry in any input section, so they displace nothing and need no leniency argument (the
 only two lines in `DefaultInput.ini` mentioning `Semicolon` are `WidgetInputAliases` character lists
-for the editor's edit boxes, which bind no command). `;` is the selected-unit readout; `'` remains
-free, earmarked for the vantage read.
+for the editor's edit boxes, which bind no command). `;` is the selected-unit readout; `'` (and
+`Shift+'`) is the object scanner's **Positions** cycle (`object_scanner.cpp`, `kCatPositions`):
+the recommended places for the selected soldier to stand this turn, best first, gated like every
+scanner key on world mode or free aim. It was earmarked for the vantage read, which is still
+unbuilt and would now go on the ring. The pad reaches it as `LT + B` in World (B alone stays the
+game's).
 
 ⛔ **A GLOBAL claim — no `activeWhen`, live on every screen in every layer — has to earn the WHOLE
 keyboard, not just the screens it was tested on.** `src/input.cpp` holds exactly one (`?`,

@@ -55,6 +55,8 @@ constexpr int32_t kCatSquad = 2;
 constexpr int32_t kCatCover = 10;
 // 11 is world.unexplored, ring-only. 12 is the exits cycle below.
 constexpr int32_t kCatExits = 12;
+// 13 is world.positions, the recommended places to stand (X2AccessPositionAdvisor).
+constexpr int32_t kCatPositions = 13;
 
 // Delta 0 re-announces the current selection without moving it — the reason a one-entry ring is
 // answerable at all without cycling through it.
@@ -201,6 +203,21 @@ void Init()
         "scanner: next exit"});
     RegisterClaim({'V', ModShift, active, OnPress([] { ScanCall(kCatExits, -1); }),
         "scanner: previous exit"});
+
+    // ' / Shift+' — POSITIONS: the best places for the selected soldier to stand this turn, best
+    // first, scored by the companion (X2AccessPositionAdvisor) over the soldier's own reachable
+    // tiles and only the enemies the squad can see. A sixth dedicated key because the question it
+    // answers is asked before every move. It only SELECTS, like every cycle key here: `/` plants
+    // the tile cursor and Backspace (pad A) previews and commits the move.
+    //
+    // The apostrophe carries no Bindings= entry in any input section (docs/input-map.md), so the
+    // claim displaces nothing and the Shift chord has no bare binding to double-fire. The pad
+    // reaches it as LT + B (gamepad.cpp). The scoring runs on the game thread inside this call
+    // and is cached companion-side until the history or the soldier's tile changes.
+    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { ScanCall(kCatPositions, 1); }),
+        "scanner: next position"});
+    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { ScanCall(kCatPositions, -1); }),
+        "scanner: previous position"});
 
     // Everything else is reached through the RING rather than through a key of its own. The
     // recon doc budgets THREE dedicated keys — markers, enemies, squad — and cover is the one

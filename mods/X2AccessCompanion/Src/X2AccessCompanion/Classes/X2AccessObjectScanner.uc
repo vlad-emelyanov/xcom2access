@@ -55,6 +55,9 @@
 //                           it stands on there. The only category that deliberately RE-LISTS what
 //                           two others already hold — see AddExits for why that is allowed here
 //                           and nowhere else.
+//   world.positions       — RECOMMENDED places to stand this turn, scored by
+//                           X2AccessPositionAdvisor and read best first rather than nearest
+//                           first. The one ring that is ranked; see AddPositions.
 //
 // The connectors and the cover ring exist because they are where the gap is WIDEST: the game gives
 // a sighted player a countdown (a number on the HUD counter, a number on the loot waypoint) and a
@@ -109,13 +112,15 @@ const KEY_FRONTIER = -500000000;
 // its own ObjectID instead, which is the same key objects.interact gives the same door, so the two
 // rings identify it identically rather than merely describing it alike.
 const KEY_EXIT = -600000000;
+// Positions, minus the linear tile index, the same 100-million budget again.
+const KEY_POSITION = -700000000;
 
 // Categories. Each has its own remembered position, so checking an enemy and then checking a
 // marker does not lose your place in either.
 //
-// ⛔ FIVE INDICES ARE MIRRORED IN NATIVE — 0, 1, 2, 10 AND 12. object_scanner.cpp hardcodes
-// kCatMarkers 0, kCatEnemies 1, kCatSquad 2, kCatCover 10 and kCatExits 12 for its five cycle
-// keys; every other category is reached only through StepCategory, which is relative and
+// ⛔ SIX INDICES ARE MIRRORED IN NATIVE — 0, 1, 2, 10, 12 AND 13. object_scanner.cpp hardcodes
+// kCatMarkers 0, kCatEnemies 1, kCatSquad 2, kCatCover 10, kCatExits 12 and kCatPositions 13 for
+// its six cycle keys; every other category is reached only through StepCategory, which is relative and
 // index-agnostic. So renumbering at 3..9 is free — as removing CAT_EVAC was — and renumbering any
 // of the mirrored five is a two-file change or a silent wrong-ring bug. Change both halves or
 // neither.
@@ -136,7 +141,8 @@ const CAT_CONNECTORS = 9;
 const CAT_COVER = 10;
 const CAT_UNEXPLORED = 11;
 const CAT_EXITS = 12;
-const CAT_COUNT = 13;       // how many are REAL — what the category ring wraps around
+const CAT_POSITIONS = 13;   // mirrored in native as kCatPositions, for the apostrophe key
+const CAT_COUNT = 14;       // how many are REAL — what the category ring wraps around
 const NUM_CATEGORIES = 16;  // headroom for the rest; a static array, so the slack costs nothing
 
 // Hazard types, in the order HazardWord/HazardClass/TileHasHazard agree on.
@@ -162,6 +168,13 @@ var int CurCategory;
 // category".
 var int SelX, SelY, SelZ;
 var bool bSelValid;
+
+// The Positions ring's cache (AddPositions). Value types only, the CDO rule. Valid while the same
+// soldier stands on the same tile and the history has not moved, so cycling the ring and the
+// RefreshSelection ahead of the slash key cost no second scoring pass.
+var int PosCacheUnitID, PosCacheHistory;
+var TTile PosCacheTile;
+var array<AccessMarker> PosCache;
 
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
@@ -399,6 +412,9 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 	case CAT_EXITS:
 		AddExits(Origin, Entries);
 		break;
+	case CAT_POSITIONS:
+		AddPositions(Origin, Entries);
+		break;
 	}
 }
 
@@ -436,6 +452,7 @@ private function string EmptyText(int Category)
 	// need: this ring lists the exits it can NAME, so "none nearby" means no door, ramp or ladder
 	// — never "you are sealed in". A smashable wall is a way out and is deliberately not here.
 	case CAT_EXITS: return class'X2AccessVocab'.default.EmptyExits;
+	case CAT_POSITIONS: return class'X2AccessVocab'.default.EmptyPositions;
 	}
 	return class'X2AccessVocab'.default.EmptyGeneric;
 }
@@ -458,6 +475,7 @@ private function string CategoryName(int Category)
 	case CAT_COVER: return class'X2AccessVocab'.default.CatCover;
 	case CAT_UNEXPLORED: return class'X2AccessVocab'.default.CatUnexplored;
 	case CAT_EXITS: return class'X2AccessVocab'.default.CatExits;
+	case CAT_POSITIONS: return class'X2AccessVocab'.default.CatPositions;
 	}
 	// Unreachable for a real category; a developer's word, not a player's.
 	return "Category" @ string(Category);
@@ -2324,6 +2342,88 @@ static function string DoorStateOf(XComGameState_InteractiveObject Obj)
 }
 
 // ---------------------------------------------------------------------------
+// Positions (recommended places to stand)
+// ---------------------------------------------------------------------------
+//
+// The scoring lives in X2AccessPositionAdvisor; this is its ring adapter. Three things differ from
+// every other ring, all three deliberate:
+//   * ORDER is best first, not nearest first, so entries go in by AddItem and never through
+//     InsertByDistance. Dist is still set, for the spoken distance. Keys are distinct tiles, so
+//     the one-key-one-entry guard has nothing to catch.
+//   * The CANDIDATES are about the selected soldier, measured from their tile, even while the scan
+//     origin is the aim point; the spoken distance and bearing are from Origin like every ring.
+//   * It is CACHED, because it is the one ring whose build runs visibility traces.
+// The remembered selection is cleared only when the soldier or their tile changed, so the first
+// press after a move lands on the new best entry, while a history change alone keeps the key and a
+// slash after a quiet re-score still plants the same tile when it is still recommended.
+//
+// PARITY. docs/surfaces/tactical.md refused a ranked firing-position gear; the user asked for this
+// ring on 2026-11-03 and the record of that decision is there. Every WORD on an entry is a fact
+// the game draws for a path destination (the cover shield and its flanked colour, the target
+// preview, the dash highlight, the loot waypoint, the red detection overlay), from enemies the
+// squad can see; the RANKING is ours and is labelled an aid.
+private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
+{
+	local XComGameState_Unit UnitState;
+	local XGUnit Unit;
+	local XComWorldData WorldData;
+	local array<AccessMarker> Markers;
+	local array<TTile> Tiles;
+	local array<string> Labels, Details;
+	local AccessMarker M;
+	local TTile ObjectiveTile, UnitTile;
+	local int i, HistoryIndex;
+	local bool bSameSpot;
+
+	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+	if (UnitState == none)
+		return;
+	UnitTile = UnitState.TileLocation;
+	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+	bSameSpot = UnitState.ObjectID == PosCacheUnitID
+		&& class'X2AccessTileReader'.static.SameTile(UnitTile, PosCacheTile);
+
+	if (!bSameSpot || HistoryIndex != PosCacheHistory)
+	{
+		if (!bSameSpot)
+			SelKeyByCategory[CAT_POSITIONS] = 0;
+		PosCache.Length = 0;
+		PosCacheUnitID = UnitState.ObjectID;
+		PosCacheTile = UnitTile;
+		PosCacheHistory = HistoryIndex;
+
+		// The nearest thing the markers ring names, for the pull toward the objective that the
+		// advisor applies only while no enemy is in view.
+		BuildCategory(CAT_MARKERS, UnitTile, Markers);
+		if (Markers.Length > 0)
+			ObjectiveTile = Markers[0].Tile;
+
+		Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
+		class'X2AccessPositionAdvisor'.static.BuildPositions(UnitState, Unit, Markers.Length > 0,
+			ObjectiveTile, Tiles, Labels, Details);
+
+		WorldData = `XWORLD;
+		for (i = 0; i < Tiles.Length; i++)
+		{
+			M.Key = KEY_POSITION
+				- ((Tiles[i].Z * WorldData.NumY + Tiles[i].Y) * WorldData.NumX + Tiles[i].X);
+			M.Tile = Tiles[i];
+			M.Label = Labels[i];
+			M.Detail = Details[i];
+			M.bIsDestination = false;
+			PosCache.AddItem(M);
+		}
+	}
+
+	for (i = 0; i < PosCache.Length; i++)
+	{
+		M = PosCache[i];
+		M.Dist = TileDistance(Origin, M.Tile);
+		Entries.AddItem(M);
+	}
+}
+
+// ---------------------------------------------------------------------------
 // The spoken line
 // ---------------------------------------------------------------------------
 
@@ -2347,9 +2447,11 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 
 	Result = M.Label;
 	AppendComma(Result, M.Detail);
-	AppendComma(Result, class'X2AccessVocab'.static.Count(M.Dist,
-		class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-		class'X2AccessVocab'.default.Tiles_Many));
+	// A position on the soldier's own tile already says "Your tile"; "0 tiles" after it is noise.
+	if (M.Dist > 0 || Category != CAT_POSITIONS)
+		AppendComma(Result, class'X2AccessVocab'.static.Count(M.Dist,
+			class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
+			class'X2AccessVocab'.default.Tiles_Many));
 	AppendComma(Result, class'X2AccessTileReader'.static.OffsetWords(Origin, M.Tile));
 	if (Category == CAT_COVER)
 	{

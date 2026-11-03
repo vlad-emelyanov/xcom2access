@@ -186,6 +186,8 @@ const Mapping kMap[] = {
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbWorld, kHeld, kPress, VK_OEM_2, kNone, false},
     {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
     {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
+    // The scanner's Positions key (apostrophe, object_scanner.cpp). B alone stays the game's.
+    {"LT+B", kBtn, XINPUT_GAMEPAD_B, kLbWorld, kHeld, kPress, VK_OEM_7, kNone, false},
     // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
     {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK,
         kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm | kLbFree | kLbHack, kHeld, kPress,

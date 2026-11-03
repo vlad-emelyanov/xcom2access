@@ -71,6 +71,7 @@ var localized string HelpWorld3;
 var localized string HelpWorld4;
 var localized string HelpTutorial4;
 var localized string HelpWorld5;
+var localized string HelpWorld6;
 var localized string HelpHud1;
 var localized string HelpHud2;
 var localized string HelpTarget1;
@@ -89,6 +90,7 @@ var localized string HelpPadWorld3;
 var localized string HelpPadWorld4;
 var localized string HelpPadTutorial4;
 var localized string HelpPadWorld5;
+var localized string HelpPadWorld6;
 var localized string HelpPadHud1;
 var localized string HelpPadHud2;
 var localized string HelpPadTarget1;
@@ -745,6 +747,7 @@ var localized string CatConnectors;
 var localized string CatCover;
 var localized string CatUnexplored;
 var localized string CatExits;
+var localized string CatPositions;
 
 var localized string EmptyMarkers;
 var localized string EmptyEnemies;
@@ -759,6 +762,7 @@ var localized string EmptyConnectors;
 var localized string EmptyCover;
 var localized string EmptyUnexplored;
 var localized string EmptyExits;
+var localized string EmptyPositions;
 var localized string EmptyGeneric;
 
 var localized string SpottedBySquad;
@@ -785,6 +789,15 @@ var localized string DetectsWithin_Few;
 var localized string DetectsWithin_Many;
 var localized string UnexploredSpace;
 var localized string PositionOf;
+// The Positions ring (X2AccessPositionAdvisor): the clauses an entry adds after its cover word.
+var localized string PosNotFlanked;
+var localized string PosOutOfSight;
+var localized string PosShots_One;
+var localized string PosShots_Few;
+var localized string PosShots_Many;
+var localized string PosFlankShots;
+var localized string PosHighGround;
+var localized string PosCapped;
 
 // The Chosen Avenger Defense's Mobile Power Generator, an XComInteractiveLevelActor whose
 // FriendlyDisplayName Firaxis copy-pasted from the stronghold's sarcophagus. The game owns no noun

@@ -289,28 +289,29 @@ focus.
 
 ## Object scanner
 
-The RT `Scanner.cs` port, a PULL surface next to the tile cursor's push. THIRTEEN
+The RT `Scanner.cs` port, a PULL surface next to the tile cursor's push. FOURTEEN
 categories: `markers` (tutorial required-action marker + objective-carrying objects
 + the evac zone — one group, because a waypoint, an objective glint and a
 destination are the same thing to a player working out where to go),
 `units.enemies`, `units.squad`, `ground.loot`, `ground.reinforcements`,
 `units.civilians`, `hazards`, `objects.interact`, `objects.towers`,
-`world.connectors`, `ground.cover`, `world.unexplored`, `world.exits`. Each keeps its OWN
+`world.connectors`, `ground.cover`, `world.unexplored`, `world.exits`, `world.positions`
+(below). Each keeps its OWN
 remembered position; the
 `CAT_*` ids are the one thing the two halves share as a NUMBER rather than a name.
 The ring is what makes a further category cost one `case` label instead of a key.
 
 Keys, all gated on `TileReader::IsActive()` (shared, not recomputed — both surfaces
 must stand down at the same instants): `B` next marker, `.` next enemy, `,` next
-squad member, `J` next cover position, `V` next exit, **`Shift`+those five for the
-PREVIOUS one**,
+squad member, `J` next cover position, `V` next exit, `'` next recommended position,
+**`Shift`+those six for the PREVIOUS one**,
 `PageDown`/`PageUp` within the category, `Ctrl+PageDown`/`Ctrl+PageUp` next/previous
 NON-EMPTY category (announcing its name), `O` re-announce, `/` plant the tile cursor
 on it. The Shift chords are safe because the companion's `XComInput.ini` unbinds
 `LeftShift` (its release used to cycle the soldier); nothing here claims Shift or Tab.
 
-⛔ **Five `CAT_*` ids are mirrored in native, not three** — 0, 1, 2, **10**
-(`kCatCover`) and **12** (`kCatExits`). `CAT_COVER` sits at the END of the enum rather than beside
+⛔ **Six `CAT_*` ids are mirrored in native, not three** — 0, 1, 2, **10**
+(`kCatCover`), **12** (`kCatExits`) and **13** (`kCatPositions`). `CAT_COVER` sits at the END of the enum rather than beside
 its keyed
 siblings precisely so the free-to-renumber range stays contiguous at 3..9; a new
 category appended after it takes 11 and shifts nothing — which is what
@@ -318,6 +319,48 @@ category appended after it takes 11 and shifts nothing — which is what
 the same way and paid the two-file price only because it wanted a KEY, not because of where it
 sits.
 
+- **`world.positions` — recommended places to stand, BEST FIRST** (`X2AccessPositionAdvisor.uc`,
+  ring adapter `X2AccessObjectScanner.AddPositions`; `'` / `Shift+'`, pad `LT + B`, then the right
+  stick steps and `LT + RB` / `/` plants). An entry reads
+  *"High cover, not flanked, 2 shots, high ground, 7 tiles, 6 east, 3 north, 1 of 5"*, with
+  *"Dash"* when it needs both actions, *"Loot"* when the move ends in pickup range, *"breaks
+  concealment"* while concealed, *"out of enemy sight"* when enemies are in view and none has a
+  line to it, and *"Your tile"* (no distance) when staying put is the answer. Planting is the
+  ordinary `/`, so the move flow after it is the tile cursor's (Backspace or pad A previews, the
+  second press commits) and no cycle key moves the cursor — the rule below holds unchanged.
+  - **Candidates** are the active unit's own `XGUnit.m_kReachableTilesCache`
+    (`UpdateTileCacheIfNeeded`, then `GetAllPathableTiles`), the cache the move highlight, the
+    tile cursor's reach words and `ReachWords` read; dash is `GetPathCostToTile > GetMobility()`, the
+    same test. Filters: never-seen tiles (the cover ring's latch), `IsFloorTileAndValidDestination`
+    + `CanUnitsEnterTile`, and `XComPath.TileContainsHazard` on a tile the squad sees NOW. The
+    soldier's own tile is always a candidate.
+  - **Score**, mirroring `XGAIBehavior.FillTileScoreData` where it has a term: for each enemy the
+    squad can see (`X2AccessObjectScanner.IsVisibleHostile`, the ring's own test — the FOG RULE)
+    `X2GameRulesetVisibilityManager.GetVisibilityInfoFromRemoteLocation` from the tile; an enemy
+    with `bClearLOS` is a threat and our cover against it is
+    `XComWorldData.GetCoverTypeForTarget(enemy, tile)` (the AI's remote branch), CT_None =
+    flanked; a shot is `bVisibleBasic`, or a clear line with squadsight; a flank shot is the
+    target-preview test (`TargetCover == CT_None` on a unit that can take cover); high ground is
+    `UnitHeightAdvantage` over a target. Player-side terms the AI lacks: one move over a dash,
+    distance from the nearest squadmate (spread), loot within `LOOT_RANGE` (the `UnitMoveFinished`
+    loot trigger) weighted by turns left, `X2AccessHelper.TileBreaksConcealment` while concealed,
+    and with no enemy in view, height and progress toward the nearest markers-ring entry. Plain
+    integer weights, in the advisor's file.
+  - **Cost and caps.** Stage one prices every reachable tile with no traces (best edge,
+    `DoesFlankCover` proxy, the player terms) and keeps the best 160; stage two runs the
+    visibility and concealment queries on those. More than 4000 reachable tiles is cut, logged
+    and SPOKEN on the first entry ("checked 4000 of N reachable tiles"). Five entries at most,
+    at least 3 tiles apart. All on the game thread inside the keypress's outbound call; the
+    result is cached on the scanner CDO (value types) until the history index, the soldier or
+    their tile changes, and the remembered selection resets only on the latter two.
+  - ⚠ **Parity decision, 2026-11-03.** The FIRING-gear refusal below still stands for what it
+    names (*where can I shoot THAT enemy from*, ranked by hit chance). This ring was asked for by
+    the user and is a labelled aid: every WORD on an entry is something the game draws for a path
+    destination (cover shield and its flanked colour, the target preview, the dash highlight, the
+    loot waypoint, the red detection overlay), from enemies the squad can see; only the RANKING
+    is ours. Unmeasured live: the weights, the stage-one cut, and the cost of the traces on a
+    big map — shape-count the ring after the first run (an always-"not flanked" or
+    always-"0 shots" distribution is the argument order of a query being wrong).
 - **`world.unexplored` names the FOG FRONTIER** — never-seen tiles touching explored
   ground, flood-filled 8-way into one entry per opening ("Unexplored space, 43 tiles
   across, 2 tiles, 1 west, 1 action"). The WH40KRTAccess `FrontierModel` port
