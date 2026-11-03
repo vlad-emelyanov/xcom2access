@@ -931,6 +931,11 @@ The line, in order: **name** (when the game gives one) · **position** ·
   engineer slots are one job twice. `eUIFG_Upgrade` is counted apart — it is not
   a staff slot at all.
 
+> Correction (batch A): "a selection index IS a FacilityOverlays index" was wrong in general.
+> `Navigator.SelectedIndex` indexes `NavigableControls` (spawn order); the position table indexes
+> `FacilityOverlays` (map-index order). They agree only on saves where the history iterates in map
+> order. The reader now looks the selected object up by reference (`SelectedSlot`).
+
 ### The position table, and where it came from
 
 Derived from the **cardinal** half of `InitializeNavigationGrid`'s graph (the 51
