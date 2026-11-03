@@ -64,6 +64,7 @@ var localized string EngineTtsUnavailable;
 var localized string EngineNone;
 var localized string NavHelpUnavailable;
 var localized string HelpMore;
+var localized string HelpPadMore;
 var localized string HelpWorld1;
 var localized string HelpWorld2;
 var localized string HelpWorld3;

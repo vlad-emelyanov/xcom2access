@@ -101,6 +101,7 @@
     "SurfaceReportReader",
     "NavHelpUnavailable",
     "HelpMore",
+    "HelpPadMore",
     "HelpWorld1",
     "HelpWorld2",
     "HelpWorld3",
