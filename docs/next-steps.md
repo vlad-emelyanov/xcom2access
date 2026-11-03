@@ -1299,6 +1299,32 @@ The user's own words are paraphrased; each item is a request, not yet a design.
    click, and it guards against an accidental move that breaks concealment or spends the turn. The
    user asked rather than objected; revisit only if they want a setting (e.g. a single-press move
    option, or single press when the preview has no warnings).
+   **Decided by the user (same day): single press when the preview has no warnings.** Keep the
+   two-press confirm whenever a warning applies, and speak the warning first so the player knows
+   why it asks. Proposed warning list (confirm with the user before building; dash is the one
+   judgement call): the path breaks concealment or is seen while concealed; any path risk or
+   hazard the preview reports (noise, overwatch / reaction-fire markers, fire, acid); the
+   destination has no cover; the destination is flanked by a visible enemy; the move is a dash
+   (spends the turn); the clamped "Out of range, nearest ..." case. With no warning, one press
+   speaks the short preview ("4 tiles, High cover east") and commits through the same path and
+   guards as today's second press (`X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`,
+   PendingMoveUnitID / PendingRaiseCount). Same behaviour for Backspace in mouse/keyboard mode;
+   help pages, `docs/input-map.md` and `docs/surfaces/tactical.md` to follow.
+5. **Compact relative positions.** Offsets are too verbose today: "14 tiles, 3 north, 6 west, 8 down"
+   or "2 north, 1 west, 3 up". Wanted: one distance, then one direction — "7 tiles west, down",
+   "3 tiles north-west, up", "2 tiles south, down". Proposed design: distance = straight-line
+   horizontal distance, Round(Sqrt(dx² + dy²)), at least 1 when there is any horizontal offset;
+   direction = 8-way compass from the north/east components (45-degree sectors, keeping
+   `X2AccessTileReader.OffsetWords`' NORTH_DX calibration); height = just "up" / "down", no number
+   (the user's examples carry none; ask whether a floor count such as "2 floors down" is wanted).
+   The one composer is `X2AccessTileReader.OffsetWords`, but several callers prepend their own
+   separate tile count (object scanner `FormatMarker`, the Positions entries, the enemy strip and
+   aim lines in `X2AccessTacticalReader`, `X2AccessTacticalEvents` ~2341, the "Nearest" refusal,
+   the grenade "lands ..." line); each must say the distance once. The move preview's "4 tiles" is
+   the walk length, not an offset, and stays. Check native (`src/free_aim.cpp`,
+   `src/tile_reader.cpp`) for its own offset text. Note: a first agent pass was started and
+   stopped on the user's request; nothing from it was merged.
+
 
 
 0. **More earcons**, now that the pipeline exists (drop a WAV in `Sounds/`, register it, play it
