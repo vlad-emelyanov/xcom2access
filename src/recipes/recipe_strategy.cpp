@@ -13,6 +13,7 @@
 #include "tts.h"
 #include "vocab.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
@@ -2720,11 +2721,15 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
                 added++;
             }
         } else {
-            addLine(base + "title", RecField(rec, "title"));
-            addLine(base + "status", RecField(rec, "status"));
-            // A caption that only repeats the title is dropped: the title is spoken once.
-            addLine(base + "summary", SansTitle(RecField(rec, "summary"), RecField(rec, "title")));
-            addLine(base + "quote", JoinPhrases(RecField(rec, "quote"), RecField(rec, "author")));
+            // ONE node for the whole open face, for the locked card's reason: a stop speaks only
+            // the node it lands on, so separate title / status / summary / quote nodes read the
+            // title alone on a Tab landing. The game draws no cost on an open card. A summary or
+            // status that only repeats the title is dropped (SansTitle).
+            std::string face = RecField(rec, "title");
+            face = JoinPhrases(face, SansTitle(RecField(rec, "status"), RecField(rec, "title")));
+            face = JoinPhrases(face, SansTitle(RecField(rec, "summary"), RecField(rec, "title")));
+            face = JoinPhrases(face, JoinPhrases(RecField(rec, "quote"), RecField(rec, "author")));
+            addLine(base + "face", face);
         }
         if (added == before) {
             // A card with no readable word is still a card the screen draws; say so.
@@ -2797,6 +2802,19 @@ std::unique_ptr<GraphRender> BuildPopup()
         if (!view.lines.empty())
             lines = view.lines;
         alertButtons = view.buttons;
+        // The icon-only second button (B / circle) answers no Flash text, so the read finds one
+        // button where the screen draws two and the cancel is never announced or reachable.
+        // The companion supplies the game's own caption (UIAlert.m_strIgnore) for exactly the
+        // alerts that draw it; it is pressed through the same Escape the screen maps to
+        // OnCancelClicked.
+        const std::string cancel = RecField(*alert, "cancel");
+        if (alertButtons.size() == 1 && !cancel.empty()) {
+            alertButtons.push_back(cancel);
+            // The capture would have taken the same caption as a message line (it was not a
+            // known button then); the button says it now.
+            if (!lines.empty() && lines.back() == cancel)
+                lines.pop_back();
+        }
     }
 
     // Identity carries the text, for the dialog recipe's reason: one popup can be replaced by

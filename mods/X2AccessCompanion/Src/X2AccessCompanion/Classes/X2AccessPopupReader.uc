@@ -144,6 +144,7 @@ private function DescribeAlert(UIAlert Alert)
 	Rec $= FLD_SEP $ "symbol=" $ string(Alert.GetLibraryID());
 	if (Alert.LibraryPanel != none)
 		Rec $= FLD_SEP $ "mcpath=" $ Alert.LibraryPanel.MCPath;
+	class'X2AccessWire'.static.AddField(Rec, "cancel", AlertCancelLabel(Alert));
 	Push(Rec);
 
 	// The objective alert is the ONE variant that retains its text outright, in three plain
@@ -153,6 +154,43 @@ private function DescribeAlert(UIAlert Alert)
 		PushLine(Alert.ObjectiveUIHeaderText);
 	if (Alert.ObjectiveUIBodyText != "")
 		PushLine(Alert.ObjectiveUIBodyText);
+}
+
+// The second button's word, for the alerts whose second button the Flash read cannot label.
+// Their Build functions queue m_strIgnore as the cancel caption, but the button is drawn with a
+// gamepad icon and the Flash text path answers empty, so a native read finds one button where the
+// screen shows two. This is the game's own caption for exactly those alerts (the list is the set
+// of Build functions in UIAlert that queue m_strIgnore) and only while the second button is
+// really showing and the screen would act on it (CanBackOut), so a hidden or refused cancel is
+// never offered. Empty for every other alert.
+private function string AlertCancelLabel(UIAlert Alert)
+{
+	if (Alert.Button2 == none || !Alert.Button2.bIsVisible || !Alert.CanBackOut())
+		return "";
+
+	switch (Alert.eAlertName)
+	{
+	case 'eAlert_GOps':
+	case 'eAlert_CouncilMission':
+	case 'eAlert_Retaliation':
+	case 'eAlert_SupplyRaid':
+	case 'eAlert_LandedUFO':
+	case 'eAlert_Doom':
+	case 'eAlert_UFOEvaded':
+	case 'eAlert_Outpost':
+	case 'eAlert_BlackMarketAvailable':
+	case 'eAlert_BlackMarket':
+	case 'eAlert_ResourceCacheAvailable':
+	case 'eAlert_ResourceCacheComplete':
+	case 'eAlert_HelpResHQGoods':
+	case 'eAlert_CovertActions':
+	case 'eAlert_ResistanceOp':
+	case 'eAlert_RescueSoldier':
+	case 'eAlert_StrategyCardReceived':
+		return Alert.m_strIgnore;
+	default:
+		return "";
+	}
 }
 
 // ---------------------------------------------------------------------------------------
