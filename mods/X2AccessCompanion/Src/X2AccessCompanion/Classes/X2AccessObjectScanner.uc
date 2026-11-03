@@ -257,6 +257,39 @@ function StepCategory(int Delta)
 	NativeResult = class'X2AccessVocab'.default.NothingToScan;
 }
 
+// Called by native ahead of the "go to marker" verb (slash, LT + RB). The selection is a KEY plus the
+// tile it had when it was announced, and the ring is rebuilt only on a scan key, so a unit that died
+// since (or moved) left a tile behind that the verb would still act on: a walk cursor sent to an
+// empty spot, or an aim push refused as "Out of range" for a marker that no longer exists. Empty
+// NativeResult means the selection is live and its tile is current; anything else is the refreshed
+// reading, spoken in place of the jump.
+function RefreshSelection()
+{
+	local TTile Origin;
+	local array<AccessMarker> Entries;
+	local int Idx;
+
+	NativeResult = "";
+	if (!bSelValid || !ScanOrigin(Origin))
+		return;
+
+	BuildCategory(CurCategory, Origin, Entries);
+	Idx = IndexOfKey(Entries, SelKeyByCategory[CurCategory]);
+	if (Idx != INDEX_NONE)
+	{
+		// Still there: follow it to where it stands now, silently.
+		SelX = Entries[Idx].Tile.X;
+		SelY = Entries[Idx].Tile.Y;
+		SelZ = Entries[Idx].Tile.Z;
+		return;
+	}
+
+	// Gone: dead, or an enemy that stepped out of sight (units are never fog-latched, so it leaves
+	// the ring exactly as its flag leaves the screen). Either way re-enter the ring at the nearest
+	// entry and say so, the same line a scan key gives; the player never aims at what they cannot see.
+	ScanCategory(CurCategory, 0);
+}
+
 // Select within a category and render the line, or "" if the category is empty. Shared by the
 // dedicated keys and the ring so there is exactly one place that decides what a selection means.
 private function string AnnounceCategory(int Category, TTile Origin, int Delta, bool bPrefixName)
@@ -2347,6 +2380,28 @@ private function string SpanWords(int Span)
 private function bool ScanOrigin(out TTile Origin)
 {
 	local XComGameState_Unit UnitState;
+
+	// Free aim: the point the player is steering is the aim tile, and the walk cursor was left
+	// wherever it last was, which can be the very marker being read ("0 tiles" for a terminal the
+	// aim point was four tiles from). Before the first aim key the aim point is the shooter's own
+	// tile, so that is the origin until it is planted.
+	if (class'X2AccessTacticalReader'.default.bWasFreeAim)
+	{
+		if (class'X2AccessTacticalReader'.default.bAimPlanted
+			&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
+		{
+			Origin.X = class'X2AccessTacticalReader'.default.AimX;
+			Origin.Y = class'X2AccessTacticalReader'.default.AimY;
+			Origin.Z = class'X2AccessTacticalReader'.default.AimZ;
+			return true;
+		}
+		UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+		if (UnitState != none)
+		{
+			Origin = UnitState.TileLocation;
+			return true;
+		}
+	}
 
 	if (class'X2AccessTileReader'.default.bPlanted
 		&& class'X2AccessTileReader'.default.PlantedMissionID == CurrentMissionID())
