@@ -1283,14 +1283,34 @@ static function EventListenerReturn OnUnitPanicked(Object EventData, Object Even
 
 static function EventListenerReturn OnUnitEvacuated(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
-	local XComGameState_Unit Unit;
+	local XComGameState_Unit Unit, Latest;
+	local string Who;
 
 	Unit = XComGameState_Unit(EventData);
 	if (Unit == none)
 		return ELR_NoInterrupt;
 
+	// The event hands over the unit as it stood before the evac state, which can be a unit with no
+	// personal name (a VIP or a template-named unit). Measured: the line once spoke as
+	// "SR>  evacuated." with an empty name. Ask the player-facing name first, then the latest state
+	// in history, then the character template word the game's own unit flag falls back to.
+	Who = UnitName(Unit);
+	if (Who == "")
+	{
+		Latest = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
+		if (Latest != none)
+			Who = UnitName(Latest);
+	}
+	if (Who == "" && Unit.GetMyTemplate() != none)
+		Who = Unit.GetMyTemplate().strCharacterName;
+	if (Who == "")
+	{
+		`log("X2Access: evacuated unit has no name; line skipped for unit" @ Unit.ObjectID, , 'X2Access');
+		return ELR_NoInterrupt;
+	}
+
 	class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
-		class'X2AccessVocab'.default.UnitEvacuated, UnitName(Unit)));
+		class'X2AccessVocab'.default.UnitEvacuated, Who));
 
 	return ELR_NoInterrupt;
 }
