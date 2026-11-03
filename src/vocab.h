@@ -383,7 +383,8 @@ inline std::string ScreenPauseMenuFallback() { return GameString("UIPauseMenu", 
 // only in the window between attaching and the companion answering — or, for the two below, when
 // a card is present that the companion could not describe at all.
 inline constexpr Word ScreenSquadSelectFallback{"ScreenSquadSelectFallback"};
-/// The key hint on a soldier card's top control, one wording per input mode (KeyboardGate).
+/// The squad select key hint, appended to the screen name (once per attach), one wording per
+/// input mode (KeyboardGate).
 inline constexpr Word SquadCardHint{"SquadCardHint"};
 inline constexpr Word SquadCardHintPad{"SquadCardHintPad"};
 inline constexpr Word SoldierFallback{"SoldierFallback"};

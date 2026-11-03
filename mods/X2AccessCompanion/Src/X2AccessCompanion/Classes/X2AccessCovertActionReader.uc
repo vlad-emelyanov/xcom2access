@@ -135,6 +135,7 @@ private function BuildRowRecords(UICovertActions Screen)
 	local name LastFactionName;
 	local string Rec, Head, Reason;
 	local int idx;
+	local bool HasReward;
 
 	for (idx = 0; idx < Screen.arrActions.Length; idx++)
 	{
@@ -175,7 +176,14 @@ private function BuildRowRecords(UICovertActions Screen)
 		// GetDurationString forward to, and under the same two gates RefreshMainPanel applies
 		// (no reward line on a rewardless action, no duration while bShowCosts is off). Carried on
 		// the row so a player hears them while choosing, not only after Tab to the card.
-		if (ActionState.RewardRefs.Length > 0)
+		// The reward gate is the card's: the screen's own bHasRewards for the selected action
+		// (set from DoesActionHaveRewards in UpdateData), and for any other row the body of
+		// DoesActionHaveRewards, which only ever asks GetAction() and so cannot be called here.
+		if (Screen.GetAction() != none && ActionState.ObjectID == Screen.GetAction().ObjectID)
+			HasReward = Screen.bHasRewards;
+		else
+			HasReward = ActionState.RewardRefs.Length > 0;
+		if (HasReward)
 			AddField(Rec, "reward", ActionState.GetRewardDescriptionString());
 		if (Screen.bShowCosts)
 		{

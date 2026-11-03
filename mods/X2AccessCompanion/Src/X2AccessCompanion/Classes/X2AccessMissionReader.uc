@@ -491,10 +491,14 @@ private function PushButtons(UIMission Screen)
 //
 // ⛔ CONFIRM IS EMITTED FIRST, AHEAD OF THE SELECTORS. On this blade A, Enter and Space all reach
 // ConfirmButton (UIMission.OnUnrealCommand tests it before Button1), and the D-pad only moves
-// the selection between sites; a sighted pad player launches with one press. Emitted after the
-// selectors, the first node the recipe's Enter-from-a-briefing-line jump found was Button1, whose
-// click only re-selects the op already shown - so A did nothing at all and the blade could not be
-// launched on the pad. The selectors are their own group so native gives them their own stop.
+// the selection between sites. Emitted after the selectors, the first node the recipe's
+// Enter-from-a-briefing-line jump found was Button1, whose click only re-selects the op already
+// shown - so A did nothing at all and the blade could not be launched on the pad. Now A on a
+// briefing line LANDS on CONFIRM (announced with its target site, never activated) and a second
+// A launches: deliberately two presses, not the sighted player's one, because the jump never
+// activates. The selectors are their own group so native gives them their own stop, AFTER the
+// buttons although the screen draws them above CONFIRM: the jump takes the first activatable node
+// of the following stops in order, so a sites stop ahead of the buttons would catch it again.
 private function PushGOpsButtons(UIMission_GOps Screen)
 {
 	local string Rec, Heading, Label;

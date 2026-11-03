@@ -991,7 +991,10 @@ Built offline from `SrcOrig`, unverified live.
   (with the selected site, "TARGET SITE, <region>") so the Enter jump from a briefing line lands on
   the launch, and the selectors go to their own `sites` stop under the panel's TARGET SITE(S)
   heading, the shown op `Selected`. Before, the jump landed on Button1 and A re-selected the op
-  already shown: the blade could not be launched on the pad.
+  already shown: the blade could not be launched on the pad. A from a briefing line lands on
+  CONFIRM and a second A launches (two presses, deliberately: the jump never activates). The
+  sites stop comes AFTER the buttons although the screen draws it above them, because
+  `MoveToFirstActivatable` takes the first activatable node of the following stops in order.
 - **Outcome lines** where the game shows only a changed card: resistance orders pick-up / place
   (column label and slot) / return to hand / remove, decided on a LIVE read at the press rather
   than from the render's closure; covert actions cost paid / refunded, soldier cleared, soldier
@@ -1000,5 +1003,7 @@ Built offline from `SrcOrig`, unverified live.
 - The covert action ROW carries its own reward and duration (per action, the same getters the
   card's are), so they are heard while choosing. The covert report's results cards follow the
   title, reward and faction in the SAME stop.
-- Squad select: the top control of each soldier card carries a key hint (`SquadCardHint` /
-  `SquadCardHintPad`), and Space / Y on any card control re-reads the soldier.
+- Squad select: a short key hint (`SquadCardHint` / `SquadCardHintPad`) rides on the screen
+  name, so it is said once per attach and not on a resumed return; it was first put on every
+  card's top control, about 20 words per lateral step. Space / Y on any card control re-reads the
+  soldier.

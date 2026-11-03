@@ -230,10 +230,6 @@ std::string MemorialDetailsName()
 
 constexpr const char* kSquadReaderClass = "X2AccessSquadReader";
 
-// A custom announcement kind: sorts after every declared kind, so the hint is the last thing
-// said on the control, after its label, state and refusal.
-constexpr const char* kKindSquadHint = "hint";
-
 // A card's spoken context line — what the announcer reads when focus ENTERS the card, and stays
 // quiet about while moving within it.
 //
@@ -523,7 +519,6 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
                 "squad/card/" + std::to_string(i) + "/"
                 + std::to_string(static_cast<int>(control.button)) + "/"
                 + std::to_string(control.utilityIndex));
-            const bool topControl = columns[i].empty();
             columns[i].push_back(id);
             gFocus[id.StructuralKey] = FocusTarget{-1, nullptr, false, [visual, control]() {
                 GameUI::SetSquadSelectFocus(gScreen, visual, control);
@@ -552,18 +547,6 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
                     vt.Announcements.emplace_back(NodeAnnouncement::Static(control.tooltip));
                     vt.Announcements.back().Kind = AnnouncementKinds::Reason;
                 }
-            }
-            // The key hint, on the card's TOP control only (Left/Right keep the row, so stepping
-            // across the strip at the top hears it once per soldier and never inside a card).
-            // Worded for the input mode the game is in: in controller mode the Menu layer maps
-            // A to Enter, Y to Space and RB to Tab (docs/input-map.md), so it names what those
-            // do on THIS recipe - the game's own pad Y (Build Items) and X (launch) are the
-            // actions stop's nodes here.
-            if (topControl) {
-                vt.Announcements.emplace_back(NodeAnnouncement::Static(
-                    KeyboardGate::ControllerMode() ? std::string(Vocab::SquadCardHintPad)
-                                                   : std::string(Vocab::SquadCardHint)));
-                vt.Announcements.back().Kind = kKindSquadHint;
             }
             // Space / Y re-reads the soldier the control belongs to - the card heading, which
             // is otherwise spoken only on entering the card.
@@ -653,15 +636,22 @@ std::string SquadSelectName()
 {
     // The operation's own name is what a sighted player reads at the top left; the fallback is
     // only for the window between attach and the companion answering.
+    std::string name = Vocab::ScreenSquadSelectFallback;
     for (const WireRecord& rec : FetchCompanionRecords(kSquadReaderClass, "DescribeSquad")) {
         if (RecField(rec, "kind") != "mission")
             continue;
         const std::string op = RecField(rec, "op");
         if (!op.empty())
-            return op;
+            name = op;
         break;
     }
-    return Vocab::ScreenSquadSelectFallback;
+    // The card keys, said ONCE per attach (the name is spoken on attach, never on a resumed
+    // return from the armory or the picker) rather than on every card's focus: help belongs to a
+    // keypress or an arrival, not to each step. Worded for the input mode: in controller mode
+    // the Menu layer maps A to Enter, Y to Space and RB to Tab (docs/input-map.md).
+    AppendPhrase(name, KeyboardGate::ControllerMode() ? std::string(Vocab::SquadCardHintPad)
+                                                      : std::string(Vocab::SquadCardHint));
+    return name;
 }
 
 // ---- after action recipe (UIAfterAction) ----
@@ -4204,13 +4194,30 @@ void PolicySelectCard(int column, int slot)
         return;
     }
     const GameUI::PolicyCard* landed = FindLivePolicyCardById(after, heldId);
-    if (landed && landed->column < 0) {
+    // A slotted card held and a HAND card pressed: in controller mode the game plays the hand
+    // card into the held card's slot and the held card goes back to the hand
+    // (UIStrategyPolicy.SelectCard, the controller branch of the slot-held, hand-target case);
+    // with the mouse only the held card returns. Say the hand card's move first when it made one.
+    if (column < 0 && heldColumn >= 0 && target && target->cardId != 0) {
+        const GameUI::PolicyCard* played = FindLivePolicyCardById(after, target->cardId);
+        if (played && played->column >= 0 && !targetName.empty())
+            TTS::Speak(PolicyPlacedLine(words, targetName, played->column, played->slot));
+    }
+    if (landed && heldColumn >= 0 && landed->column == heldColumn && landed->slot == heldSlot) {
+        // Still where it was: the hold was only cleared (a controller-mode hand press the game
+        // refused to play), so nothing moved.
+        TTS::Speak(Vocab::PolicyPutBack);
+    } else if (landed && landed->column < 0) {
         TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
     } else if (landed) {
         TTS::Speak(PolicyPlacedLine(words, heldName, landed->column, landed->slot));
     } else if (column >= 0) {
         // The board was not readable yet; the drop target is where a play or swap lands it.
         TTS::Speak(PolicyPlacedLine(words, heldName, column, slot));
+    } else if (heldColumn >= 0) {
+        // A hand card was pressed: every branch of SelectCard for that case sends the held
+        // slotted card back to the hand.
+        TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
     }
 }
 
