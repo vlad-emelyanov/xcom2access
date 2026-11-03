@@ -79,6 +79,19 @@ std::string WithoutTrailingPunctuation(const std::string& text)
     return text.substr(0, end);
 }
 
+// Does a flyover line say `key`? Either word for word, or with a caption in front: the game's banners
+// read "KIA X was killed!" where the state says "X was killed!", and the caption is the game's own
+// word, so the banner wins. The caption must end at a space, so "X was killed" never matches inside
+// a longer unit name.
+bool FlyoverCovers(const std::string& flyover, const std::string& key)
+{
+    const std::string said = WithoutTrailingPunctuation(flyover);
+    if (said == key)
+        return true;
+    return said.size() > key.size() + 1 && said[said.size() - key.size() - 1] == ' '
+        && said.compare(said.size() - key.size(), key.size(), key) == 0;
+}
+
 // Did the game already put these exact words on screen itself? Caller holds sMutex. Checks the
 // pending queue as well as the ring: a flyover queued this frame has not been recorded yet.
 bool FlyoverAlreadySaid(const std::string& text, uint64_t now)
@@ -88,13 +101,13 @@ bool FlyoverAlreadySaid(const std::string& text, uint64_t now)
         return false;
 
     for (const Queued& entry : sPending) {
-        if (entry.source == Source::Flyover && WithoutTrailingPunctuation(entry.text) == key)
+        if (entry.source == Source::Flyover && FlyoverCovers(entry.text, key))
             return true;
     }
     for (auto it = sHistory.rbegin(); it != sHistory.rend(); ++it) {
         if (now - it->ms > kFlyoverEchoMs)
             break; // the ring is in time order, so everything older is older still
-        if (it->source == Source::Flyover && WithoutTrailingPunctuation(it->text) == key)
+        if (it->source == Source::Flyover && FlyoverCovers(it->text, key))
             return true;
     }
     return false;

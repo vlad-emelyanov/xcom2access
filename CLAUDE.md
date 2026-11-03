@@ -194,6 +194,17 @@ rules** below instead — that is the test for which file a new rule goes in.
   the compile then fails on a `` `SCREENSTACK `` line with *"Bad or missing expression"*, naming
   nothing near the cause. A backtick in a comment is a macro invocation for the same reason
   (`docs/surfaces/strategy.md`, the Skyranger-arrived prompt).
+- ⛔ **UnrealScript compile traps — each one has broken the companion build:**
+  - every `var` and `const` goes before the first function;
+  - locals go at the top of the function, before any statement;
+  - never pass a function result to an `out`/`const out` param, use a local
+    (`GetTileCoordinatesFromPosition` takes `const out Vector`);
+  - this compiler has no `?:` ternary, use `if`;
+  - a `` `log `` macro call sits on ONE line;
+  - `default.X =` works only on `config` vars ("Can't change default values of non-config properties");
+  - `.uc` comments hold no `/*` and no backtick (above).
+  - An offline agent cannot compile the companion: the verifier compiles first and fixes only
+    mechanical traps, never behaviour.
 
 ## The bridge (script ↔ native)
 
