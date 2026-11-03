@@ -119,7 +119,9 @@ const Mapping kMap[] = {
     // LT: tap = enter the HUD layer (World, Avenger grid) or re-announce the shot (Targeting).
     {"LT", Source::LeftTrigger, 0, kLbWorld | kLbFarm, kAny, kTap, VK_TAB, kNone, false},
     {"LT", Source::LeftTrigger, 0, kLbTarget, kAny, kTap, VK_DELETE, kNone, false},
-    {"LT", Source::LeftTrigger, 0, kLbMenuHud, kAny, kPress, VK_PRIOR, kNone, false},
+    // Menu and Hud: PageUp on RELEASE, so LT can also be a chord modifier (LT+Back = help). LT has
+    // never repeated here, so nothing is lost but the press-time edge.
+    {"LT", Source::LeftTrigger, 0, kLbMenuHud, kAny, kTap, VK_PRIOR, kNone, false},
     {"RT", Source::RightTrigger, 0, kLbMenuHud, kAny, kPress, VK_NEXT, kNone, false},
 
     // Menu and Hud: the shell's table, plus the right stick for the Geoscape scanner.
@@ -165,6 +167,15 @@ const Mapping kMap[] = {
     {"LT+A", kBtn, XINPUT_GAMEPAD_A, kLbWorld, kHeld, kPress, VK_DELETE, kNone, false},
     {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbWorld, kHeld, kPress, 'X', kCtrl, false},
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbWorld, kHeld, kPress, VK_LMENU, kNone, false},
+    // The rest of the keyboard's World claims: the scanner's "cursor to selection" slash, the squad
+    // brief / tutorial re-read I, the selected-unit readout semicolon. RT is a trigger, so its hide
+    // mask is chord-aware (rtLt): RT alone in World stays the game's ability menu.
+    {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbWorld, kHeld, kPress, VK_OEM_2, kNone, false},
+    {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
+    {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
+    // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
+    {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK, kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm,
+        kHeld, kPress, VK_OEM_2, kShift, false},
 
     // Targeting: the game steers and confirms; LT adds the hit breakdown on Y.
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbTarget, kHeld, kPress, 'H', kNone, false},
@@ -190,14 +201,16 @@ bool IsRightStick(Source s)
 
 // What one layer hides from the engine, built once from kMap before the filter goes live and read
 // only afterwards. Buttons are split by whether LT is held, because a chord's button is hidden
-// only then; a stick, LT or RT is hidden whenever any entry of the layer maps it.
+// only then, and RT is split the same way (a chord's trigger); a stick or LT is hidden whenever
+// any entry of the layer maps it.
 struct HideMask {
     WORD buttonsNoLt = 0;
     WORD buttonsLt = 0;
     bool lStick = false;
     bool rStick = false;
     bool lt = false;
-    bool rt = false;
+    bool rtNoLt = false;
+    bool rtLt = false;
 };
 HideMask sHide[kLayerCount];
 
@@ -217,7 +230,10 @@ void BuildHideMasks()
             } else if (m.source == Source::LeftTrigger) {
                 h.lt = true;
             } else if (m.source == Source::RightTrigger) {
-                h.rt = true;
+                if (m.chord != Chord::LtHeld)
+                    h.rtNoLt = true;
+                if (m.chord != Chord::LtFree)
+                    h.rtLt = true;
             } else if (IsLeftStick(m.source)) {
                 h.lStick = true;
             } else {
@@ -399,7 +415,9 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
     if ((h.lt && !sPassedLeftTrigger.load(std::memory_order_acquire))
         || sLatchedLeftTrigger.load(std::memory_order_acquire))
         state->Gamepad.bLeftTrigger = 0;
-    if ((h.rt && !sPassedRightTrigger.load(std::memory_order_acquire))
+    // RT is judged like a chord button: where the layer maps it only as a chord it is hidden while
+    // LT is held as a modifier; an RT the game saw going down (RT before LT) stays the game's.
+    if (((chord ? h.rtLt : h.rtNoLt) && !sPassedRightTrigger.load(std::memory_order_acquire))
         || sLatchedRightTrigger.load(std::memory_order_acquire))
         state->Gamepad.bRightTrigger = 0;
     return ERROR_SUCCESS;
