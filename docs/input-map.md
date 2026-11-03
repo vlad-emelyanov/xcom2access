@@ -171,10 +171,19 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
 | LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
-| LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
-| LT + LB | | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
+| LT + RB | F14: next soldier on the armory family (below) | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
+| LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
+
+⛔ **The pad's soldier switch is LT + RB / LT + LB in the Menu layer**, because the game's own
+bumpers are our section change there. The chords send F13 / F14, keys only the pad produces here,
+claimed in `avenger.cpp` while the TOP screen is a `UIArmory` descendant (main menu, loadout,
+promotion, implants, weapon upgrades), a `UICustomize` or a `UISoldierBondScreen`. The claim hands
+that screen its own `FXS_BUTTON_RBUMPER` / `LBUMPER` (release), so the game's gates (tutorial,
+after-action promotion, squad select, a lone soldier) stay the game's, then speaks the new soldier
+(`X2AccessArmoryReader.DescribeCycledSoldier`) only if it changed. With LT up the bumpers stay Tab /
+Shift+Tab; on any other menu the chord is unclaimed and does nothing. The keyboard keeps E / Q.
 
 ⛔ **LT is a chord modifier in every layer now.** In Menu and Hud LT was a plain PageUp press; it is a
 tap (TapRelease) like the other layers, so PageUp fires on RELEASE unless a chord (LT + Back) fired while

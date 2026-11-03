@@ -1,0 +1,53 @@
+-- Building for: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- The CXX compiler identification is MSVC 19.51.36260.0
+-- The C compiler identification is MSVC 19.51.36260.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- X2Access: MSVC librarian for Prism: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/lib.exe
+-- Prism: IPO disabled because MSVC cannot emit fat LTO objects. Pass -DPRISM_IPO=ON to force-enable.
+-- Prism dep fmt: bundled third_party/fmt
+-- Prism dep highway: bundled third_party/highway
+-- Prism dep simdutf: bundled third_party/simdutf
+-- Prism dep concurrentqueue: bundled third_party/concurrentqueue
+-- Prism dep dr_wav: bundled third_party/dr_wav
+-- Prism dep moderncom: bundled third_party/moderncom
+-- Prism backend nvda: enabled
+-- Prism backend jaws: enabled
+-- Prism backend sapi: enabled
+-- Prism backend onecore: enabled
+-- Prism backend uia: enabled
+-- Prism backend zoom_text: enabled
+-- Prism backend sense_reader: enabled
+-- Prism backend pc_talker: enabled
+-- Prism backend zdsr: enabled
+-- Prism backend boy_pc_reader: enabled
+-- Prism backend system_access: enabled
+-- Prism backend window_eyes: enabled
+-- Prism backends: nvda=on jaws=on sapi=on onecore=on uia=on zoom_text=on sense_reader=on pc_talker=on zdsr=on boy_pc_reader=on system_access=on window_eyes=on
+-- Performing Test PRISM_MSVC_UTF8
+-- Performing Test PRISM_MSVC_UTF8 - Success
+-- Performing Test PRISM_MSVC_BIGOBJ
+-- Performing Test PRISM_MSVC_BIGOBJ - Success
+-- Performing Test PRISM_MSVC_ZC_ENUMTYPES
+-- Performing Test PRISM_MSVC_ZC_ENUMTYPES - Success
+CMake Deprecation Warning at deps/minhook/CMakeLists.txt:27 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Configuring done (11.0s)
+-- Generating done (0.7s)
+-- Build files have been written to: C:/Users/vladi/Documents/Code Projects/xcom2_screen_reader/xcom2access/.claude/worktrees/agent-a37a5b3135426a2ed/build

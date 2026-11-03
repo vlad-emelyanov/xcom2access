@@ -168,8 +168,12 @@ private function AppendColumns(UIArmory_Promotion Screen, XComGameState_Unit Uni
 private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 {
 	local array<SoldierClassAbilityType> AbilityTree;
+	local X2AbilityTemplateManager Manager;
+	local name ClassRowAbility;
 	local string Rec;
 	local int Rank, Branch;
+
+	Manager = class'X2AbilityTemplateManager'.static.GetAbilityTemplateManager();
 
 	for (Rank = 0; Rank < Unit.AbilityTree.Length; Rank++)
 	{
@@ -184,6 +188,21 @@ private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 		if (Rank == Unit.GetRank() - 1 && Unit.HasAvailablePerksToAssign())
 			Rec $= FLD_SEP $ "promote=1";
 		Emit(Rec);
+
+		// THE CLASS ROW IS NOT ADDRESSED BY TREE INDEX. On the classic and PsiOp screens the
+		// Squaddie row draws ONE ability, always in its SECOND icon, and that ability is tree
+		// entry 0 when it has a template and entry 1 otherwise (PopulateData, the ClassRowItem
+		// block: SetAbilityData with an empty first slot). Addressing it by tree index put the
+		// Grenadier's Launch Grenade (entry 0) on the hidden first icon, so the row read empty
+		// while the Specialist's, whose entry 0 has no template, happened to line up.
+		if (Rank == 0 && UIArmory_PromotionHero(Screen) == none && AbilityTree.Length > 0)
+		{
+			ClassRowAbility = AbilityTree[0].AbilityName;
+			if (Manager.FindAbilityTemplate(ClassRowAbility) == none && AbilityTree.Length > 1)
+				ClassRowAbility = AbilityTree[1].AbilityName;
+			AppendCell(Screen, Unit, Rank, 1, ClassRowAbility);
+			continue;
+		}
 
 		for (Branch = 0; Branch < AbilityTree.Length; Branch++)
 			AppendCell(Screen, Unit, Rank, Branch, AbilityTree[Branch].AbilityName);
