@@ -670,6 +670,7 @@ inline std::string Fraction(int value, int max)
 // names, the countries, the cost and the bio — is the game's own.
 inline constexpr Word ScreenRecruitsFallback{"ScreenRecruitsFallback"};
 inline constexpr Word RecruitsEmpty{"RecruitsEmpty"};
+inline constexpr Word RecruitHired{"RecruitHired"};
 
 // ---- soldier customization, manage equipment, the character pool (docs/customize-recon.md) ----
 //

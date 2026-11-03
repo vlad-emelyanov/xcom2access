@@ -67,6 +67,15 @@ AvengerGate ReadAvengerGate()
             gate.buildMode = true;
             continue;
         }
+        // ⛔ And once it IS the top, nothing between it and the grid blocks either. Opened from
+        // Engineering's "Build Facilities" button, the stack reads UIBuildFacilities,
+        // UIFacility_Storage, UIFacilityGrid — and treating the room screen as the blocker left
+        // build mode silent on the pad and the keyboard alike (live 2026-11-03: no word on any
+        // D-pad move, layer "none"). The room cannot take a key first: input runs top-down and
+        // UIBuildFacilities answers every one itself or hands it to the grid's navigator, and its
+        // own Show() hides UIFacility_Storage for as long as build mode is up.
+        if (gate.buildMode)
+            continue;
         if (!sawTop) {
             sawTop = true;
             strncpy_s(gate.blocker, name, _TRUNCATE);
@@ -1686,6 +1695,7 @@ RecruitView ReadRecruits(void* screen)
     // the same array, and a pointer read here would be a UObject held for nothing.
     const int32_t recruits = ReadArrayCountRaw(screen, kRecruitArrayOffset);
     v.recruits = recruits < 0 ? 0 : recruits;
+    v.recruitsRead = recruits >= 0;
 
     v.list = ReadPtrRaw(screen, kRecruitListOffset);
     if (!v.list)

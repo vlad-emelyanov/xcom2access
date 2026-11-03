@@ -966,6 +966,14 @@ Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps 
   items), so the confirm dialog's detach and the purchase behind it left the old words standing
   ("promotion available, Blood Trail, available"). It is a `WireCache` now, with the row flags in
   `extra`, and the activation invalidates it.
+- ⛔ **The Squaddie (class) row is not addressed by tree index.** `PopulateData` draws ONE ability
+  there, always in the SECOND icon: tree entry 0 when it has a template, entry 1 otherwise. The
+  reader emitted rank 0 by tree index, so the Grenadier's Launch Grenade (entry 0) sat on the
+  hidden first icon and the row read empty (live 2026-11-03) while the Specialist's lined up by
+  luck. `X2AccessPromotionReader.AppendTree` now mirrors the game's choice onto branch 1 on the
+  classic screen. The PsiOp screen draws that icon from a DIFFERENT list — the unit's
+  `GetEarnedSoldierAbilities()` entry 0, or the locked placeholder when it has no template — and
+  the reader mirrors that separately. The hero screen keeps its columns. Unverified live.
 - The mission blade's GOps IGNORE button (`UIMission_GOps.IgnoreButton`, a widget of its own, not
   `Button2`) was never offered; it is `BTN_IGNORE` now. A sitrep's description opens with its own
   name ("The Lost" over "The Lost are known..."), so `X2AccessHelper.JoinNameAndDescription` drops

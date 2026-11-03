@@ -1891,6 +1891,36 @@ void* FindArmoryMenuScreen()
     return FindFocusedStackScreen("UIArmory_MainMenu", sFinder, sReported, ClassMatch::Derived);
 }
 
+namespace {
+
+// UIUtilities_Input.FXS_BUTTON_LBUMPER / FXS_BUTTON_RBUMPER.
+constexpr int kCmdBumperLeft = 330;
+constexpr int kCmdBumperRight = 331;
+
+// The three families whose OnUnrealCommand cycles the soldier on the bumpers (UIArmory.uc:449,
+// UICustomize.uc:426, UISoldierBondScreen.uc:577). UIArmory_Photobooth is a UIPhotoboothBase,
+// not a UIArmory, and is deliberately left out.
+bool CyclesSoldierOnBumpers(void* screen, const char*)
+{
+    return ObjectClassNamedRaw(screen, "UIArmory", ClassMatch::Derived)
+        || ObjectClassNamedRaw(screen, "UICustomize", ClassMatch::Derived)
+        || ObjectClassNamedRaw(screen, "UISoldierBondScreen", ClassMatch::Derived);
+}
+
+} // namespace
+
+void* FindSoldierCycleScreen()
+{
+    return TopStackScreenRaw(CyclesSoldierOnBumpers);
+}
+
+bool SendSoldierCycle(void* screen, int direction)
+{
+    if (!screen)
+        return false;
+    return SendScreenCommand(screen, direction > 0 ? kCmdBumperRight : kCmdBumperLeft);
+}
+
 ArmoryMenuView ReadArmoryMenu(void* screen)
 {
     ArmoryMenuView v;
