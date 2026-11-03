@@ -207,6 +207,15 @@ function CursorFloorPoll()
 		return;
 	if (Cursor.m_iRequestedFloor == LastSpokenFloor)
 		return;
+	// The game re-floors the camera under the AI's visualization (measured: "Floor 0 of 2" spoken
+	// mid enemy turn with no key pressed). Nothing the player did, so nothing to say and nothing to
+	// re-land: adopt the level silently and let the first player-turn change speak. Our own moves
+	// adopt LastSpokenFloor themselves, so this gate costs a player-caused readout nothing.
+	if (!PlayerHasControl())
+	{
+		LastSpokenFloor = Cursor.m_iRequestedFloor;
+		return;
+	}
 	if (LastSpokenFloor < 0 || !bPlanted || PlantedMissionID != CurrentMissionID())
 	{
 		LastSpokenFloor = Cursor.m_iRequestedFloor;
@@ -221,6 +230,23 @@ function CursorFloorPoll()
 	SetCursorTile(Cursor, WorldData, Target);
 	AppendPart(NativeResult, DescribeIndoor(WorldData, Target, false));
 	AppendPart(NativeResult, DescribeTile(Target, false));
+}
+
+// True only while it is an XCom unit-actions turn and the visualizer is idle, the one stretch in
+// which a floor change under the cursor can be the player's doing.
+private function bool PlayerHasControl()
+{
+	local X2TacticalGameRuleset Rules;
+	local XComGameState_Player ActionPlayer;
+
+	if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return false;
+	Rules = `TACTICALRULES;
+	if (Rules == none || Rules.GetStateName() != 'TurnPhase_UnitActions')
+		return false;
+	ActionPlayer = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(
+		Rules.GetCachedUnitActionPlayerRef().ObjectID));
+	return ActionPlayer != none && ActionPlayer.GetTeam() == eTeam_XCom;
 }
 
 // Recenter the cursor on the active unit and read its tile.

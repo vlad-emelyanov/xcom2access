@@ -3101,26 +3101,25 @@ std::unique_ptr<GraphRender> BuildSkyrangerArrives()
     const std::vector<WireRecord>& words = FetchSkyrangerArrivesWords();
 
     GraphBuilder b;
-    b.BeginStop("mission");
-    b.PushContext("", "", /*positions*/ false);
-    int added = 0;
+    std::string op, body;
     if (const WireRecord* mission = FindRecord(words, "mission")) {
-        const std::string op = RecField(*mission, "op");
-        if (!op.empty()) {
+        op = RecField(*mission, "op");
+        body = RecField(*mission, "body");
+    }
+    // A developer error is never speech: with no words at all the stop is simply left out (the
+    // buttons below still stand, with their generic pair) and the reason is logged.
+    if (op.empty() && body.empty()) {
+        LOG_WARN("Skyranger arrives: the companion returned no mission words (screen not the current"
+                 " one yet, or the reader is missing); the prompt reads its buttons only");
+    } else {
+        b.BeginStop("mission");
+        b.PushContext("", "", /*positions*/ false);
+        if (!op.empty())
             b.AddLabel(ControlId::Structural("skyranger/op"), [op]() { return op; });
-            added++;
-        }
-        const std::string body = RecField(*mission, "body");
-        if (!body.empty()) {
+        if (!body.empty())
             b.AddLabel(ControlId::Structural("skyranger/body"), [body]() { return body; });
-            added++;
-        }
+        b.PopContext();
     }
-    if (added == 0) {
-        b.AddLabel(ControlId::Structural("skyranger/none"),
-            []() { return Vocab::SurfaceUnavailable(Vocab::SurfaceSkyrangerReader); });
-    }
-    b.PopContext();
 
     // The buttons: begin the mission on Enter, return to the Avenger on Escape — both through
     // the screen's own OnUnrealCommand. The companion emits the cancel button only while the

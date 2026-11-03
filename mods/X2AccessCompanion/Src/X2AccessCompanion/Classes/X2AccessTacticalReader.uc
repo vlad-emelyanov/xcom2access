@@ -33,6 +33,9 @@ var string NativeResult;
 var int LastAbilityID;
 var int LastTargetID;
 var bool bWasRaised;
+// The history frame count when the shot HUD came up. A cancel leaves it unchanged by the time the
+// HUD lowers; a fired ability submits a frame first. That is how a cancel is told from a confirm.
+var int RaisedFrameCount;
 
 // Which MODE the shot HUD is in, reflected out to native next to NativeResult (the same pattern
 // the hacking screen uses for its own NativeState). "freeaim" while a cursor-targeted ability is
@@ -100,9 +103,17 @@ function PollTargeting()
 			LastAbilityID = 0;
 			LastTargetID = 0;
 			ResetAim();
+			// A sighted player watches the targeting HUD close and the map come back. The game has
+			// no cancel word of its own, so say the word the HUD layer uses when it hands focus back
+			// to the map. Only when nothing was submitted since the raise: a fired ability lowers
+			// the HUD too, and that one is narrated by its own result.
+			if (HUD != none && `XCOMHISTORY.GetNumGameStates() == RaisedFrameCount)
+				NativeResult = class'X2AccessVocab'.default.TacticalWorldMode;
 		}
 		return;
 	}
+	if (!bWasRaised)
+		RaisedFrameCount = `XCOMHISTORY.GetNumGameStates();
 	bWasRaised = true;
 
 	if (!ResolveShot(HUD, Action, AbilityState, TargetRef, TargetIndex))
@@ -1481,7 +1492,8 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	XComGameState_Ability AbilityState)
 {
 	local X2TargetingMethod Method;
-	local TTile Landing, Aim;
+	local TTile Landing, Home;
+	local XComGameState_Unit Shooter;
 	local string Result;
 
 	if (Action.AbilityObjectRef.ObjectID != LastAbilityID)
@@ -1533,9 +1545,16 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	bLandWarned = true;
 	LastLandX = Landing.X;
 	LastLandY = Landing.Y;
-	Aim = AimTile();
+	// The offset is measured from the SHOOTER's tile, the same origin the aim line uses
+	// (DescribeAim), so both lines place a tile by the same reference. It used to be measured from the
+	// aim tile, which made the two lines disagree about where the same landing was.
+	Shooter = XComGameState_Unit(
+		`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
+	if (Shooter == none)
+		return "";
+	Home = Shooter.TileLocation;
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands,
-		class'X2AccessTileReader'.static.OffsetWords(Aim, Landing));
+		class'X2AccessTileReader'.static.OffsetWords(Home, Landing));
 }
 
 // The live targeting method, but only when it is one that resolves its aim point from the 3D
@@ -1852,6 +1871,7 @@ private function string DescribeVictims(const out array<StateObjectReference> Vi
 	local XComGameState_Unit Victim;
 	local XComGameStateHistory History;
 	local string Result, Friends, Civilians, VictimName;
+	local array<int> Seen;
 	local int i;
 
 	Warning = "";
@@ -1859,6 +1879,11 @@ private function string DescribeVictims(const out array<StateObjectReference> Vi
 
 	for (i = 0; i < Victims.Length; i++)
 	{
+		// The gathered list can name one unit more than once (measured: every name twice), so a
+		// unit is spoken once, keyed on ObjectID and never on the name.
+		if (Seen.Find(Victims[i].ObjectID) != INDEX_NONE)
+			continue;
+		Seen.AddItem(Victims[i].ObjectID);
 		Victim = XComGameState_Unit(History.GetGameStateForObjectID(Victims[i].ObjectID));
 		if (Victim == none)
 		{
