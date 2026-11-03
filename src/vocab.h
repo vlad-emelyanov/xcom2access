@@ -383,6 +383,10 @@ inline std::string ScreenPauseMenuFallback() { return GameString("UIPauseMenu", 
 // only in the window between attaching and the companion answering — or, for the two below, when
 // a card is present that the companion could not describe at all.
 inline constexpr Word ScreenSquadSelectFallback{"ScreenSquadSelectFallback"};
+/// The squad select key hint, appended to the screen name (once per attach), one wording per
+/// input mode (KeyboardGate).
+inline constexpr Word SquadCardHint{"SquadCardHint"};
+inline constexpr Word SquadCardHintPad{"SquadCardHintPad"};
 inline constexpr Word SoldierFallback{"SoldierFallback"};
 inline constexpr Word UtilitySlotFallback{"UtilitySlotFallback"};
 inline constexpr Word ScreenLoadoutFallback{"ScreenLoadoutFallback"};
@@ -578,6 +582,14 @@ inline constexpr Word PolicyCantMove{"PolicyCantMove"};
 /// controller build puts this on B/Escape (UIStrategyPolicy.uc:1253); vanilla mouse+keyboard has
 /// no way to say it at all.
 inline constexpr Word PolicyPutBack{"PolicyPutBack"};
+/// What a pick-up, a drop or a removal did, said at the press: the game answers with a card sound
+/// at most, and the rebuild re-reads only the focused node, usually not the card that moved.
+/// {0} is the order's own name; the placed line is followed by the column's label and the slot.
+inline constexpr Word PolicyPickedUp{"PolicyPickedUp"};
+inline constexpr Word PolicyPlaced{"PolicyPlaced"};
+inline constexpr Word PolicySlotNumber{"PolicySlotNumber"};
+inline constexpr Word PolicyReturnedToHand{"PolicyReturnedToHand"};
+inline constexpr Word PolicyRemoved{"PolicyRemoved"};
 
 // The personnel roster. Almost every word there is the game's own — the rows are re-derived from
 // the unit, the tab names and the sort captions are localized strings off the screen, and even
@@ -784,6 +796,13 @@ inline constexpr Word CovertReportNoText{"CovertReportNoText"};
 /// A results card whose label the companion could not resolve (its staff slot's state object was
 /// gone). It still gets a node: the retained result lines on it are the point of the screen.
 inline constexpr Word CovertReportCardFallback{"CovertReportCardFallback"};
+/// The covert-actions outcomes the game draws only as a changed card or a closed screen. {0} is
+/// the action's display name, the soldier's rank and name, or the cost ("50 Intel").
+inline constexpr Word CovertActionStarted{"CovertActionStarted"};
+inline constexpr Word CovertSlotAssigned{"CovertSlotAssigned"};
+inline constexpr Word CovertSlotCleared{"CovertSlotCleared"};
+inline constexpr Word CovertCostPaid{"CovertCostPaid"};
+inline constexpr Word CovertCostRefunded{"CovertCostRefunded"};
 
 // ---- the armory hub (UIArmory_MainMenu) ----
 //
