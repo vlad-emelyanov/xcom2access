@@ -88,15 +88,28 @@ if ($DryRun) {
 }
 
 # ---- the game must be up at the main menu
+$launched = $false
 if (-not (Get-Process XCom2 -ErrorAction Ignore)) {
     if (-not $Start) { Write-Output "the game is not running; start it at the main menu, or pass -Start"; exit 1 }
     $r = Invoke-Xctl @("start")
     $r.Lines | ForEach-Object { Write-Output $_ }
     if ($r.Code -ne 0) { exit $r.Code }
+    $launched = $true
 }
 $r = Invoke-Xctl @("status")
 if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; exit 5 }
 if (-not ($r.Lines -join "`n").Trim()) { Write-Output "the dev server does not answer on 8774 (not armed, or the game is still loading)"; exit 1 }
+
+# ---- warm-up after a fresh launch: the first inputs of a new process are lost (measured 2026-11-02,
+# help and load_list failed with silence, then passed on a rerun). Send one key and one pad press that
+# nothing claims on the main menu (F24, as help.txt does; R3 is in no row of the pad table and the
+# shell binds nothing to it), each waiting at most 0.6 s for speech to go quiet: about 1.5 s all told.
+if ($launched) {
+    foreach ($w in @(@("key", "F24"), @("pad", "R3"))) {
+        $r = Invoke-Xctl @($w[0], $w[1], "-Settle", "600", "-Quiet", "300")
+        if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
+    }
+}
 
 # ---- run
 $clock = Get-Date
