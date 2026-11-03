@@ -238,6 +238,11 @@ std::unique_ptr<KeyGraph> gGraph;
 // screen it spoke for is remembered, and the recipe's own attach skips its name for that screen
 // (AnnounceEntry), so the title is heard once and the landing still follows it.
 void* gTitleSpokenFor = nullptr;
+// The Geoscape instance whose title the watcher spoke, kept for as long as that instance stays on
+// the stack. gTitleSpokenFor is consumed by the FIRST attach, and an alert attaching between the
+// title and the tray took it: the tray's attach after the alert closed said "Geoscape" a second
+// time for the same map. Comparison token only, never dereferenced.
+void* gGeoTitleSpokenMap = nullptr;
 
 std::string CinematicTitle()
 {
@@ -283,24 +288,47 @@ ArrivalWatch gArrivals[] = {
 constexpr int kArrivalCount = sizeof(gArrivals) / sizeof(gArrivals[0]);
 bool gSawAvenger = false;
 
-// A replaced Geoscape whose flight has not started YET. The flight's own UI state lands a poll or
-// more after the new instance reaches the top (the POI alert's FLY BACK TO <HQ> closed, the
-// replacement map came up still in its normal state, and "Geoscape" was spoken ahead of "Avenger
-// departing"), so the title is held for the whole grace: a flight inside it drops the title, and
-// otherwise it is spoken when the grace runs out. The tray recipe does not attach while the hold
-// stands (OnTick's probe waits), so the title still leads the landing and the recipe's own attach
-// skips the name. Comparison token only, never dereferenced.
+// EVERY Geoscape title is held for a grace before it is spoken, and a departure inside the
+// window - just before the arrival or during the hold - drops it: the departing line is the news,
+// and "Geoscape" beside it names a screen the player never stood on. Three routes made the pair:
+//  - a REPLACED instance whose flight lands a poll or more after it reaches the top (the POI
+//    alert's FLY BACK TO <HQ>: the replacement came up in its normal state);
+//  - a FRESH or RETURNED arrival whose flight starts on the same close (a mission blade's LAUNCH,
+//    a Supply Drop's INVESTIGATE, a GOps CONFIRM, the Black Market raised just after the Bridge):
+//    that path used to speak at once and never looked at the flight at all;
+//  - the old instance read as gone for one poll (the stack walk goes blank while a popup is
+//    pushed), which made a same-instance return look fresh. WatchArrivals now holds on a blank
+//    read instead.
+// Whether there was a departure is the clock watch's decision (GeoScanner::FlightUnderway, keyed
+// on an airship really in flight, not on the flight UI a camera pan also sets), so the two can
+// never disagree about it. The tray recipe does not attach while the hold stands (OnTick's probe
+// waits), so a spoken title still leads the landing and the recipe's own attach skips the name.
+// Comparison token only, never dereferenced.
 void* gDeferredGeoTitle = nullptr;
 uint64_t gDeferredGeoTitleMs = 0;
+uint64_t gDeferredGeoGraceMs = 0;
+// A replaced instance: its flight UI can land up to a second behind it.
 constexpr uint64_t kFlightGraceMs = 1000;
+// A fresh or returned arrival: the flight starts on the same close, logged 100-200 ms apart, so a
+// shorter hold covers it without making every return from the Avenger wait a full second.
+constexpr uint64_t kArrivalGraceMs = 600;
 
-bool GeoscapeInFlight()
+// A departure the title should give way to: one under way, or one spoken within the window
+// before `sinceMs` (the "Avenger departing" then "Geoscape" order).
+bool DepartureNear(uint64_t sinceMs)
 {
-    const GameUI::GeoscapeGate g = GameUI::ReadGeoscapeGate();
-    if (!g.map)
-        return false;
-    const GameUI::GeoClock c = GameUI::ReadGeoClock(g.map);
-    return c.valid && c.flight;
+    // The clock watch's flag is only as fresh as its last uncovered poll, so it counts only while
+    // the map in front of the player is in its flight state too.
+    if (GeoScanner::FlightUnderway()) {
+        const GameUI::GeoscapeGate g = GameUI::ReadGeoscapeGate();
+        if (g.map) {
+            const GameUI::GeoClock c = GameUI::ReadGeoClock(g.map);
+            if (c.valid && c.flight)
+                return true;
+        }
+    }
+    const uint64_t departed = GeoScanner::LastDepartureMs();
+    return departed && departed + kFlightGraceMs >= sinceMs;
 }
 
 void SpeakArrivalTitle(void* screen, const std::string& title)
@@ -325,7 +353,11 @@ void WatchArrivals()
     void* top = nullptr;
     for (int i = 0; i < kArrivalCount; i++)
         names[i] = gArrivals[i].className;
-    GameUI::StackSnapshot(names, kArrivalCount, found, &top);
+    // A blank walk is not "every screen left": hold, decide nothing. Taking it at its word reset
+    // the map's identity, and the same instance coming back a poll later was greeted as a fresh
+    // arrival.
+    if (!GameUI::StackSnapshot(names, kArrivalCount, found, &top))
+        return;
 
     if (gDeferredGeoTitle) {
         void* map = nullptr;
@@ -335,12 +367,13 @@ void WatchArrivals()
         if (map != gDeferredGeoTitle || map != top) {
             // Gone or covered before the grace ran out: whatever replaced it speaks for itself.
             gDeferredGeoTitle = nullptr;
-        } else if (GeoscapeInFlight()) {
-            LOG_INFO("MenuNavigator: replaced geoscape %p began a flight - not an arrival", map);
+        } else if (DepartureNear(gDeferredGeoTitleMs)) {
+            LOG_INFO("MenuNavigator: held geoscape title for %p dropped - a flight began", map);
             gDeferredGeoTitle = nullptr;
-        } else if (GetTickCount64() - gDeferredGeoTitleMs >= kFlightGraceMs) {
+        } else if (GetTickCount64() - gDeferredGeoTitleMs >= gDeferredGeoGraceMs) {
             gDeferredGeoTitle = nullptr;
             SpeakArrivalTitle(map, GeoscapeTitle());
+            gGeoTitleSpokenMap = map;
         }
     }
 
@@ -352,6 +385,8 @@ void WatchArrivals()
             // instance must not outlive it.
             if (gTitleSpokenFor && gTitleSpokenFor == w.seen)
                 gTitleSpokenFor = nullptr;
+            if (w.afterAvenger)
+                gGeoTitleSpokenMap = nullptr;
             w.seen = nullptr;
             w.armed = true;
             continue;
@@ -372,29 +407,27 @@ void WatchArrivals()
         // confirm closing and "Avenger departing". An arrival needs evidence the player was
         // elsewhere: the old instance was seen gone (w.seen reset to null above), or the Avenger
         // grid was the current screen since the last announcement.
-        // Suppressed ONLY while the map is in flight (its clock state, read from the current map);
-        // in every other case a replaced instance is announced as before.
-        // A replaced instance not yet in flight may be a flight a poll from starting, so its
-        // title waits out the grace above instead of being spoken now.
+        // Any Geoscape title - replaced, fresh or returned - waits out the grace above.
         const bool replacedInPlace = fresh && w.afterAvenger && w.seen && !returned;
-        const bool inFlight = replacedInPlace && GeoscapeInFlight();
         w.seen = screen;
         if (w.afterAvenger)
             gSawAvenger = false;
-        if (inFlight) {
-            LOG_INFO("MenuNavigator: %s instance replaced in place (%p) - not an arrival",
-                w.className, screen);
-            continue;
-        }
-        if (replacedInPlace) {
-            gDeferredGeoTitle = screen;
-            gDeferredGeoTitleMs = GetTickCount64();
-            LOG_INFO("MenuNavigator: %s instance replaced in place (%p) - title held for a flight",
-                w.className, screen);
-            continue;
-        }
         if (!fresh && !returned)
             continue;
+        if (w.afterAvenger) {
+            const uint64_t nowMs = GetTickCount64();
+            if (DepartureNear(nowMs)) {
+                LOG_INFO("MenuNavigator: %s instance %p came up with a flight - not an arrival",
+                    w.className, screen);
+                continue;
+            }
+            gDeferredGeoTitle = screen;
+            gDeferredGeoTitleMs = nowMs;
+            gDeferredGeoGraceMs = replacedInPlace ? kFlightGraceMs : kArrivalGraceMs;
+            LOG_INFO("MenuNavigator: %s instance %p (%s) - title held for a flight", w.className,
+                screen, replacedInPlace ? "replaced in place" : "arrival");
+            continue;
+        }
         SpeakArrivalTitle(screen, w.Title());
     }
 }
@@ -467,6 +500,16 @@ struct ParkedFocus {
 };
 std::vector<ParkedFocus> gParked;
 constexpr std::size_t kMaxParked = 8; // deeper than any push chain the game builds
+
+// The Geoscape's cursor by STRUCTURAL KEY, which for a tray icon is its pin's ObjectID
+// ("geoscape/e<id>"), kept across map INSTANCES. The parked cursor above is per instance and
+// cannot cover the Geoscape: the game spawns a fresh UIStrategyMap around flights and returns from
+// the Avenger, and (read from the code, unmeasured) a detach on a poll whose stack walk came back
+// blank refuses to park, because the map does not read as on the stack. So the
+// tray landed on its first icon after every alert and blade. A non-resumed attach to the Geoscape
+// suggests this key; the kernel consumes the suggestion either way and falls back to the start
+// node when the entity is gone. A string, never a pointer.
+std::string gGeoFocusKey;
 
 constexpr int kSettlePolls = 2;
 constexpr uint64_t kPollIntervalMs = 100;
@@ -573,6 +616,10 @@ void ParkFocus()
 // between two checks is exactly the window in which a freed address could be handed on.
 void PruneParkedFocus()
 {
+    // A blank walk says nothing about any screen (it goes empty for a poll while a popup is
+    // pushed); dropping every park on it threw away the cursor the popup was covering.
+    if (!GameUI::StackReadable())
+        return;
     std::erase_if(gParked, [](const ParkedFocus& p) {
         if (GameUI::IsScreenOnStack(p.screen))
             return false;
@@ -599,6 +646,11 @@ std::optional<GraphState> TakeParkedFocus(const Recipe* recipe, void* screen)
 void Detach()
 {
     const char* name = gActive ? gActive->logName : "?";
+    // Tray ENTITY keys only ("geoscape/e<ObjectID>"): a slot key names a position, not a place,
+    // and the scan, action and HUD stops are not where an alert took the player from.
+    if (gAttached && gActive == &kGeoscapeRecipe
+        && gState.CurKey.StructuralKey.rfind("geoscape/e", 0) == 0)
+        gGeoFocusKey = gState.CurKey.StructuralKey;
     ParkFocus();
     ClearGeoscapeHover();
     GeoScanner::DisarmRing();
@@ -641,7 +693,10 @@ void Detach()
 void AnnounceEntry(bool resumed = false, bool quiet = false)
 {
     // The arrival watcher may have said this screen's title already; once is the rule.
-    const bool titleSpoken = gTitleSpokenFor && gTitleSpokenFor == gScreen;
+    // For the Geoscape, once per map INSTANCE (gGeoTitleSpokenMap), since an alert's attach in
+    // between consumes gTitleSpokenFor.
+    const bool titleSpoken = (gTitleSpokenFor && gTitleSpokenFor == gScreen)
+        || (gActive == &kGeoscapeRecipe && gGeoTitleSpokenMap && gGeoTitleSpokenMap == gScreen);
     gTitleSpokenFor = nullptr;
     if (!resumed && !quiet && !titleSpoken)
         TTS::Speak(gActive->ScreenName());
@@ -661,6 +716,15 @@ void Attach()
     std::optional<GraphState> parked = TakeParkedFocus(gActive, gScreen);
     const bool resumed = parked.has_value();
     gState = resumed ? std::move(*parked) : GraphState{};
+    // Back on the Geoscape after an alert, a blade or a flight: the entity the player was on, if
+    // the tray still holds it (gGeoFocusKey). The main menu ends the campaign it belonged to.
+    if (gActive == &kMainMenuRecipe)
+        gGeoFocusKey.clear();
+    if (!resumed && gActive == &kGeoscapeRecipe && !gGeoFocusKey.empty()) {
+        gState.NextSuggestedMove = ControlId::Structural(gGeoFocusKey);
+        LOG_INFO("MenuNavigator: geoscape attach suggests the last focus \"%s\"",
+            gGeoFocusKey.c_str());
+    }
     gLastSpoken = {};
     gLiveBase.clear();
     // ⛔ The focus map is reset HERE, not by each builder. gFocus holds raw widget pointers that
@@ -1236,6 +1300,7 @@ void RequestAmbientExit()
 void NoteLoadStarted()
 {
     gLoadStartedMs = GetTickCount64();
+    gGeoFocusKey.clear(); // another save's ObjectIDs name other things
     LOG_INFO("MenuNavigator: load requested from the save list - shell menus attach quietly");
 }
 
@@ -1452,6 +1517,12 @@ void OnTick()
                 cinematic ? "on" : "off");
         }
         if (gated) {
+            // A world change (a quickload, a load from anywhere, a mission travel): the remembered
+            // Geoscape entity belongs to the world being left.
+            if (!gGeoFocusKey.empty() && GameUI::LoadScreenShowing()) {
+                LOG_INFO("MenuNavigator: world change - geoscape focus memory dropped");
+                gGeoFocusKey.clear();
+            }
             if (gAttached) {
                 // Only the main menu and the new-game difficulty page, and only while a load is
                 // under way: every other gate (a cinematic, a flight) re-attaches aloud.
