@@ -60,7 +60,11 @@ Endpoints:
   joined with `+` are held together (at most three), so `press=LT+DUp` runs a chord; a lone `LT` is a tap. A
   virtual input reaches the game exactly when the CURRENT layer does not act on it. Bare `/pad` prints the
   layer (`none menu hud world targeting antfarm`). `engine=0` skips the
-  script-level delivery. It needs a connected pad to merge into. `tools/xctl.ps1 pad A,DDown` drives it
+  script-level delivery. The InputEvent is a FALLBACK, sent at the END of the hold and only when the engine's
+  own XInput poll never saw the press (the filter's virtual counter did not move since the press began).
+  An engine that polls takes the press through the merge alone: sending the InputEvent as well delivered it
+  twice (one D-pad press stepped two abilities, live), which a physical pad, arriving only through XInput,
+  never does. It needs a connected pad to merge into. `tools/xctl.ps1 pad A,DDown` drives it
   anywhere; prove a press by `/status` (screen stack) and `/props` (a soldier index), not by the
   counters.
 - `/pad?hide=1|0` — tells the ENGINE no pad is connected (1) or restores it (0); the mod's own layer is

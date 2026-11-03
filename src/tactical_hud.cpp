@@ -119,25 +119,6 @@ std::function<void(const InputArbiter::KeyEvent&)> OnPress(const char* funcName)
     };
 }
 
-// One step of the ability bar, through the game's own press handler
-// (UITacticalHUD_AbilityContainer.SetSelectionOnInputPress), so every guard it carries (commander
-// abilities, an activated grenade method, the raised check) still applies. `cmd` is the
-// UIUtilities_Input.FXS_DPAD_* code. The spoken result is the poll's: it reads the new selection
-// within one interval, exactly as it does for the game's own cycling.
-void CycleAbility(int32_t cmd)
-{
-    struct {
-        int32_t cmd;
-    } params{cmd};
-    // Same logging discipline as Call(): a missing companion is reported by the keys the player
-    // presses, and this IS one, so say so.
-    if (!GameUI::FindCompanionCDO(kReaderClass)) {
-        Narrator::Say(Narrator::Channel::Aid, Vocab::SurfaceUnavailable(Vocab::SurfaceShotReader));
-        return;
-    }
-    GameUI::CallCompanion(kReaderClass, "CycleAbility", &params, nullptr);
-}
-
 } // namespace
 
 void Init()
@@ -172,26 +153,6 @@ void Init()
                 KeyboardGate::SendCommandTap(kButtonA);
         },
         "shot HUD: Enter confirms as the A button (controller mode)"});
-
-    // F13 to F16: the controller's D-pad in the Targeting layer, sent by gamepad.cpp ONLY (a
-    // synthetic key reaches mod claims and never the game, and no physical keyboard has these).
-    // The game's own D-pad cycling stepped two abilities per press, so the layer hides the D-pad
-    // from the game and each press is exactly one step here. Not live in free aim, where the
-    // D-pad stays the game's camera yaw. Constants are UIUtilities_Input.FXS_DPAD_*.
-    auto cycling = [] { return gTargeting && !FreeAim::IsActive(); };
-    constexpr int32_t kDpadUp = 350, kDpadDown = 354, kDpadLeft = 356, kDpadRight = 352;
-    RegisterClaim({VK_F13, ModNone, cycling,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) CycleAbility(kDpadUp); },
-        "shot HUD: pad D-pad up, ability row"});
-    RegisterClaim({VK_F14, ModNone, cycling,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) CycleAbility(kDpadDown); },
-        "shot HUD: pad D-pad down, ability row"});
-    RegisterClaim({VK_F15, ModNone, cycling,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) CycleAbility(kDpadLeft); },
-        "shot HUD: pad D-pad left, previous ability"});
-    RegisterClaim({VK_F16, ModNone, cycling,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) CycleAbility(kDpadRight); },
-        "shot HUD: pad D-pad right, next ability"});
 
     LOG_INFO("TacticalHUD: claims registered");
 }

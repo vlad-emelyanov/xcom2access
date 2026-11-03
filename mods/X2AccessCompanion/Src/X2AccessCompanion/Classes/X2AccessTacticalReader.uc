@@ -192,23 +192,6 @@ function PollTargeting()
 	NativeResult = Result;
 }
 
-// One press of the controller's D-pad on the ability bar, while the shot HUD is raised with a target
-// list. Native hides the D-pad from the game in that layer (the game's own handling stepped two
-// abilities per press) and calls this once per press with the FXS_DPAD_* code. It goes through the
-// game's OWN press handler, the one UITacticalHUD.OnUnrealCommand calls on every press, so the
-// commander-ability skip, the row wrap and the activated-grenade guard all stay the game's. Says
-// nothing itself: the poll above speaks the new selection within one interval.
-function CycleAbility(int Cmd)
-{
-	local UITacticalHUD HUD;
-
-	NativeResult = "";
-	HUD = GetTacticalHUD();
-	if (HUD == none || !HUD.m_isMenuRaised || HUD.m_kAbilityHUD == none)
-		return;
-	HUD.m_kAbilityHUD.SetSelectionOnInputPress(Cmd);
-}
-
 // Re-announce the whole shot on demand (Delete), mirroring the tile cursor's re-announce key.
 // Unlike the poll this ALWAYS says something — a pressed key must never be silent.
 function AnnounceShot()
@@ -324,6 +307,25 @@ private static function UITacticalHUD GetTacticalHUD()
 	return UITacticalHUD(Stack.GetFirstInstanceOf(class'UITacticalHUD'));
 }
 
+// How many icons the ability bar draws: the entries of m_arrAbilities that are not commander
+// abilities (UITacticalHUD_AbilityContainer.PopulateFlash clears those instead of drawing them, and
+// CycleAbilitySelection skips them with IsCommmanderAbility).
+private static function int BarIconCount(UITacticalHUD_AbilityContainer Bar)
+{
+	local XComGameState_Ability AbilityState;
+	local int i, Count;
+
+	for (i = 0; i < Bar.m_arrAbilities.Length; i++)
+	{
+		AbilityState = XComGameState_Ability(
+			`XCOMHISTORY.GetGameStateForObjectID(Bar.m_arrAbilities[i].AbilityObjectRef.ObjectID));
+		if (AbilityState != none && AbilityState.GetMyTemplate().bCommanderAbility)
+			continue;
+		Count++;
+	}
+	return Count;
+}
+
 // The selected ability and the target the reticle is on, resolved exactly the way
 // UITacticalHUD_InfoPanel.Update and UITacticalHUD_ShotWings.RefreshData do: the targeting
 // method owns the target INDEX (it is what Tab and Shift cycle), and the index is into the
@@ -411,8 +413,10 @@ private static function int HitChanceOf(ShotBreakdown Breakdown)
 //   - the OBJECTIVE HIGHLIGHT, `BattleData.IsAbilityObjectiveHighlighted` — the icon is recoloured
 //     to mark the ability that completes the mission objective. That one is a real signal, unlike
 //     the perk/psionic/debuff source colours, which only restate where an ability came from.
-// The index/count is ours, but it is parity: m_arrAbilities is already filtered by
-// ShouldShowAbilityIcon and sorted by SortAbilities, so it is exactly the row on screen.
+// The index/count is ours, but it is parity: m_arrAbilities is filtered by ShouldShowAbilityIcon and
+// sorted by SortAbilities (commander abilities last), so the index is the bar position. The COUNT is
+// not the array length: PopulateFlash clears every bCommanderAbility entry instead of drawing it, so
+// the array held six while the bar showed five and the cycling wrapped at five. BarIconCount.
 private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Action,
 	XComGameState_Ability AbilityState)
 {
@@ -425,10 +429,10 @@ private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Actio
 	if (Action.bFreeAim)
 		Result = class'X2AccessVocab'.default.FreeAimLabel @ Result;
 
-	if (HUD.m_kAbilityHUD != none && HUD.m_kAbilityHUD.m_arrAbilities.Length > 0)
+	if (HUD.m_kAbilityHUD != none && BarIconCount(HUD.m_kAbilityHUD) > 0)
 		Result $= "," @ class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.PositionOf,
-			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, HUD.m_kAbilityHUD.m_arrAbilities.Length);
+			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, BarIconCount(HUD.m_kAbilityHUD));
 
 	if (AbilityState.IsCoolingDown())
 	{
