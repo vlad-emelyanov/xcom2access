@@ -145,6 +145,13 @@ private function DescribeAlert(UIAlert Alert)
 	if (Alert.LibraryPanel != none)
 		Rec $= FLD_SEP $ "mcpath=" $ Alert.LibraryPanel.MCPath;
 	class'X2AccessWire'.static.AddField(Rec, "cancel", AlertCancelLabel(Alert));
+	// Which of the two buttons the screen is really drawing. The Flash text of a Hide()n button
+	// is still readable (BuildTrainingCompleteAlert hides View Soldier and leaves its caption), so
+	// native cannot tell a hidden button from a shown one without this. Button1 is Flash Button0.
+	if (Alert.Button1 != none && !Alert.Button1.bIsVisible)
+		Rec $= FLD_SEP $ "hide0=1";
+	if (Alert.Button2 != none && !Alert.Button2.bIsVisible)
+		Rec $= FLD_SEP $ "hide1=1";
 	Push(Rec);
 
 	// The objective alert is the ONE variant that retains its text outright, in three plain

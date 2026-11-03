@@ -2793,7 +2793,12 @@ std::unique_ptr<GraphRender> BuildPopup()
     }
 
     std::vector<std::string> alertButtons;
+    // Flash position of each alertButtons entry (0 = Button0 = UIAlert.Button1), so a button the
+    // screen hides can be dropped without the survivors changing which key or handler they press.
+    std::vector<int> alertSlots;
+    std::string alertName;
     if (const WireRecord* alert = FindRecord(words, "alert")) {
+        alertName = RecField(*alert, "name");
         const GameUI::AlertView view = GameUI::ReadAlertText(gScreen, RecField(*alert, "mcpath"),
             RecField(*alert, "symbol"), RecField(*alert, "name"));
         // The Flash reading leads: for every alert but the objective one the companion has
@@ -2815,6 +2820,21 @@ std::unique_ptr<GraphRender> BuildPopup()
             if (!lines.empty() && lines.back() == cancel)
                 lines.pop_back();
         }
+        // ⛔ A Hide()n button keeps its Flash caption: BuildTrainingCompleteAlert hides "View
+        // Soldier" when the Promotion screen is already in the stack and the text read still
+        // answers it, so the pad player was offered a button the screen does not draw. The
+        // companion reports which of the two UIButtons are hidden (the bit is meaningful on a
+        // child BUTTON); the label is dropped here, AFTER the capture used it to match the
+        // button words out of the prose.
+        for (size_t i = 0; i < alertButtons.size(); i++) {
+            const bool hidden = RecField(*alert, i == 0 ? "hide0" : "hide1") == "1";
+            if (!hidden)
+                alertSlots.push_back(static_cast<int>(i));
+        }
+        std::vector<std::string> shown;
+        for (int slot : alertSlots)
+            shown.push_back(alertButtons[static_cast<size_t>(slot)]);
+        alertButtons = std::move(shown);
     }
 
     // Identity carries the text, for the dialog recipe's reason: one popup can be replaced by
@@ -2882,8 +2902,22 @@ std::unique_ptr<GraphRender> BuildPopup()
     }
     // Flash order is Button0 = confirm, Button1 = cancel — the same order UIAlert's own
     // OnUnrealCommand maps Enter and Escape onto.
-    for (size_t i = 0; i < alertButtons.size(); i++)
-        choices.push_back({alertButtons[i], i == 0 ? GameUI::kCmdEnter : GameUI::kCmdEscape});
+    // The promotion family (TrainingComplete, ClassEarned, SoldierPromoted) routes BOTH A and Enter
+    // to OnCancelClicked and swallows B while a button is hidden, so the key cannot reach the
+    // visible button the player is told about (the pad run's undismissable "Soldier Promoted").
+    // Those press the handler the button's own click delegate is bound to (InitButton in
+    // UIAlert.OnInit: Button1 -> OnConfirmClicked, Button2 -> OnCancelClicked), which is what a
+    // mouse click on the drawn button runs.
+    const bool promotionAlert = alertName == "eAlert_TrainingComplete"
+        || alertName == "eAlert_ClassEarned" || alertName == "eAlert_SoldierPromoted";
+    std::vector<const char*> verbs;
+    for (size_t i = 0; i < alertButtons.size(); i++) {
+        const int slot = alertSlots.empty() ? static_cast<int>(i) : alertSlots[i];
+        choices.push_back({alertButtons[i], slot == 0 ? GameUI::kCmdEnter : GameUI::kCmdEscape});
+        verbs.push_back(promotionAlert ? (slot == 0 ? "OnConfirmClicked" : "OnCancelClicked")
+                                       : nullptr);
+    }
+    verbs.resize(choices.size(), nullptr);
     if (choices.empty()) {
         choices.push_back({std::string(Vocab::PopupContinue()), GameUI::kCmdEnter});
         choices.push_back({std::string(Vocab::PopupDismiss), GameUI::kCmdEscape});
@@ -2898,7 +2932,12 @@ std::unique_ptr<GraphRender> BuildPopup()
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
         // Read gScreen at activation rather than capturing it: the handler runs from the input
         // drain, a frame or more after this render, and the popup may already have been replaced.
-        vt.OnActivate = [cmd = choices[i].cmd]() { GameUI::SendScreenCommand(gScreen, cmd); };
+        vt.OnActivate = [cmd = choices[i].cmd, verb = verbs[i]]() {
+            if (verb)
+                GameUI::InvokeScreenVerb(gScreen, verb);
+            else
+                GameUI::SendScreenCommand(gScreen, cmd);
+        };
         b.AddItem(ControlId::Structural(key + "button/" + std::to_string(i)), std::move(vt));
     }
     b.EndRow();

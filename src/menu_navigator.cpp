@@ -234,6 +234,14 @@ void* gGateDetachScreen = nullptr;
 uint64_t gGateDetachMs = 0;
 constexpr uint64_t kGateQuietMs = 60000;
 
+// The recipe the last Detach took away, and when. ConfirmNarrativeContent pops the narrative
+// screen and then runs the difficulty screen's OnDifficultyConfirm, which starts the campaign
+// and leaves that screen on top, covered by the load fade, for the intro to come. Attaching to
+// it read "SELECT DIFFICULTY" and a row at the player AFTER they had pressed CONTINUE.
+const Recipe* gLastDetachRecipe = nullptr;
+uint64_t gLastDetachMs = 0;
+constexpr uint64_t kCampaignStartQuietMs = 8000;
+
 // Set by a node's handler (Recipes::RequestAmbientExit) and consumed by Recipes::OnActivate once
 // the handler has returned.
 bool gAmbientExitRequested = false;
@@ -397,6 +405,10 @@ std::optional<GraphState> TakeParkedFocus(const Recipe* recipe, void* screen)
 void Detach()
 {
     const char* name = gActive ? gActive->logName : "?";
+    if (gActive) {
+        gLastDetachRecipe = gActive;
+        gLastDetachMs = GetTickCount64();
+    }
     ParkFocus();
     ClearGeoscapeHover();
     // The alert text cache is keyed on symbol+path+name, which is self-invalidating for a
@@ -490,12 +502,16 @@ void Attach()
     // - the main menu and NEW GAME, once more, as loading began. The player never left the screen,
     // so the cursor is restored and nothing is said. Bounded, so a long cutscene over a menu
     // still announces the return.
-    const bool quiet = gGateDetachRecipe == gActive && gGateDetachScreen == gScreen
-        && GetTickCount64() - gGateDetachMs < kGateQuietMs;
+    const bool afterNarrative = gActive == &kDifficultyRecipe
+        && gLastDetachRecipe == &kNarrativeRecipe
+        && GetTickCount64() - gLastDetachMs < kCampaignStartQuietMs;
+    const bool quiet = (gGateDetachRecipe == gActive && gGateDetachScreen == gScreen
+                           && GetTickCount64() - gGateDetachMs < kGateQuietMs)
+        || afterNarrative;
     gGateDetachRecipe = nullptr;
     gGateDetachScreen = nullptr;
     if (quiet)
-        LOG_INFO("MenuNavigator: re-attached to %s after a gate - not re-announced",
+        LOG_INFO("MenuNavigator: re-attached to %s after a gate or a campaign start - not re-announced",
             gActive->logName);
     if (gFocused)
         AnnounceEntry(resumed, quiet);

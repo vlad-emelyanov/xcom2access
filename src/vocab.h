@@ -329,6 +329,10 @@ inline constexpr Word ScreenPopup{"ScreenPopup"};
 inline constexpr Word PopupNoText{"PopupNoText"};
 inline std::string PopupContinue() { return GameString("UIUtilities_Text", "m_strGenericContinue", RoleButton); }
 inline constexpr Word PopupDismiss{"PopupDismiss"};
+// A full-screen movie opened (movie_subtitles.cpp). The game draws no skip prompt; the pad line
+// names the one key measured live to skip one (Start). Ours: the game has no word for it.
+inline constexpr Word CinematicStart{"CinematicStart"};
+inline constexpr Word CinematicStartPad{"CinematicStartPad"};
 
 // The dark events board's own verbs (UIAdventOperations). The companion carries the live words;
 // these are the class defaults for the rare read that came back empty, never a copy of the label.

@@ -58,10 +58,12 @@
 #include "movie_subtitles.h"
 
 #include "game_build.h"
+#include "keyboard_gate.h"
 #include "log.h"
 #include "narrator.h"
 #include "script_call.h"
 #include "sdk_globals.h"
+#include "vocab.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -378,15 +380,47 @@ void* gHandle = nullptr;
 std::string gMovieName;
 int gLinesSpoken = 0;
 
+bool NameHas(const std::string& name, const char* needle)
+{
+    std::string lower = name;
+    for (char& c : lower)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return lower.find(needle) != std::string::npos;
+}
+
+/// ONE line when a full-screen movie opens: a sighted player sees a film start, and a campaign
+/// intro runs about three minutes (CIN_XP_PreIntro, the ADVENT broadcast, CIN_TP_Intro) with
+/// nothing else on screen. The game draws no skip prompt, so the hint is the one measured key:
+/// Start on a pad skipped a movie live. A keyboard hint is not measured, so it says only
+/// "Cinematic". Said from the game tick off the handle change the tracker already polls, so it
+/// can neither repeat nor cost a call. The words are Vocab cache lookups, never a Localize -
+/// the movie thread is live now (CLAUDE.md).
+///
+/// Not said for the loading-screen movies (the navigator's own Loading cue covers those), and
+/// not for a movie that opens within 3 s of the previous one closing: the intro is a chain of
+/// three films and the second "Cinematic" would be the same news twice.
+void AnnounceMovie(uint64_t closedMs)
+{
+    if (NameHas(gMovieName, "load"))
+        return;
+    if (closedMs && GetTickCount64() - closedMs < 3000)
+        return;
+    Narrator::Say(Narrator::Channel::Alert,
+        KeyboardGate::ControllerMode() ? std::string(Vocab::CinematicStartPad)
+                                       : std::string(Vocab::CinematicStart));
+}
+
 void TrackMovie()
 {
     void* player = FindPlayer();
     void* handle = player ? ReadPtr(player, kPlayerBinkHandle) : nullptr;
     if (handle == gHandle)
         return;
+    static uint64_t sClosedMs = 0;
     if (gHandle) {
         LOG_INFO("MovieSubtitles: movie '%s' closed — %d line(s) spoken", gMovieName.c_str(),
             gLinesSpoken);
+        sClosedMs = GetTickCount64();
     }
     gHandle = handle;
     gLinesSpoken = 0;
@@ -395,6 +429,7 @@ void TrackMovie()
         gMovieName = ReadFString(player, kPlayerName);
         LOG_INFO("MovieSubtitles: movie '%s' opened — cue track %s", gMovieName.c_str(),
             TrackSummary(ReadPtr(player, kPlayerCueTrack)).c_str());
+        AnnounceMovie(sClosedMs);
     }
 }
 

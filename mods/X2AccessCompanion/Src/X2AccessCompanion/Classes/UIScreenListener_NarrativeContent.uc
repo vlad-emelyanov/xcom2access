@@ -40,11 +40,12 @@ event OnInit(UIScreen Screen)
 	if (NarrScreen.m_StartButton != none)
 		NarrScreen.m_StartButton.EnableNavigation();
 
-	AccessibilityData = NarrScreen.NarrativeContentTitle;
-	Screen.SetTimer(0.01, false, nameof(X2Access_Speak), self);
+	// No title is spoken here: the native recipe names the screen with the same
+	// NarrativeContentTitle when it attaches, and this fired a beat ahead of it, so the title was
+	// heard twice (live, controller run).
 	StartPolling(Screen);
 
-	`log("X2Access: NarrativeContent OnInit, data=" $ AccessibilityData, , 'X2Access');
+	`log("X2Access: NarrativeContent OnInit", , 'X2Access');
 }
 
 event OnReceiveFocus(UIScreen Screen)

@@ -898,3 +898,12 @@ plus a wild-card column, the hand of unplayed orders below, and Continue.
   reads the whole hand and needs no paging verb.
 - ⚠ `XComGameState_ResistanceFaction.GetColumnHint()` returns `""` unconditionally (a shipped
   `//TODO`), so the column-hint pipe carries nothing and is not read.
+
+## Round 6 batch V: promotion alerts
+
+`eAlert_TrainingComplete`, `eAlert_ClassEarned` and `eAlert_SoldierPromoted` route A/Enter/Space to
+`OnCancelClicked` and swallow B/Escape while a button is hidden (`UIAlert.OnUnrealCommand`). Their
+buttons now press the handler their own click delegate is bound to (Button0 `OnConfirmClicked`,
+Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps its Flash caption
+("View Soldier" when `UIArmory_Promotion` is stacked), so the companion's alert record carries
+`hide0`/`hide1` from `UIButton.bIsVisible` and the recipe drops the hidden ones. Unverified live.

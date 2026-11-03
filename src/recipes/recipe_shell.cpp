@@ -312,8 +312,14 @@ std::string OptionsName()
 // A campaign-setup row as a node. These screens use only three of the mecha widget kinds —
 // checkbox, description and value — and every row activates the same way, so one helper
 // covers them all; the settings rows keep their own builder for sliders/spinners/dropdowns.
+//
+// `confirm`, when set, is the screen's own X: in controller mode UIShellDifficulty,
+// UIShellNarrativeContent and the soundtrack picker all take X (and Start) as "go on", and their
+// start button is drawn with the X glyph. The Menu layer hides X from the game and maps it to
+// Backspace, so without this the game's own confirm key would go silent on these three screens.
 void AddSetupRow(GraphBuilder& b, const GameUI::OptionRow& row, const std::string& key,
-    FocusTarget focus, bool selected, std::function<void()> tooltip)
+    FocusTarget focus, bool selected, std::function<void()> tooltip,
+    std::function<void()> confirm = nullptr)
 {
     ControlId id = ControlId::Referenced(row.handle, key);
     gFocus[id.StructuralKey] = focus;
@@ -339,7 +345,13 @@ void AddSetupRow(GraphBuilder& b, const GameUI::OptionRow& row, const std::strin
         // three, and Legend forces the tutorial off — and the watch reports that while the row
         // stays focused. StateText answers the synchronous post-activation feedback.
         vt.Announcements.back().Live = true;
-        vt.StateText = [valueText]() { return valueText; };
+        // ⛔ The synchronous feedback names the ROW: a bare "Checked" after A on a difficulty
+        // row said nothing about which one, and the focused-row watch above stays value-only.
+        vt.StateText = [label = row.label, valueText]() {
+            std::string line = label;
+            AppendPhrase(line, valueText);
+            return line;
+        };
     }
     if (row.disabled) {
         vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
@@ -351,6 +363,7 @@ void AddSetupRow(GraphBuilder& b, const GameUI::OptionRow& row, const std::strin
 
     vt.OnActivate = [handle = row.handle]() { GameUI::SendRowCommand(handle, GameUI::kCmdEnter); };
     vt.OnTooltip = std::move(tooltip);
+    vt.OnSecondary = std::move(confirm);
 
     b.AddItem(std::move(id), std::move(vt));
 }
@@ -400,6 +413,14 @@ std::function<void()> RowTooltipAction(void* handle)
     };
 }
 
+// The screen's X: press its start button through the game's own click handler. Null without one.
+std::function<void()> StartConfirm(void* start)
+{
+    if (!start)
+        return nullptr;
+    return [start]() { GameUI::ClickButton(start); };
+}
+
 // The difficulty screen. Two Tab-stops mirroring the game's two panels — the difficulty
 // choices and the campaign options — plus the start button. While the Second Wave panel is
 // open it REPLACES all three: the game clears the screen navigator and re-enables only that
@@ -407,6 +428,7 @@ std::function<void()> RowTooltipAction(void* handle)
 std::unique_ptr<GraphRender> BuildDifficulty()
 {
     GameUI::DifficultyView view = GameUI::ReadDifficulty(gScreen);
+    const std::function<void()> confirm = StartConfirm(view.start.handle);
 
     GraphBuilder b;
 
@@ -430,7 +452,11 @@ std::unique_ptr<GraphRender> BuildDifficulty()
             vt.Announcements.emplace_back(NodeAnnouncement::Static(valueText));
             vt.Announcements.back().Kind = AnnouncementKinds::Value;
             vt.Announcements.back().Live = true;
-            vt.StateText = [valueText]() { return valueText; };
+            vt.StateText = [label = row.label, valueText]() {
+                std::string line = label;
+                AppendPhrase(line, valueText);
+                return line;
+            };
             if (row.disabled) {
                 vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
                 vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
@@ -474,7 +500,7 @@ std::unique_ptr<GraphRender> BuildDifficulty()
         // the selected member of the stop, which is a stronger mechanism than SetStart and
         // overrides it. Everything else on this screen keeps focus as its selection.
         AddSetupRow(b, row, "diff/" + row.label, FocusTarget{-1, row.handle, false}, row.checked,
-            RowTooltipAction(row.handle));
+            RowTooltipAction(row.handle), confirm);
     }
     b.PopContext();
 
@@ -482,16 +508,16 @@ std::unique_ptr<GraphRender> BuildDifficulty()
     b.PushContext(Vocab::GroupCampaignOptions);
     for (const GameUI::OptionRow& row : view.options) {
         AddSetupRow(b, row, "opt/" + row.label, FocusTarget{-1, row.handle, false}, row.focused,
-            RowTooltipAction(row.handle));
+            RowTooltipAction(row.handle), confirm);
     }
     b.PopContext();
 
     // The start button gets no focus write-back: the game calls DisableNavigation() on it, so
-    // driving the navigator there would push focus somewhere the game refuses to keep it.
-    if (view.start.handle) {
-        b.BeginStop("start");
+    // driving the navigator there would push focus somewhere the game refuses to keep it. It is
+    // the LAST NODE of the options stop so Down reaches it: it used to sit alone in a stop that
+    // only RB found, and nothing said so.
+    if (view.start.handle)
         AddSetupButton(b, view.start, "diff/start", /*writeBackFocus*/ false);
-    }
 
     return b.Build();
 }
@@ -536,12 +562,13 @@ std::unique_ptr<GraphRender> BuildNarrative()
     if (!view.xpack.handle && view.rows.empty())
         return nullptr;
 
+    const std::function<void()> confirm = StartConfirm(view.start.handle);
     GraphBuilder b;
     b.BeginStop("content");
     if (view.xpack.handle) {
         // Not a list row: deselect the list so the game's own selection follows ours out of it.
         AddSetupRow(b, view.xpack, "narr/xpack", FocusTarget{-1, view.xpack.handle, true},
-            view.xpack.focused, TextAction(view.xpackTooltip));
+            view.xpack.focused, TextAction(view.xpackTooltip), confirm);
     }
     for (std::size_t i = 0; i < view.rows.size(); i++) {
         const GameUI::OptionRow& row = view.rows[i];
@@ -549,13 +576,12 @@ std::unique_ptr<GraphRender> BuildNarrative()
         // gating every other screen's descriptions get.
         AddSetupRow(b, row, "narr/" + row.label, FocusTarget{row.index, nullptr, false},
             row.index == view.selectedRow,
-            TextAction(i < view.summaries.size() ? view.summaries[i] : std::string()));
+            TextAction(i < view.summaries.size() ? view.summaries[i] : std::string()), confirm);
     }
 
-    if (view.start.handle) {
-        b.BeginStop("start");
+    // The last node of the one stop, so Down reaches it (it used to be a second stop only RB found).
+    if (view.start.handle)
         AddSetupButton(b, view.start, "narr/start", /*writeBackFocus*/ false);
-    }
     return b.Build();
 }
 
@@ -573,16 +599,15 @@ std::unique_ptr<GraphRender> BuildSoundtrack()
     if (view.rows.empty())
         return nullptr;
 
+    const std::function<void()> confirm = StartConfirm(view.start.handle);
     GraphBuilder b;
     b.BeginStop("content");
     for (const GameUI::OptionRow& row : view.rows) {
         AddSetupRow(b, row, "snd/" + row.label, FocusTarget{row.index, nullptr, false},
-            row.index == view.selectedRow, RowTooltipAction(row.handle));
+            row.index == view.selectedRow, RowTooltipAction(row.handle), confirm);
     }
-    if (view.start.handle) {
-        b.BeginStop("start");
+    if (view.start.handle)
         AddSetupButton(b, view.start, "snd/start", /*writeBackFocus*/ false);
-    }
     return b.Build();
 }
 
@@ -1333,8 +1358,21 @@ const Recipe kDifficultyRecipe{
     GameUI::SetSecondWaveIndex};
 // Below the setup screens it can open (difficulty, Second Wave, settings) and above nothing —
 // it is the bottom of the in-game stack the way the shell is the bottom of the menu stack.
+// ⛔ Focused AND on the stack, not ProbeFocused alone. FindScreen falls back to an object scan when
+// the class is not on the stack (it has to, for a world change), and after a load that scan
+// returns the OLD pause menu: its focused bit is still set, no OnRemoved ever ran, and the new
+// stack never held it. The recipe attached to the corpse and read "Pause menu, Return to game"
+// over a freshly loaded campaign. The pause menu is always pushed, so a copy that is not the
+// topmost live stack entry is not the one the player is looking at.
+void* ProbePauseMenu()
+{
+    void* screen = GameUI::FindPauseMenu();
+    return (screen && GameUI::IsScreenFocused(screen) && GameUI::IsTopmostScreen(screen))
+        ? screen
+        : nullptr;
+}
 const Recipe kPauseMenuRecipe{
-    "pause menu", ProbeFocused<GameUI::FindPauseMenu>, BuildPauseMenu, PauseMenuName,
+    "pause menu", ProbePauseMenu, BuildPauseMenu, PauseMenuName,
     GameUI::SetPauseMenuIndex};
 const Recipe kMainMenuRecipe{"main menu", ProbeMainMenu, BuildMainMenu, MainMenuName};
 
