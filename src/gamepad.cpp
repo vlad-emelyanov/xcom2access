@@ -975,6 +975,13 @@ void OnTick()
     if (layer != Layer::None && anyPress)
         TTS::Silence();
 
+    // The bumpers cycle targets in the game's own handler (UITacticalHUD.OnUnrealCommand), which
+    // the pad never claims there; the shot HUD hears that a cycle was asked for, so the press is
+    // answered even when the reticle could not move.
+    if (layer == Layer::Targeting && foreground
+        && (snap.buttons & ~sPrevButtons & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)))
+        TacticalHUD::NoteTargetCycle();
+
     sLtTapHeld = false;
     for (int i = 0; i < kMapCount; i++) {
         const Mapping& m = kMap[i];

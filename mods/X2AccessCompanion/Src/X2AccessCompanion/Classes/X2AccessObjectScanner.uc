@@ -163,6 +163,20 @@ var int CurCategory;
 var int SelX, SelY, SelZ;
 var bool bSelValid;
 
+// The CYCLE ORDER, frozen per category while the player steps through it: "|key|key|" in the order
+// the cycle started with, the origin context it was taken in, and the real time of the last step.
+// Every ring is sorted nearest the scan origin, and in free aim the origin is the aim point, which
+// moves as the player aims at what they heard: re-sorting on every step turned a six-enemy ring
+// into two enemies swapping "2 of 6" (live 2026-11-03). So a cycle keeps the order it started with
+// while the set of keys is unchanged, the context is the same and the steps keep coming; any of
+// those changing re-sorts nearest-first from wherever the origin is then. Value-typed (CDO rule).
+var string FrozenOrder[16];
+var string FrozenContext[16];
+var float FrozenTime[16];
+
+// Real seconds without a step after which a cycle is over and the next press re-sorts.
+const ORDER_HOLD_SECONDS = 12.0;
+
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
 // ---------------------------------------------------------------------------
@@ -301,6 +315,7 @@ private function string AnnounceCategory(int Category, TTile Origin, int Delta, 
 	BuildCategory(Category, Origin, Entries);
 	if (Entries.Length == 0)
 		return "";
+	ApplyCycleOrder(Category, Origin, Entries);
 
 	Idx = IndexOfKey(Entries, SelKeyByCategory[Category]);
 	if (Idx == INDEX_NONE)
@@ -961,6 +976,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 	local XComGameState_Unit ObjUnit;
 	local XComGameState_Destructible ObjDest;
 	local XComGameState_InteractiveObject ObjInteract;
+	local XComGameState_BaseObject Owner;
 	local XComTacticalMissionManager MissionMgr;
 	local string MissionType;
 	local AccessMarker M;
@@ -984,7 +1000,16 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 		if (Info.MissionType != "" && MissionType != "" && Info.MissionType != MissionType)
 			continue;
 
-		ObjUnit = XComGameState_Unit(Info.FindComponentObject(class'XComGameState_Unit', true));
+		// The OWNER, by its own ObjectID, and nothing else. FindComponentObject with FullHierarchy
+		// searches every relative of the component, so an objective whose owner was not of the
+		// class asked for handed back some OTHER object in the hierarchy: every marker on a
+		// Protect Device mission read "Objective: Open/Close Door" while the list said "Protect
+		// Data Interceptor Device" (live 2026-11-03). The owner is the thing the game flags.
+		Owner = History.GetGameStateForObjectID(Info.OwningObjectId);
+		if (Owner == none)
+			continue;
+
+		ObjUnit = XComGameState_Unit(Owner);
 		if (ObjUnit != none)
 		{
 			ObjUnit = XComGameState_Unit(History.GetGameStateForObjectID(ObjUnit.ObjectID));
@@ -1002,8 +1027,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 
 		// InteractiveObject extends Destructible, so ask for the more specific one first — it is
 		// what carries "already used up" and the friendly name.
-		ObjInteract = XComGameState_InteractiveObject(
-			Info.FindComponentObject(class'XComGameState_InteractiveObject', true));
+		ObjInteract = XComGameState_InteractiveObject(Owner);
 		if (ObjInteract != none)
 		{
 			// The Skyranger pickup, the ADVENT transport and the mission-end sweep all land here:
@@ -1033,8 +1057,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 			continue;
 		}
 
-		ObjDest = XComGameState_Destructible(
-			Info.FindComponentObject(class'XComGameState_Destructible', true));
+		ObjDest = XComGameState_Destructible(Owner);
 		if (ObjDest != none)
 		{
 			// Same exit as above: a plain destructible objective announces its destruction only
@@ -1411,7 +1434,9 @@ private function AddInteractables(TTile Origin, out array<AccessMarker> Entries)
 		if (Obj.MaxInteractionCount >= 0 && Obj.InteractionCount >= Obj.MaxInteractionCount)
 			continue;
 
-		if (Obj.FindComponentObject(class'XComGameState_ObjectiveInfo') != none)
+		// Its OWN component only (FullHierarchy false): the whole-hierarchy search reached an
+		// objective on a relative and dropped a plain door from this ring as if it were one.
+		if (Obj.FindComponentObject(class'XComGameState_ObjectiveInfo', false) != none)
 			continue;
 
 		// Statics LATCH: an object stays in the ring once seen, exactly as its silhouette stays
@@ -2404,6 +2429,71 @@ private function string SpanWords(int Span)
 // the planted tile cursor: the ring is how a player picks where to send the soldier, and a live
 // tester choosing move targets read "3 tiles north" as from the soldier when it was from wherever
 // the cursor was last left. The cursor's own readout already answers "what is around this tile".
+private function bool AimIsOrigin()
+{
+	return class'X2AccessTacticalReader'.default.bWasFreeAim
+		&& class'X2AccessTacticalReader'.default.bAimPlanted
+		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID;
+}
+
+// Keep a cycle in the order it started with (see FrozenOrder). Entries arrive nearest-first from
+// the present origin; they leave in the frozen order when the cycle is still running, and the
+// present order becomes the frozen one otherwise.
+private function ApplyCycleOrder(int Category, TTile Origin, out array<AccessMarker> Entries)
+{
+	local array<AccessMarker> Ordered;
+	local array<string> Parts;
+	local WorldInfo WI;
+	local string Context, Keys;
+	local float Now;
+	local int i, Idx;
+	local bool bSame;
+
+	if (Category < 0 || Category >= NUM_CATEGORIES)
+		return;
+
+	// The aim point moves under a free-aim cycle, so the context there is the aim itself; the
+	// soldier origin is a fixed tile, and a different one (another soldier, a move) is a new cycle.
+	if (AimIsOrigin())
+		Context = "aim" $ string(class'X2AccessTacticalReader'.default.AimAbilityID);
+	else
+		Context = "at" $ string(Origin.X) $ "." $ string(Origin.Y) $ "." $ string(Origin.Z);
+
+	Keys = "|";
+	for (i = 0; i < Entries.Length; i++)
+		Keys $= string(Entries[i].Key) $ "|";
+
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	Now = (WI != none) ? WI.RealTimeSeconds : 0.0;
+
+	bSame = FrozenOrder[Category] != "" && FrozenContext[Category] == Context
+		&& Now >= FrozenTime[Category] && Now - FrozenTime[Category] <= ORDER_HOLD_SECONDS
+		&& Len(FrozenOrder[Category]) == Len(Keys);
+	for (i = 0; bSame && i < Entries.Length; i++)
+	{
+		if (InStr(FrozenOrder[Category], "|" $ string(Entries[i].Key) $ "|") == INDEX_NONE)
+			bSame = false;
+	}
+
+	FrozenTime[Category] = Now;
+	if (!bSame)
+	{
+		FrozenOrder[Category] = Keys;
+		FrozenContext[Category] = Context;
+		return;
+	}
+
+	ParseStringIntoArray(FrozenOrder[Category], Parts, "|", true);
+	for (i = 0; i < Parts.Length; i++)
+	{
+		Idx = IndexOfKey(Entries, int(Parts[i]));
+		if (Idx != INDEX_NONE)
+			Ordered.AddItem(Entries[Idx]);
+	}
+	if (Ordered.Length == Entries.Length)
+		Entries = Ordered;
+}
+
 private function bool ScanOrigin(out TTile Origin)
 {
 	local XComGameState_Unit UnitState;
@@ -2412,9 +2502,7 @@ private function bool ScanOrigin(out TTile Origin)
 	// wherever it last was, which can be the very marker being read ("0 tiles" for a terminal the
 	// aim point was four tiles from). Before the first aim key the aim point is the shooter's own
 	// tile, which is the soldier origin below.
-	if (class'X2AccessTacticalReader'.default.bWasFreeAim
-		&& class'X2AccessTacticalReader'.default.bAimPlanted
-		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
+	if (AimIsOrigin())
 	{
 		Origin.X = class'X2AccessTacticalReader'.default.AimX;
 		Origin.Y = class'X2AccessTacticalReader'.default.AimY;

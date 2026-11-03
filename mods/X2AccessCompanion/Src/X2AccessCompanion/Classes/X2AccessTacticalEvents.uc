@@ -87,6 +87,12 @@ var config string ArrivedMemo;
 var config string HeldArrival;
 var config int HeldArrivalReveal;
 var config float HeldArrivalTime;
+// The game time the line was first held at; HeldArrivalTime restarts while the visualizer is busy.
+var config float HeldArrivalStart;
+
+// The noise indicator being shown, by its action's object name, once its line is spoken; cleared
+// on the first poll that finds no indicator playing (PollNoiseIndicator). Value-typed.
+var config string NoiseSpokenName;
 
 // The enemy-turn moved-line budget. MovedSpoken counts the "moved" lines spoken in full since the
 // last turn handover; past MOVED_SPOKEN_CAP a plain move speaks nothing and bumps MovedSuppressed,
@@ -134,6 +140,15 @@ const MOVED_SPOKEN_CAP = 3;
 // The reveal's block starts right behind the move's, so this only bounds a reveal that never builds
 // one: the line is late, never lost.
 const HELD_ARRIVAL_LIMIT = 6.0;
+
+// The 6 s above counts only once the visualizer is idle: a reveal behind a Kismet camera and VO
+// reached its block 22 s after the move's (live 2026-11-03). This caps a visualizer that never
+// goes idle, in game seconds from the hold.
+const HELD_ARRIVAL_BUSY_CAP = 40.0;
+
+// How many history frames past a move's root the arrival hold searches. Wider than
+// REVEAL_LOOKAHEAD: a Kismet sequence and the scamper's own states sit between the two.
+const ARRIVAL_REVEAL_LOOKAHEAD = 128;
 
 static function array<X2DataTemplate> CreateTemplates()
 {
@@ -681,7 +696,7 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	// A burst has no primary roll (its result would be the empty default, which reads as a hit),
 	// so its words are spoken per victim.
 	if (bRolls && TargetUnit != none)
-		Line = Line $ "," @ HitResultWord(Resolved.ResultContext.HitResult);
+		class'X2AccessHelper'.static.AppendComma(Line, HitResultWord(Resolved.ResultContext.HitResult));
 
 	// One "at" clause: a primary target already made it, so victims are appended only for a burst.
 	if (TargetUnit == none)
@@ -689,7 +704,9 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	if (Targets != "")
 		Line = Line @ class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.AbilityAtTarget, Targets);
 
-	return Line $ ".";
+	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+		Line $= ".";
+	return Line;
 }
 
 // The victims of a burst, each under the name the other lines use, and each with its own result word
@@ -717,10 +734,16 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 		Part = UnitName(Victim);
 		if (Part == "")
 			continue;
+		// The result word is a clause of its own ("ADVENT Purifier, Hit"), and with result words the
+		// victims are separated by semicolons so a list of several still reads victim by victim.
 		if (bRolls && i < ResultOwner.ResultContext.MultiTargetHitResults.Length)
-			Part = Part @ HitResultWord(ResultOwner.ResultContext.MultiTargetHitResults[i]);
-
-		class'X2AccessHelper'.static.AppendComma(Result, Part);
+		{
+			class'X2AccessHelper'.static.AppendComma(Part,
+				HitResultWord(ResultOwner.ResultContext.MultiTargetHitResults[i]));
+			class'X2AccessHelper'.static.AppendJoined(Result, Part, "; ");
+		}
+		else
+			class'X2AccessHelper'.static.AppendComma(Result, Part);
 	}
 
 	return Result;
@@ -1012,25 +1035,27 @@ static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateCon
 	Line = UnitName(Unit);
 
 	if (Damage > 0)
-		Line = Line $ "," @ class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.DamageDealt, Damage);
+		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Fill1(
+			class'X2AccessVocab'.default.DamageDealt, Damage));
 	if (Shielded > 0)
-		Line = Line $ "," @ class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.ShieldAbsorbs, Shielded);
+		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Fill1(
+			class'X2AccessVocab'.default.ShieldAbsorbs, Shielded));
 	if (Blocked > 0)
-		Line = Line $ "," @ class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.ArmorBlocks, Blocked);
+		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Fill1(
+			class'X2AccessVocab'.default.ArmorBlocks, Blocked));
 
 	// The health tail is what the unit flag shows a sighted player, and it is the number that
 	// decides the next move — without it "5 damage" says nothing about whether the target is dead.
 	if (Unit.IsAlive())
 	{
-		Line = Line $ "," @ class'X2AccessVocab'.static.Fill2(
+		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.TargetHealth,
-			int(Unit.GetCurrentStat(eStat_HP)), int(Unit.GetMaxStat(eStat_HP)));
+			int(Unit.GetCurrentStat(eStat_HP)), int(Unit.GetMaxStat(eStat_HP))));
 	}
 
-	return Line $ ".";
+	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+		Line $= ".";
+	return Line;
 }
 
 static function EventListenerReturn OnShieldsExpended(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
@@ -1260,7 +1285,13 @@ static function NarrateLootAvailable(XComGameState_Unit Unit, XComGameState Game
 				continue;
 		}
 
-		class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.default.LootAvailable);
+		// The countdown is the number the loot marker draws over the drop, so it rides along: the
+		// line that tells a pickup from the auto-loot toast also says how long it waits.
+		if (!bCheckCurrentLoot)
+			CurrentDrop = Drop;
+		class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
+			class'X2AccessVocab'.default.LootAvailableExpires,
+			class'X2AccessObjectScanner'.static.TurnWords(CurrentDrop.LootExpirationTurnsRemaining)));
 		return;
 	}
 }
@@ -1866,22 +1897,33 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 // so a reveal whose block already ran (one shown mid-move) has its units claimed and holds nothing.
 // A reveal that never reaches its block is bounded by HELD_ARRIVAL_LIMIT (PollHeldArrival).
 //
-// Only a reveal THIS MOVER caused: the begin context carries CausedRevealUnit_ObjectID, copied from
-// the group's RevealInstigatorUnitObjectID (set by MarkGroupSighted) when the reveal is submitted.
-// Any other reveal in the window, an enemy-turn pod reveal submitted ahead of visualization for
-// one, would otherwise capture the line. The scan also stops at the first turn-end rule state: a
-// reveal past it belongs to another turn.
+// WHICH reveal. Until another soldier acts, any reveal recorded after the move's root is this
+// move's, whatever its CausedRevealUnit_ObjectID says: the instigator is whoever the POD saw, which
+// is a squad mate when the move broke squad concealment, and the unit itself when a Kismet
+// SeqAct_RedAlert fired it (live 2026-11-03: a Viper and MEC pod revealed off Shen's move, no hold).
+// Once another XCom unit's ability is recorded (a player may order the next soldier while this
+// move still plays), only a reveal THIS mover instigated still counts. The scan stops at the first
+// turn-end rule state: a reveal past it belongs to another turn.
+//
+// PENDING. The begin context is submitted only when the first scamperer's behaviour tree has run
+// (XGAIPlayer.OnBTRunCompletePreExecute), on 0.1 s timers after the move's end, so at the move's
+// block completion it is often not in the history yet. What IS there is the group the move alerted:
+// ProcessReflexMoveActivate submits it with bPendingScamper set, and the begin context clears it. A
+// group still pending at the present, recorded after the root, holds the line too.
 static function bool HoldArrivalForReveal(string Line, int MoverID, int RootIndex)
 {
 	local XComGameStateHistory History;
 	local XComGameState FrameState;
 	local XComGameStateContext_RevealAI RevealContext;
 	local XComGameStateContext_TacticalGameRule RuleContext;
-	local WorldInfo WI;
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_AIGroup FrameGroup, Group;
+	local XComGameState_Unit Actor;
 	local int i, j, LastFrame;
+	local bool bOtherActed;
 
 	History = `XCOMHISTORY;
-	LastFrame = Min(History.GetCurrentHistoryIndex(), RootIndex + REVEAL_LOOKAHEAD);
+	LastFrame = Min(History.GetCurrentHistoryIndex(), RootIndex + ARRIVAL_REVEAL_LOOKAHEAD);
 
 	for (i = RootIndex + 1; i <= LastFrame; i++)
 	{
@@ -1891,26 +1933,67 @@ static function bool HoldArrivalForReveal(string Line, int MoverID, int RootInde
 		RuleContext = XComGameStateContext_TacticalGameRule(FrameState.GetContext());
 		if (RuleContext != none && RuleContext.GameRuleType == eGameRule_PlayerTurnEnd)
 			break;
-		RevealContext = XComGameStateContext_RevealAI(FrameState.GetContext());
-		if (RevealContext == none || RevealContext.RevealAIEvent != eRevealAIEvent_Begin
-			|| RevealContext.CausedRevealUnit_ObjectID != MoverID)
-			continue;
 
-		for (j = 0; j < RevealContext.RevealedUnitObjectIDs.Length; j++)
+		AbilityContext = XComGameStateContext_Ability(FrameState.GetContext());
+		if (AbilityContext != none && AbilityContext.InputContext.SourceObject.ObjectID != MoverID)
 		{
-			if (WasRevealedThisTurn(RevealContext.RevealedUnitObjectIDs[j]))
-				continue;
+			Actor = XComGameState_Unit(History.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+			if (Actor != none && Actor.GetTeam() == eTeam_XCom)
+				bOtherActed = true;
+		}
 
-			WI = class'WorldInfo'.static.GetWorldInfo();
-			default.HeldArrival = Line;
-			default.HeldArrivalReveal = i;
-			default.HeldArrivalTime = (WI != none) ? WI.TimeSeconds : 0.0;
-			`log("X2Access: arrival held for the pod reveal at frame" @ i, , 'X2Access');
-			return true;
+		RevealContext = XComGameStateContext_RevealAI(FrameState.GetContext());
+		if (RevealContext != none && RevealContext.RevealAIEvent == eRevealAIEvent_Begin
+			&& (!bOtherActed || RevealContext.CausedRevealUnit_ObjectID == MoverID))
+		{
+			for (j = 0; j < RevealContext.RevealedUnitObjectIDs.Length; j++)
+			{
+				if (!WasRevealedThisTurn(RevealContext.RevealedUnitObjectIDs[j]))
+				{
+					HoldArrival(Line, i, "the pod reveal at frame");
+					return true;
+				}
+			}
+			continue;
+		}
+
+		foreach FrameState.IterateByClassType(class'XComGameState_AIGroup', FrameGroup)
+		{
+			if (!FrameGroup.bPendingScamper)
+				continue;
+			if (bOtherActed && FrameGroup.RevealInstigatorUnitObjectID != MoverID)
+				continue;
+			// Still pending NOW: the begin context is yet to come. One already begun is found by
+			// its own frame above, or was shown before this move ended.
+			Group = XComGameState_AIGroup(History.GetGameStateForObjectID(FrameGroup.ObjectID));
+			if (Group == none || !Group.bPendingScamper)
+				continue;
+			for (j = 0; j < Group.m_arrMembers.Length; j++)
+			{
+				if (!WasRevealedThisTurn(Group.m_arrMembers[j].ObjectID))
+				{
+					HoldArrival(Line, i, "the pending scamper at frame");
+					return true;
+				}
+			}
 		}
 	}
 
 	return false;
+}
+
+// Record one held arrival line. RevealFrame bounds the reveal that releases it: OnScamperBegin
+// flushes it at any reveal block recorded at or after that frame.
+static function HoldArrival(string Line, int RevealFrame, string Why)
+{
+	local WorldInfo WI;
+
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	default.HeldArrival = Line;
+	default.HeldArrivalReveal = RevealFrame;
+	default.HeldArrivalTime = (WI != none) ? WI.TimeSeconds : 0.0;
+	default.HeldArrivalStart = default.HeldArrivalTime;
+	`log("X2Access: arrival held for" @ Why @ RevealFrame, , 'X2Access');
 }
 
 // Speak the held arrival line, if any.
@@ -1925,6 +2008,7 @@ static function FlushHeldArrival()
 	default.HeldArrival = "";
 	default.HeldArrivalReveal = 0;
 	default.HeldArrivalTime = 0;
+	default.HeldArrivalStart = 0;
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
@@ -1940,12 +2024,117 @@ static function PollHeldArrival()
 		return;
 
 	WI = class'WorldInfo'.static.GetWorldInfo();
+	if (WI != none && WI.TimeSeconds >= default.HeldArrivalStart
+		&& WI.TimeSeconds - default.HeldArrivalStart <= HELD_ARRIVAL_BUSY_CAP
+		&& class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	{
+		// Still playing what comes before the reveal: the idle clock starts over.
+		default.HeldArrivalTime = WI.TimeSeconds;
+		return;
+	}
 	if (WI == none || WI.TimeSeconds < default.HeldArrivalTime
 		|| WI.TimeSeconds - default.HeldArrivalTime > HELD_ARRIVAL_LIMIT)
 	{
 		`log("X2Access: held arrival spoken without its reveal", , 'X2Access');
 		FlushHeldArrival();
 	}
+}
+
+// THE NOISE INDICATOR. While nothing hostile is in view, X2Action_HiddenMovement (turn start, from
+// XComGameStateContext_TacticalGameRule) and Kismet's SeqAct_ShowNoiseIndicator centre the camera
+// on the soldier nearest the noise, play a callout and draw an arrow from that soldier toward
+// TargetLocation (a pod's average position). The arrow is ALL a sighted player gets: a direction,
+// and a length that grows with the distance up to MaxNoiseIndicatorSizeInTiles and no further. So
+// the line is the direction, plus the distance only while it is under that cap; never the
+// enemy's kind, which nothing on screen shows. The action is an Actor with no event of its own,
+// so the mission poll looks for one playing. Spoken as the soldier's callout plays.
+static function PollNoiseIndicator()
+{
+	local WorldInfo WI;
+	local XComWorldData WorldData;
+	local X2Action_NoiseIndicator Noise, Playing;
+	local vector FromPos, ToPos;
+	local TTile FromTile, ToTile;
+	local string Line, Direction;
+	local float Tiles;
+	local int Rounded;
+
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	if (WI == none)
+		return;
+
+	foreach WI.DynamicActors(class'X2Action_NoiseIndicator', Noise)
+	{
+		if (Noise.IsInState('Executing') && Noise.Unit != none)
+		{
+			Playing = Noise;
+			break;
+		}
+	}
+
+	if (Playing == none)
+	{
+		default.NoiseSpokenName = "";
+		return;
+	}
+	if (default.NoiseSpokenName == string(Playing.Name))
+		return;
+	default.NoiseSpokenName = string(Playing.Name);
+
+	WorldData = `XWORLD;
+	if (WorldData == none)
+		return;
+	FromPos = Playing.Unit.Location;
+	ToPos = Playing.TargetLocation;
+	FromTile = WorldData.GetTileCoordinatesFromPosition(FromPos);
+	ToTile = WorldData.GetTileCoordinatesFromPosition(ToPos);
+	Direction = CompassWords(FromTile, ToTile);
+	if (Direction == "")
+		return;
+
+	Line = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoiseHeard, Direction);
+	FromPos.Z = 0;
+	ToPos.Z = 0;
+	Tiles = VSize(ToPos - FromPos) / class'XComWorldData'.const.WORLD_StepSize;
+	if (Tiles < class'X2Action_NoiseIndicator'.default.MaxNoiseIndicatorSizeInTiles)
+	{
+		Rounded = Max(1, Round(Tiles));
+		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Count(Rounded,
+			class'X2AccessVocab'.default.NoiseTiles_One, class'X2AccessVocab'.default.NoiseTiles_Few,
+			class'X2AccessVocab'.default.NoiseTiles_Many));
+	}
+	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+		Line $= ".";
+	`log("X2Access: noise indicator spoken", , 'X2Access');
+	class'X2AccessNarrator'.static.Combat(Line);
+}
+
+// Eight-way compass words for a tile offset, in the tactical calibration (the tile reader's
+// CardinalDelta) and the Geo compass words; "" for the same column. The minor axis is named only
+// when it is a real component, as the Geoscape bearing does.
+static function string CompassWords(TTile FromTile, TTile ToTile)
+{
+	local int DX, DY, NDX, NDY, EDX, EDY, NorthAmt, EastAmt, AbsN, AbsE;
+
+	DX = ToTile.X - FromTile.X;
+	DY = ToTile.Y - FromTile.Y;
+	if (DX == 0 && DY == 0)
+		return "";
+	if (!class'X2AccessTileReader'.static.CardinalDelta(class'X2AccessTileReader'.const.DIR_NORTH, NDX, NDY)
+		|| !class'X2AccessTileReader'.static.CardinalDelta(class'X2AccessTileReader'.const.DIR_EAST, EDX, EDY))
+		return "";
+	NorthAmt = DX * NDX + DY * NDY;
+	EastAmt = DX * EDX + DY * EDY;
+	AbsN = Abs(NorthAmt);
+	AbsE = Abs(EastAmt);
+
+	if (AbsN * 5 < AbsE * 2)
+		return EastAmt > 0 ? class'X2AccessVocab'.default.GeoEast : class'X2AccessVocab'.default.GeoWest;
+	if (AbsE * 5 < AbsN * 2)
+		return NorthAmt > 0 ? class'X2AccessVocab'.default.GeoNorth : class'X2AccessVocab'.default.GeoSouth;
+	if (NorthAmt > 0)
+		return EastAmt > 0 ? class'X2AccessVocab'.default.GeoNortheast : class'X2AccessVocab'.default.GeoNorthwest;
+	return EastAmt > 0 ? class'X2AccessVocab'.default.GeoSoutheast : class'X2AccessVocab'.default.GeoSouthwest;
 }
 
 // Re-evaluate who the squad can see after one move. An ENEMY mover changes the picture for itself
@@ -2202,6 +2391,7 @@ static function ResetSightings()
 	default.HeldArrival = "";
 	default.HeldArrivalReveal = 0;
 	default.HeldArrivalTime = 0;
+	default.HeldArrivalStart = 0;
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;
 	default.MovedSuppressed = 0;

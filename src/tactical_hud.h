@@ -44,4 +44,9 @@ bool IsMissionActive();
 /// Reflects the last OnTick.
 bool IsTargeting();
 
+/// A target-cycle press (a bumper in the targeting layer) the game handles itself. If the poll has
+/// not answered it with a target line shortly after, the current target is read out, so the press
+/// is never silent: the change went unseen, or a one-target ring had nowhere to move. Game thread.
+void NoteTargetCycle();
+
 } // namespace TacticalHUD

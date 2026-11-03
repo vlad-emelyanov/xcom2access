@@ -835,6 +835,30 @@ void EnterAmbientFocus()
         return;
     }
     gFocused = true;
+    // ⛔ The tactical HUD layer always lands on the ability bar's FIRST icon, never on the focus
+    // it was left on. The remembered focus survived soldier switches, turns and rebuilds, so the
+    // entry landed somewhere different each time, and once on End Turn, where the tester's A
+    // ended the turn with two soldiers' actions unspent (live 2026-11-03). The first ability is a
+    // stop where A only raises the shot HUD. With no bar, the soldier stop; never Commands.
+    if (gActive == &kTacticalHudRecipe && gGraph->Current()) {
+        const GraphNode* landing = nullptr;
+        for (const char* stop : {"abilities", "soldier"}) {
+            for (GraphNode* n : gGraph->Current()->Order) {
+                if (n->StopKey == stop) {
+                    landing = n;
+                    break;
+                }
+            }
+            if (landing)
+                break;
+        }
+        // A COPY: Focus re-renders before it looks, which frees the node the id was read from.
+        if (landing) {
+            const ControlId id = landing->Id;
+            if (!gGraph->Focus(id))
+                LOG_WARN("MenuNavigator: tactical HUD entry could not land on its first stop");
+        }
+    }
     AnnounceEntry();
     LOG_INFO("MenuNavigator: %s focused (HUD mode)", gActive->logName);
 }

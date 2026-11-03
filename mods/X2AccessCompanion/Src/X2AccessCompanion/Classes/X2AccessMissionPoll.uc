@@ -152,6 +152,7 @@ static function Poll()
 	PollCountdown(HUD);
 	PollTurnBrief(GRI);
 	class'X2AccessTacticalEvents'.static.PollHeldArrival();
+	class'X2AccessTacticalEvents'.static.PollNoiseIndicator();
 	// Until the list is visible with rows the baseline is retaken silently every poll.
 	if (!default.bObjBaselined)
 		default.bObjBaselined = PollObjectives(HUD, true);
