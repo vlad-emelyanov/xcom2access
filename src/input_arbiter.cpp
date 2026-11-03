@@ -376,9 +376,20 @@ bool IsClaimed(uint8_t vk, uint8_t mods)
     return FindClaim(vk, mods) >= 0;
 }
 
+namespace {
+bool sInjecting = false; // InjectSynthetic is evaluating claims (game thread only)
+} // namespace
+
+bool InjectingSynthetic()
+{
+    return sInjecting;
+}
+
 bool InjectSynthetic(const KeyEvent& e)
 {
+    sInjecting = true;
     int claim = FindClaim(e.vk, e.mods);
+    sInjecting = false;
     if (claim < 0)
         return false;
     Enqueue(e, claim);

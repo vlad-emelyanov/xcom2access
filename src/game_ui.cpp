@@ -26,7 +26,9 @@
 #include <cctype>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #ifdef _MSC_VER
 #pragma pack(push, 0x4)
@@ -2874,10 +2876,19 @@ std::string CleanText(const std::string& text)
     // "<br>") between lines it means to keep apart — a covert-action slot's tooltip is the
     // soldier's name, a break, then the reward — and stripping it outright fused the two into
     // one word. Every other tag is presentation (<font>, <img>, <p>) and still vanishes.
+    //
+    // ⛔ And a break that ENDS a phrase takes AppendPhrase's separator: as a plain space it read
+    // "MODULAR CONSTRUCTION Facility ..." and "Decreases Covert Action Duration Mike Martin" as
+    // one run-on. But most breaks only WRAP a sentence (the gamma prompt, the graphics-revert
+    // warning, a subtitle), and a comma there read "until the, left icon" — so the decision is
+    // the kernel's LineBreakIsPhraseBoundary, tested in tests/graph. A raw newline is the same
+    // break.
     std::string out;
     out.reserve(text.size());
+    std::vector<size_t> breaks; // positions in `out` of the space each break left
     bool inTag = false;
     bool pendingSpace = false;
+    bool pendingBreak = false;
     char tag[3] = {}; // the tag's first letters, lower-cased, enough to recognise "br"
     size_t tagLen = 0;
     for (char c : text) {
@@ -2891,8 +2902,10 @@ std::string CleanText(const std::string& text)
                 inTag = false;
                 const bool isBreak = tagLen >= 2 && tag[0] == 'b' && tag[1] == 'r'
                     && (tagLen == 2 || tag[2] == ' ' || tag[2] == '/');
-                if (isBreak)
+                if (isBreak) {
                     pendingSpace = !out.empty();
+                    pendingBreak = pendingSpace;
+                }
             } else if (tagLen < sizeof(tag)) {
                 tag[tagLen++] = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
             }
@@ -2900,13 +2913,34 @@ std::string CleanText(const std::string& text)
         }
         if (std::isspace(static_cast<unsigned char>(c))) {
             pendingSpace = !out.empty();
+            if (c == '\n' || c == '\r')
+                pendingBreak = pendingSpace;
             continue;
         }
         if (pendingSpace) {
+            if (pendingBreak)
+                breaks.push_back(out.size());
             out += ' ';
             pendingSpace = false;
+            pendingBreak = false;
         }
         out += c;
+    }
+    // Each break between two phrases takes the kernel's join, testing the accumulated tail; the
+    // last break first, so the positions of the earlier ones still hold. A line the game ended on a
+    // comma keeps its plain space.
+    for (size_t k = breaks.size(); k-- > 0;) {
+        const size_t pos = breaks[k];
+        const size_t start = k > 0 ? breaks[k - 1] + 1 : 0;
+        const std::string_view all(out);
+        const std::string_view before = all.substr(start, pos - start);
+        const std::string_view after = all.substr(pos + 1);
+        if (before.empty() || before.back() == ','
+            || !X2Access::Graph::LineBreakIsPhraseBoundary(before, after))
+            continue;
+        std::string head = out.substr(0, pos);
+        X2Access::Graph::AppendPhrase(head, out.substr(pos + 1));
+        out = std::move(head);
     }
     // ⛔ The game's own loc strings splice a region name into a sentence and end it with a stop:
     // "ADVENT control has risen in <region>." with the region "Eastern U.S." is "Eastern U.S..", on

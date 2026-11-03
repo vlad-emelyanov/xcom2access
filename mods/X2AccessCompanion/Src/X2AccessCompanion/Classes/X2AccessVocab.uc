@@ -323,6 +323,7 @@ var localized string BondCreateFallback;
 var localized string ScreenMonthlyReportFallback;
 var localized string ScreenRecruitsFallback;
 var localized string RecruitsEmpty;
+var localized string RecruitHired;
 var localized string ScreenCustomizeFallback;
 var localized string ScreenCustomizeOptionsFallback;
 var localized string CustomizeColours;
@@ -342,6 +343,7 @@ var localized string CovertSlotAssigned;
 var localized string CovertSlotCleared;
 var localized string CovertCostPaid;
 var localized string CovertCostRefunded;
+var localized string CovertStaffCleared;
 var localized string ScreenArmoryFallback;
 var localized string ArmoryRowFallback;
 var localized string ScreenWeaponUpgradeFallback;
@@ -707,6 +709,10 @@ var localized string ClockScanStarted;
 var localized string ClockScanStopped;
 var localized string ClockDeparting;
 var localized string ClockDepartingTo;
+// The landing, spoken when the tray comes back with the Avenger parked somewhere new (src/menu_navigator.cpp,
+// Attach). ClockArrived leads the landing site's own pin; ClockArrivedAt names a site the tray does not hold.
+var localized string ClockArrived;
+var localized string ClockArrivedAt;
 // Emergency only: the game's own refusal text (UIStrategyMap.m_strScanDisabled) is spoken first.
 var localized string GeoScanUnavailable;
 var localized string BondmateOnSquad;

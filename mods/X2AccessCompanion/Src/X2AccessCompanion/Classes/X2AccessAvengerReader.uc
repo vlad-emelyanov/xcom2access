@@ -118,6 +118,15 @@ function PollGrid()
 	// the layer being broken, and the very next arrow reveals the same box for everyone.
 	if (!bWasOnGrid)
 	{
+		// The hidden grid is already retried: coming back from the Geoscape, UIFacilityGrid.Show
+		// refuses while its CameraTravelFinished timer runs, GetGrid answers none above and
+		// returns without consuming anything, native keeps polling while its gate holds, and
+		// CameraTravelFinished shows the grid itself, so the first poll after that lands here.
+		// Nothing selected yet is not an arrival: the first sighting is the one announcement a
+		// visit gets, and spending it on an empty read left the return from the Geoscape silent
+		// (live 2026-11-03, pad: B on the Geoscape, then no word). Wait for a selection instead.
+		if (Index < 0)
+			return;
 		bWasOnGrid = true;
 		PendingIndex = INDEX_UNSET;
 	}

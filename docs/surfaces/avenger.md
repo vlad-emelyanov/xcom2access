@@ -44,6 +44,14 @@ when the game shows it.
   `` `HQPRES.m_kFacilityGrid `` — the very object `UIBuildFacilities.OnUnrealCommand` forwards
   keys to. **A gate is only as good as its other half**; changing one half of a native+script
   gate is changing half a rule.
+  - ⛔ **Build mode has TWO doors, and the Engineering one leaves a room screen in between.** The
+    grid's own X opens `UIBuildFacilities` straight over the grid; Engineering's "Build
+    Facilities" button opens it over `UIFacility_Storage`, so the stack reads build mode, the
+    room, the grid. A gate that stopped at the first non-build screen called the room the
+    blocker and build mode went silent on the pad and keyboard alike (live 2026-11-03). Once
+    `UIBuildFacilities` is the TOP, nothing under it blocks: input is top-down, it answers or
+    forwards every key, and its `Show()` hides `UIFacility_Storage`. The companion half needed
+    no change — it reads `GetCurrentScreen()` and the HQPRES grid, never what lies between.
 - ⛔ **The source's own room names are WRONG and the overlay's are right**:
   `InitializeNavigationGrid` calls slot 1 `PowerCore`, slot 2 `Hangar`, slot 17 `Storage`, but
   the player hears Research, Armory and Engineering — and Firaxis' own `shortcutRoomIndices`
@@ -775,6 +783,12 @@ first pass promotes or demotes it.
   `OnRecruitSelected(List, List.SelectedIndex)` and ignores the widget the key came through; the
   row's own RECRUIT button is `DisableNavigation()`ed. The purchase is immediate — no confirm —
   and respawns every row, so the verb invalidates the wire cache (the address-reuse hazard).
+- ⛔ **The purchase is PROVED by the array, then spoken: "Recruited: <name>".** The game's only
+  feedback is a sound and a list one row shorter, and live (2026-11-03, pad) the A press was
+  silent. `OnRecruitSelected` buys and rebuilds inside the Enter, so `m_arrRecruits` one shorter
+  right after the call is the proof; a refused press (short of supplies) leaves it whole and the
+  dialog speaks instead. The name is taken BEFORE the press — the rebuild moves the next recruit
+  into that row.
 - **A greyed row keeps its activation.** `InitRecruitItem`'s `SetDisabled` means the supplies were
   short at build time; the game still takes Enter there and answers with its own NOT ENOUGH
   SUPPLIES dialog, which the dialog recipe reads. Spoken as `unavailable` + `cannot afford`, the

@@ -2446,10 +2446,37 @@ const WireRecord* FindRecruitRow(const std::vector<WireRecord>& records, int ind
     return nullptr;
 }
 
+// The press, then its proof. OnRecruitSelected buys at once and rebuilds the list in the same
+// call (GiveRecruit, then UpdateData), so a purchase that took is visible the moment the Enter
+// returns: the recruit array is one shorter. A press it refused (short of supplies) leaves the
+// array alone and raises the game's own dialog, which the dialog recipe reads — so the count is
+// the test, never the press. The name is the row's as it stood BEFORE the press: the rebuild has
+// already moved the next recruit into that index.
 void RecruitRowAt(int index)
 {
-    GameUI::RecruitSelected(GameUI::ReadRecruits(gScreen), index);
+    GameUI::RecruitView before = GameUI::ReadRecruits(gScreen);
+    std::string name;
+    if (const WireRecord* rec = FindRecruitRow(FetchRecruitWords(before), index))
+        name = RecField(*rec, "name");
+    const int countBefore = before.recruits;
+
+    GameUI::RecruitSelected(before, index);
     gRecruitWords.Invalidate();
+
+    GameUI::RecruitView after = GameUI::ReadRecruits(gScreen);
+    // Both counts must be real reads: a faulted read clamps to 0, and 0 after a good 20 would
+    // otherwise announce a hire that never happened.
+    if (before.recruitsRead && after.recruitsRead && after.screen
+        && after.recruits < countBefore) {
+        if (name.empty())
+            name = Vocab::SoldierFallback;
+        LOG_INFO("MenuNavigator: recruited %s (%d -> %d)", name.c_str(), countBefore,
+            after.recruits);
+        TTS::Speak(Vocab::Format(Vocab::RecruitHired, name));
+    } else {
+        LOG_INFO("MenuNavigator: recruit press on %d took nothing (%d -> %d)", index, countBefore,
+            after.recruits);
+    }
 }
 
 // The right-hand panel — cost, time, the bio — one node per line, read at ANNOUNCE time with the

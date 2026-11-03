@@ -788,6 +788,7 @@ struct RecruitView {
     std::vector<RecruitRow> rows;
     int selected = -1;     // UIList::SelectedIndex
     int recruits = 0;      // m_arrRecruits.Length — the COUNT only; the elements are the companion's
+    bool recruitsRead = false; // the count above came from a successful read, not a failed one
     std::string title;     // m_strListTitle ("RECRUITS")
     std::string emptyText; // m_strNoRecruits — the line UpdateData pushes through setEmpty
 };

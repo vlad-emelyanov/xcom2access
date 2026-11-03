@@ -410,6 +410,12 @@ path-API survey, the field maps, screen lifetime — is `docs/engine-notes.md`.*
     for anyone, at any range. **When the only existing implementation of a readout is the AI's,
     that is the tell** — the cover ring passes, RT's firing-position gear is refused
     (`docs/surfaces/tactical.md`).
+  - **User-approved exception (2026-11-03): the scanner's Positions ring.** The user asked for
+    recommended places to stand, standing in for a sighted player's glance over the map. It is
+    allowed because every word on an entry (cover, flank, shots, high ground, loot, dash) is a
+    fact the game draws for that tile; only the ORDER is ours, and it is labelled as a
+    recommendation. It counts only enemies the squad can see now. Do not extend it to facts the
+    game draws nowhere.
 - **A recipe is the RULE; game-native narrate-only is the EXCEPTION, and the test is
   destruction.** Recipes buy focus tracking, a stable reading order, and stops on panels the game
   makes unfocusable. *Narrate-only is justified only when taking the arrows would destroy

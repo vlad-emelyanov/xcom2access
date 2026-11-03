@@ -75,6 +75,50 @@ void OnAnnounce(const InputArbiter::KeyEvent& e)
     Call("AnnounceRoom", Narrator::Channel::Aid);
 }
 
+// ---- the pad's soldier cycle (LT + RB / LT + LB on the armory family) ----
+//
+// The game cycles the soldier on the bumpers (and Tab / LeftShift, E / Q under our config), but
+// in the Menu layer the bumpers are our section change, so a pad player had no way to switch
+// soldiers at all (live 2026-11-03). The gamepad maps LT + RB / LT + LB to F14 / F13, keys no
+// physical keyboard path uses here, and this claim hands the top screen the game's OWN bumper
+// command, so every gate it applies stays the game's. The keyboard keeps E / Q, untouched.
+constexpr uint8_t kSoldierNextVk = VK_F14;
+constexpr uint8_t kSoldierPrevVk = VK_F13;
+constexpr const char* kArmoryReaderClass = "X2AccessArmoryReader";
+
+bool gSoldierCycleScreen = false; // published from the tick for the claim's activeWhen
+
+std::string CycledSoldier()
+{
+    std::string who;
+    if (!GameUI::CallCompanion(kArmoryReaderClass, "DescribeCycledSoldier", nullptr, &who))
+        return {};
+    return GameUI::CleanText(who);
+}
+
+void OnSoldierCycle(const InputArbiter::KeyEvent& e)
+{
+    if (!e.down || e.repeat)
+        return;
+    void* screen = GameUI::FindSoldierCycleScreen();
+    if (!screen)
+        return;
+    const int direction = e.vk == kSoldierNextVk ? 1 : -1;
+    const std::string before = CycledSoldier();
+    if (!GameUI::SendSoldierCycle(screen, direction)) {
+        LOG_INFO("Avenger: soldier cycle command did not go through");
+        return;
+    }
+    // CycleToSoldier runs inside the command (the promotion screen re-pushes itself there too),
+    // so the screen on top already shows the new soldier. Unchanged means the game refused —
+    // one soldier, the tutorial, an after-action promotion — and answered with its own sound.
+    const std::string after = CycledSoldier();
+    if (!after.empty() && after != before)
+        Narrator::Say(Narrator::Channel::Focus, after);
+    else
+        LOG_INFO("Avenger: soldier cycle %d left '%s'", direction, after.c_str());
+}
+
 } // namespace
 
 void Init()
@@ -89,6 +133,11 @@ void Init()
     RegisterClaim({VK_DELETE, ModNone, [] { return gActive; }, OnAnnounce,
         "Avenger grid: re-announce room"});
 
+    RegisterClaim({kSoldierNextVk, ModNone, [] { return gSoldierCycleScreen; }, OnSoldierCycle,
+        "Armory: next soldier (pad LT + RB)"});
+    RegisterClaim({kSoldierPrevVk, ModNone, [] { return gSoldierCycleScreen; }, OnSoldierCycle,
+        "Armory: previous soldier (pad LT + LB)"});
+
     LOG_INFO("Avenger: claims registered");
 }
 
@@ -99,6 +148,8 @@ void OnTick()
     if (now - sLastMs < kPollIntervalMs)
         return;
     sLastMs = now;
+
+    gSoldierCycleScreen = GameUI::FindSoldierCycleScreen() != nullptr;
 
     // ⛔ OwnsInput(), not IsAttached() — the gating rule CLAUDE.md states for the tile cursor,
     // now needed here for the same reason: the ant farm's AMBIENT recipe (recipe_avenger.cpp)
