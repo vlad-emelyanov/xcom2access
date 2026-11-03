@@ -1263,6 +1263,44 @@ anything that activates a row: an A sent after this Escape landed on a save and 
 
 ## Queued work
 
+### User playtest notes, 2026-11-03 (controller, Campaign 6) — not started
+
+The user's own words are paraphrased; each item is a request, not yet a design.
+
+1. **One "go there" button instead of two.** LT+B (Positions, which plant the cursor as you step)
+   and LT+RB (plant on any other scanner selection) behave differently, and the difference is
+   confusing. Wanted: one button that cycles through every option for the selected category or
+   item; when the item has only one option, that is simply where the cursor goes. And for an
+   ENEMY (or any target), the options should include good tactical spots to shoot it FROM —
+   positions with a shot on that enemy (cover, not flanked by visible enemies), not just the tile
+   next to it. Natural shape: the Positions advisor (`X2AccessPositionAdvisor.uc`) gains a target
+   mode that scores reachable tiles by "has a shot on this unit" plus its usual terms, and the
+   scanner's go-there verb offers those spots for an enemy selection, the objective-ward spots for
+   a marker, and the marker tile itself as the fallback. The user also asked (same session) about
+   steering toward the objective: Positions only uses the objective direction as a tie-break with
+   no enemy in view; a stronger "toward the objective" weight belongs in the same rework.
+   Fog rule unchanged: visible enemies only.
+2. **Flank state on soldier switch.** When LB/RB (or Tab/E/Q) switches soldiers, the line should
+   say whether that soldier is currently flanked (by a visible enemy) — the same fact the game
+   draws as the red/yellow shield on the unit flag. Today the switch reads name, health and actions
+   (`X2AccessUnitReader` selection line). Use the tile reader's flank test (`DoesFlankCover`, as
+   the move preview's "flanked" does) against visible enemies only.
+3. **Descriptions of abilities and promotions.** The user could not find how to hear what an
+   ability does — e.g. a War of the Chosen ability such as Vengeance/Revenge on the tactical ability
+   bar — nor the description of a perk on the promotion screen. The game shows these as tooltips /
+   the ability info panel (sighted parity: the text is on screen). Check what the HUD layer's
+   ability nodes and the promotion rows already expose (pad Y / Space reads "details" on menu
+   screens, `HelpPadMenu2`), make the description reachable on the pad and keyboard on both
+   surfaces, and make the help pages say how. If it already works somewhere, the gap is
+   discoverability: say it in the node hint or the help.
+4. **Two presses of A to move — intentional?** Yes, by design: the first press previews the move
+   (tiles, dash, path risks such as "breaks concealment", cover at the end, seen-by count), the
+   second commits. This is the blind stand-in for a sighted player hovering the path before they
+   click, and it guards against an accidental move that breaks concealment or spends the turn. The
+   user asked rather than objected; revisit only if they want a setting (e.g. a single-press move
+   option, or single press when the preview has no warnings).
+
+
 0. **More earcons**, now that the pipeline exists (drop a WAV in `Sounds/`, register it, play it
    by name). Candidates from the RT palette and this mod's own gaps, in value order: the enemy
    side of sight — "Seen by N" on the move preview is already spoken, and a tone under it would
