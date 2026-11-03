@@ -36,6 +36,11 @@ var bool bWasRaised;
 // The history frame count when the shot HUD came up. A cancel leaves it unchanged by the time the
 // HUD lowers; a fired ability submits a frame first. That is how a cancel is told from a confirm.
 var int RaisedFrameCount;
+// Set when the HUD lowers; decided on a later poll (see PollTargeting). A confirm submits its frame
+// latently, after the HUD has already lowered, so the frame count cannot be read at the lowering.
+var bool bPendingMapCheck;
+var int MapCheckPolls;
+var float MapCheckStart;
 
 // Which MODE the shot HUD is in, reflected out to native next to NativeResult (the same pattern
 // the hacking screen uses for its own NativeState). "freeaim" while a cursor-targeted ability is
@@ -105,13 +110,37 @@ function PollTargeting()
 			ResetAim();
 			// A sighted player watches the targeting HUD close and the map come back. The game has
 			// no cancel word of its own, so say the word the HUD layer uses when it hands focus back
-			// to the map. Only when nothing was submitted since the raise: a fired ability lowers
-			// the HUD too, and that one is narrated by its own result.
-			if (HUD != none && `XCOMHISTORY.GetNumGameStates() == RaisedFrameCount)
-				NativeResult = class'X2AccessVocab'.default.TacticalWorldMode;
+			// to the map. Decided below on a later poll, not here.
+			if (HUD != none)
+			{
+				bPendingMapCheck = true;
+				MapCheckPolls = 0;
+				MapCheckStart = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+			}
+		}
+		else if (bPendingMapCheck)
+		{
+			// Known gap: a cancel that coincides with an unrelated history frame stays silent.
+			// A fired ability lowers the HUD before its frame lands, so wait at least two polls and
+			// until the visualizer is idle. No new frame means it was a cancel; a frame means a shot,
+			// narrated by its own result. Silent at the 2 s cap.
+			MapCheckPolls++;
+			if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - MapCheckStart > 2.0)
+			{
+				bPendingMapCheck = false;
+			}
+			else if (MapCheckPolls >= 2
+				&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+			{
+				bPendingMapCheck = false;
+				if (`XCOMHISTORY.GetNumGameStates() == RaisedFrameCount)
+					NativeResult = class'X2AccessVocab'.default.TacticalWorldMode;
+			}
 		}
 		return;
 	}
+	// Raised again: any pending cancel check is void.
+	bPendingMapCheck = false;
 	if (!bWasRaised)
 		RaisedFrameCount = `XCOMHISTORY.GetNumGameStates();
 	bWasRaised = true;
@@ -1542,9 +1571,6 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	}
 
 	bLandPending = false;
-	bLandWarned = true;
-	LastLandX = Landing.X;
-	LastLandY = Landing.Y;
 	// The offset is measured from the SHOOTER's tile, the same origin the aim line uses
 	// (DescribeAim), so both lines place a tile by the same reference. It used to be measured from the
 	// aim tile, which made the two lines disagree about where the same landing was.
@@ -1552,6 +1578,9 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 		`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
 	if (Shooter == none)
 		return "";
+	bLandWarned = true;
+	LastLandX = Landing.X;
+	LastLandY = Landing.Y;
 	Home = Shooter.TileLocation;
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands,
 		class'X2AccessTileReader'.static.OffsetWords(Home, Landing));

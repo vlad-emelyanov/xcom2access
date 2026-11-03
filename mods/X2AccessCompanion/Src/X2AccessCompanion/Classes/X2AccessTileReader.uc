@@ -201,6 +201,7 @@ function CursorFloorPoll()
 	local XCom3DCursor Cursor;
 	local XComWorldData WorldData;
 	local TTile Target;
+	local int Control;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
@@ -209,13 +210,17 @@ function CursorFloorPoll()
 		return;
 	// The game re-floors the camera under the AI's visualization (measured: "Floor 0 of 2" spoken
 	// mid enemy turn with no key pressed). Nothing the player did, so nothing to say and nothing to
-	// re-land: adopt the level silently and let the first player-turn change speak. Our own moves
-	// adopt LastSpokenFloor themselves, so this gate costs a player-caused readout nothing.
-	if (!PlayerHasControl())
+	// re-land: adopt the level silently. Our own moves adopt LastSpokenFloor themselves, so this gate
+	// costs a player-caused readout nothing. In the XCom unit-actions phase with the visualizer only
+	// busy, return WITHOUT adopting so the change is spoken once it goes idle.
+	Control = PlayerControl();
+	if (Control == 0)
 	{
 		LastSpokenFloor = Cursor.m_iRequestedFloor;
 		return;
 	}
+	if (Control == 1)
+		return;
 	if (LastSpokenFloor < 0 || !bPlanted || PlantedMissionID != CurrentMissionID())
 	{
 		LastSpokenFloor = Cursor.m_iRequestedFloor;
@@ -232,21 +237,23 @@ function CursorFloorPoll()
 	AppendPart(NativeResult, DescribeTile(Target, false));
 }
 
-// True only while it is an XCom unit-actions turn and the visualizer is idle, the one stretch in
-// which a floor change under the cursor can be the player's doing.
-private function bool PlayerHasControl()
+// 0 = not an XCom unit-actions turn (nothing the player did), 1 = it is, but the visualizer is
+// busy (wait), 2 = the player is in control.
+private function int PlayerControl()
 {
 	local X2TacticalGameRuleset Rules;
 	local XComGameState_Player ActionPlayer;
 
-	if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
-		return false;
 	Rules = `TACTICALRULES;
 	if (Rules == none || Rules.GetStateName() != 'TurnPhase_UnitActions')
-		return false;
+		return 0;
 	ActionPlayer = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(
 		Rules.GetCachedUnitActionPlayerRef().ObjectID));
-	return ActionPlayer != none && ActionPlayer.GetTeam() == eTeam_XCom;
+	if (ActionPlayer == none || ActionPlayer.GetTeam() != eTeam_XCom)
+		return 0;
+	if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return 1;
+	return 2;
 }
 
 // Recenter the cursor on the active unit and read its tile.
