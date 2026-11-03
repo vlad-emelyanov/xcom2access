@@ -821,6 +821,8 @@ SaveLoadView ReadSaveLoad(void* screen)
         MenuItem remove = ReadButtonField(row, kSaveRowDeleteOffset);
         slot.remove = remove.handle;
         slot.deleteLabel = std::move(remove.label);
+        if (void* deleteBtn = ReadPtrRaw(row, kSaveRowDeleteOffset))
+            slot.deleteWord = CleanText(ReadFStringField(deleteBtn, kButtonTextOffset));
 
         v.slots.push_back(std::move(slot));
     }

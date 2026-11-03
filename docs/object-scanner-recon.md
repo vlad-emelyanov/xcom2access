@@ -330,9 +330,11 @@ Same split as the tile cursor, for the same reason (the map is not a widget tree
   is covered*), everything lives next to the data in script, so an SDK regeneration or a Highlander
   bump cannot silently break it.
 
-Shared state with the tile cursor: the scan origin. RT's `ScanFrom()` is "the planted cursor, else
-the anchor unit". Ours should be the same — tile cursor if planted this mission, else the active
-soldier's tile — so browsing and stepping describe the same world from the same place.
+The scan origin. RT's `ScanFrom()` is "the planted cursor, else the anchor unit", and ours first
+copied it. **Superseded (2026-11):** outside free aim the origin is the active soldier's tile, never
+the planted tile cursor, because a live tester choosing move targets heard cursor-relative distances
+as soldier-relative ones; in free aim it is the placed aim tile, else the shooter. The tile cursor's
+own readout answers "what is around this tile" (`docs/surfaces/tactical.md`, object scanner).
 
 ### 4.3 The action verb is "go there", not "interact"
 

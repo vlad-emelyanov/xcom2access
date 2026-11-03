@@ -220,7 +220,7 @@ what a screen reader said: `/speech` is what the mod handed over, whichever back
 against a game that is already up at the main menu (`-Start` launches it first), and checks the
 speech. No scenario name = every file not tagged `tag slow`. `-DryRun` parses the scenarios and
 prints their steps without touching the game. Exit 0 pass, 1 a scenario or the audit failed, 5 the
-game crashed or hung. After a `-Start` launch it first warms up, because the first inputs of a new process are lost: it presses Down until the main menu speaks a row (at most five tries, then Up to restore the selection; usually about 3 s), then pad R3, which nothing claims there. A fixed blind press was not enough. Never ? for the probe: help pages advance on a repeat inside 8 s, so `help` would hear page 2. It never loads a save: a scenario may open the Load Game list and step through
+game crashed or hung. After a `-Start` launch it first warms up, because the first inputs of a new process are lost: it presses End then Home until Home's own speech names the first main-menu row (at most five pairs, then a closing Home; only absolute moves, so a lost press or line cannot leave the selection off by one; usually about 3 s), then pad R3, which nothing claims there. A fixed blind press was not enough. Never ? for the probe: help pages advance on a repeat inside 8 s, so `help` would hear page 2. It never loads a save: a scenario may open the Load Game list and step through
 it, never press A on a row.
 
 One step per line, `#` starts a comment line:

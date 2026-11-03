@@ -102,24 +102,30 @@ if (-not ($r.Lines -join "`n").Trim()) { Write-Output "the dev server does not a
 
 # ---- warm-up after a fresh launch: the first inputs of a new process are lost (measured 2026-11-02,
 # help and load_list failed with silence, then passed on a rerun; a fixed F24 warm-up was not enough,
-# help still failed on the first run after -Start). So wait for PROOF that input reaches the mod: press
-# Down on the main menu until a row is spoken, at most five tries, then Up once to put the selection
-# back. Not ?: help pages step on a repeat inside 8 s, so a ? here would make help.txt hear page 2.
-# Usually one or two presses, about 3 s; a mod that never answers costs about 8 s and is reported, and
-# the scenarios then fail on their own. Then one pad press nothing claims on the main menu (R3 is in no
-# row of the pad table and the shell binds nothing to it), for the pad's own first-input loss.
+# help still failed on the first run after -Start). So wait for PROOF that input reaches the mod, using
+# only ABSOLUTE moves so a lost press or a lost line can never leave the selection off by one: End then
+# Home, and ready once Home's own speech names the FIRST main-menu row. A lost End leaves the cursor on
+# the first row, where Home is silent (the edge jump speaks only a move), so the pair retries; a lost
+# line still left the press landed, and the next Home lands on the same row. Attach speech is ignored:
+# only the Home call's speech is tested, and only against the first row. A closing Home makes the end
+# state the first row whatever happened. Not ?: help pages step on a repeat inside 8 s, so a ? here
+# would make help.txt hear page 2. At most five pairs; usually one, about 3 s; a mod that never answers
+# costs about 15 s and is reported, and the scenarios then fail on their own. Then one pad press nothing
+# claims on the main menu (R3 is in no row of the pad table and the shell binds nothing to it), for the
+# pad's own first-input loss.
+$firstRow = '(?i)new game|новая игра'
 if ($launched) {
     $ready = $false
     for ($try = 1; $try -le 5 -and -not $ready; $try++) {
-        $r = Invoke-Xctl @("key", "Down", "-Settle", "1500", "-Quiet", "300")
-        if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
-        if ((Get-Speech $r.Lines).Count) { $ready = $true }
+        foreach ($k in "End", "Home") {
+            $r = Invoke-Xctl @("key", $k, "-Settle", "1500", "-Quiet", "300")
+            if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
+        }
+        if (Get-Speech $r.Lines | Where-Object { $_ -match $firstRow }) { $ready = $true }
     }
-    if ($ready) {
-        $r = Invoke-Xctl @("key", "Up", "-Settle", "1500", "-Quiet", "300")
-        if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
-    }
-    else { Write-Output "warm-up: five presses of Down spoke nothing; input may not be reaching the game" }
+    $r = Invoke-Xctl @("key", "Home", "-Settle", "600", "-Quiet", "300")
+    if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
+    if (-not $ready) { Write-Output "warm-up: five End, Home pairs never spoke the first main menu row; input may not be reaching the game" }
     $r = Invoke-Xctl @("pad", "R3", "-Settle", "600", "-Quiet", "300")
     if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
 }

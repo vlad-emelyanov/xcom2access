@@ -953,13 +953,15 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
         // row, then hand the SCREEN its FXS_BUTTON_X (UILoadGame / UISaveGame.OnUnrealCommand ->
         // OnDelete, which acts on m_iCurrentSelection and raises the game's own confirm). Mouse
         // mode keeps no secondary, so its Backspace still reaches the game's RawInputListener.
-        if (KeyboardGate::ControllerMode() && slot.remove) {
+        // Offered on every REAL save, not on a visible Delete: controller mode hides the button on
+        // rows not yet focused, and the new-save row (id -1) is the only one OnDelete refuses.
+        if (KeyboardGate::ControllerMode() && slot.id != -1) {
             vt.OnSecondary = [index]() {
                 if (!KeyboardGate::ControllerMode())
                     return;
                 GameUI::SaveLoadView live = GameUI::ReadSaveLoad(gScreen);
                 for (const GameUI::SaveSlot& s : live.slots) {
-                    if (s.index == index && s.remove) {
+                    if (s.index == index && s.id != -1) {
                         GameUI::SetSaveLoadSelection(gScreen, index);
                         GameUI::SendScreenCommand(gScreen, GameUI::kCmdButtonX);
                         return;
@@ -983,12 +985,17 @@ std::string SaveLoadName()
     // player reads it off the highlighted row's second button; this layer does not put that
     // button in the graph (see the section note), so this is where the affordance lives. The
     // game's own nav help offers nothing but Back on mouse+keyboard.
+    // Controller mode keys it on a REAL save rather than a visible button, the same test as the
+    // row's secondary: Delete is hidden on unfocused rows there, so on the save screen (whose
+    // first, focused row is the new-save slot with no Delete) the visible test never fired.
+    const bool pad = KeyboardGate::ControllerMode();
     for (const GameUI::SaveSlot& slot : view.slots) {
-        if (slot.remove && !slot.deleteLabel.empty()) {
+        const std::string& word = pad ? slot.deleteWord : slot.deleteLabel;
+        const bool offered = pad ? slot.id != -1 : slot.remove != nullptr;
+        if (offered && !word.empty()) {
             AppendPhrase(name,
-                slot.deleteLabel + ": "
-                    + (KeyboardGate::ControllerMode() ? std::string(Vocab::KeyBackspacePad)
-                                                      : std::string(Vocab::KeyBackspace)),
+                word + ": "
+                    + (pad ? std::string(Vocab::KeyBackspacePad) : std::string(Vocab::KeyBackspace)),
                 ". ");
             break;
         }

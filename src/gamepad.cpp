@@ -309,14 +309,17 @@ std::atomic<bool> sPassedRStick{false};
 std::atomic<bool> sPassedLeftTrigger{false};
 std::atomic<bool> sPassedRightTrigger{false};
 
-// ⛔ What the engine is handed must MOVE its packet number whenever WE change what it shows. A press
-// hidden on one poll and shown on the next (Back pressed while LT was still travelling up through
-// the chord threshold, then passed once our tick saw LT gone) is otherwise a state change under an
-// unchanged dwPacketNumber, and an XInput reader that skips unchanged packets never sees the press.
-// Back is end turn, acted on at its release; one was lost live in tactical, and this is the one path
-// in the filter that could lose a Back silently (whether the engine skips on the packet number is
-// unmeasured: docs/input-map.md). Per user index, written only by the filter; the offset only grows,
-// so a raw change can never cancel it out.
+// ⚠ A SPECULATIVE GUARD, not a measured fix. When our masking changes what the engine is handed
+// under an unchanged raw dwPacketNumber (Back pressed while LT was still travelling up through the
+// chord threshold: hidden for a poll, shown once our tick saw LT gone), the packet number is moved
+// too. It matters only if BOTH of two unmeasured things hold: the launch is one where the engine
+// reads XInput at all (it does not always, see the virtual-pad note below and docs/input-map.md),
+// and its pad loop skips a packet number it has already seen. Back is end turn, acted on at its
+// release, and one was lost live in tactical; this is the one path in the filter that could lose a
+// Back silently. To confirm: the dev `/pad` readout's "engine filter calls" (sFilterCalls) must be
+// rising for this to be reachable at all, and then a Back pressed while releasing LT either ends the
+// turn or does not. Harmless if the engine compares states instead. Per user index, written only by
+// the filter; the offset only grows, so a raw change can never cancel it out.
 std::atomic<uint64_t> sOutSignature[kSlots];
 std::atomic<DWORD> sOutRawPacket[kSlots];
 std::atomic<DWORD> sOutPacketOffset[kSlots];
@@ -808,7 +811,8 @@ void ClearVirtualPad()
     sDevPacket.fetch_add(1, std::memory_order_relaxed);
 }
 
-// ⛔ The engine does not poll XInputGetState in this build (measured: docs/input-map.md, "Virtual
+// ⛔ The engine does not ALWAYS poll XInputGetState (measured: some launches never call the filter,
+// others call it about 35 times a second; docs/input-map.md, "The engine does not always poll the
 // pad"), so a virtual press the game must see is delivered where XInput's result ends up: the live
 // input object's own InputEvent, a press then a release, the same pair a pad hands it. Done when
 // the mod's layer does not itself act on the press: a mapped input is the mod's, and delivering it

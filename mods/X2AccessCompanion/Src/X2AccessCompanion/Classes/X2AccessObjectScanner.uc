@@ -2385,23 +2385,15 @@ private function bool ScanOrigin(out TTile Origin)
 	// Free aim: the point the player is steering is the aim tile, and the walk cursor was left
 	// wherever it last was, which can be the very marker being read ("0 tiles" for a terminal the
 	// aim point was four tiles from). Before the first aim key the aim point is the shooter's own
-	// tile, so that is the origin until it is planted.
-	if (class'X2AccessTacticalReader'.default.bWasFreeAim)
+	// tile, which is the soldier origin below.
+	if (class'X2AccessTacticalReader'.default.bWasFreeAim
+		&& class'X2AccessTacticalReader'.default.bAimPlanted
+		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
 	{
-		if (class'X2AccessTacticalReader'.default.bAimPlanted
-			&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
-		{
-			Origin.X = class'X2AccessTacticalReader'.default.AimX;
-			Origin.Y = class'X2AccessTacticalReader'.default.AimY;
-			Origin.Z = class'X2AccessTacticalReader'.default.AimZ;
-			return true;
-		}
-		UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
-		if (UnitState != none)
-		{
-			Origin = UnitState.TileLocation;
-			return true;
-		}
+		Origin.X = class'X2AccessTacticalReader'.default.AimX;
+		Origin.Y = class'X2AccessTacticalReader'.default.AimY;
+		Origin.Z = class'X2AccessTacticalReader'.default.AimZ;
+		return true;
 	}
 
 	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
