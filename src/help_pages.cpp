@@ -167,7 +167,7 @@ void Speak()
     // The first page of a multi-page context says there is more. Both parts end in a full stop,
     // so a plain space joins them.
     if (sPage == 0 && pages.count > 1) {
-        const std::string more = Vocab::HelpMore;
+        const std::string more = pad ? std::string(Vocab::HelpPadMore) : std::string(Vocab::HelpMore);
         if (!more.empty())
             text += " " + more;
     }

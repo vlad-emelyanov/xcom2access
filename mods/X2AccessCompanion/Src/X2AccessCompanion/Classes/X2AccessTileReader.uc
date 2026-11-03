@@ -57,6 +57,7 @@ var int PlantedMissionID;
 // commits. Stateless beyond the tile — no timeout; stepping the cursor clears it.
 var bool bMovePending;
 var TTile PendingMoveTile;
+var int PendingMoveUnitID;
 
 // The floor LEVEL the player last heard (or our own code last set), CursorFloorPoll's change
 // detector. -1 until the first observation. The game's m_iRequestedFloor is the truth; this
@@ -276,6 +277,31 @@ function CursorAnnounce()
 	AppendPart(NativeResult, DescribeTile(Tile, true));
 }
 
+// The first-press move preview for a destination: tile count, dash, path risks, hazards, cover
+// edges, sight, then the commit prompt. One builder for the exact-tile press and the clamped one.
+private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit ActiveUnit,
+	XComGameState_Unit UnitState, XComWorldData WorldData, TTile Dest)
+{
+	local float Cost;
+	local string Desc;
+
+	Desc = class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
+		class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
+		class'X2AccessVocab'.default.Tiles_Many);
+	Cost = ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(Dest);
+	if (Cost >= 0 && Cost > ActiveUnit.GetMobility())
+		AppendComma(Desc, class'X2AccessVocab'.default.ReachDash);
+	// The path-marker warnings, BEFORE the commit prompt: a blind player must hear "breaks
+	// concealment" while the second press is still theirs to withhold.
+	class'X2AccessHelper'.static.AppendComma(Desc, DescribePathRisks(PathingPawn, UnitState));
+	class'X2AccessHelper'.static.AppendComma(Desc, DescribePathHazards(PathingPawn, UnitState));
+	AppendPart(Desc, DescribeCoverEdges(WorldData.GetPositionFromTileCoordinates(Dest), true));
+	// Who would see the soldier there and whether the cover holds.
+	AppendPart(Desc, DescribeSight(Dest, WorldData.GetPositionFromTileCoordinates(Dest)));
+	AppendPart(Desc, class'X2AccessVocab'.default.PressAgainToMove);
+	return Desc;
+}
+
 // Two-press guarded move order. First press: path preview (tiles, action cost, destination
 // cover). Second press on the same destination: the game's own click-to-move
 // (XComTacticalInput.ClickToPath — includes the end-of-move melee behavior a real click has).
@@ -291,8 +317,7 @@ function CursorMoveTo()
 	local XGUnit ActiveUnit;
 	local XComGameState_Unit UnitState;
 	local TTile CursorTile, Dest;
-	local float Cost;
-	local string Desc;
+	local string Desc, Refusal;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
@@ -332,45 +357,46 @@ function CursorMoveTo()
 	// player reads off the screen here: the tile the game WOULD walk to, said as an offset from
 	// the tile the player is standing on. Measured live 2026-09-16 (DescribeTile has the trace).
 	Dest = PathingPawn.LastDestinationTile;
+	Refusal = "";
 	if (!SameTile(Dest, CursorTile))
 	{
 		if (!WorldData.IsFloorTileAndValidDestination(CursorTile, UnitState))
-			NativeResult = class'X2AccessVocab'.default.CannotStandThere;
+			Refusal = class'X2AccessVocab'.default.CannotStandThere;
 		else if (ActiveUnit.m_kReachableTilesCache == none
 			|| ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(CursorTile) < 0)
-			NativeResult = class'X2AccessVocab'.default.ReachOutOfRange;
+			Refusal = class'X2AccessVocab'.default.ReachOutOfRange;
 		else
-			NativeResult = class'X2AccessVocab'.default.CannotStopThere;
+			Refusal = class'X2AccessVocab'.default.CannotStopThere;
 		Desc = OffsetWords(CursorTile, Dest);
 		if (Desc != "")
-			AppendPart(NativeResult, class'X2AccessVocab'.static.FillS(
+			AppendPart(Refusal, class'X2AccessVocab'.static.FillS(
 				class'X2AccessVocab'.default.Nearest, Desc));
-		bMovePending = false;
-		return;
+		// The clamped destination is the tile the game's own click walks to (ClickToPath ->
+		// PerformPath runs PathingPawn.PathTiles, built for LastDestinationTile, never the raw
+		// cursor). So when it is a real, reachable tile other than the unit's own, the refusal is
+		// not a dead end: it carries the same preview and a second press walks there. Otherwise
+		// the dead end stays.
+		if (SameTile(Dest, UnitState.TileLocation)
+			|| ActiveUnit.m_kReachableTilesCache == none
+			|| ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(Dest) < 0)
+		{
+			NativeResult = Refusal;
+			bMovePending = false;
+			return;
+		}
 	}
 
-	if (!bMovePending || !SameTile(PendingMoveTile, Dest))
+	if (!bMovePending || !SameTile(PendingMoveTile, Dest)
+		|| PendingMoveUnitID != UnitState.ObjectID)
 	{
 		// First press: preview. The path is the one the pathing pawn already built for this
-		// cursor position — exactly what the game would run.
-		Desc = class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
-			class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-			class'X2AccessVocab'.default.Tiles_Many);
-		Cost = ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(Dest);
-		if (Cost >= 0 && Cost > ActiveUnit.GetMobility())
-			AppendComma(Desc, class'X2AccessVocab'.default.ReachDash);
-		// The path-marker warnings, BEFORE the commit prompt — a blind player must hear "breaks
-		// concealment" while the second press is still theirs to withhold.
-		class'X2AccessHelper'.static.AppendComma(Desc, DescribePathRisks(PathingPawn, UnitState));
-		class'X2AccessHelper'.static.AppendComma(Desc, DescribePathHazards(PathingPawn, UnitState));
-		AppendPart(Desc, DescribeCoverEdges(WorldData.GetPositionFromTileCoordinates(Dest), true));
-		// Who would see the soldier there and whether the cover holds — the eye markers and the
-		// red shield the game draws on this very destination while the puck sits on it.
-		AppendPart(Desc, DescribeSight(Dest, WorldData.GetPositionFromTileCoordinates(Dest)));
-		AppendPart(Desc, class'X2AccessVocab'.default.PressAgainToMove);
-		NativeResult = Desc;
+		// cursor position, exactly what the game would run.
+		Desc = BuildMovePreview(PathingPawn, ActiveUnit, UnitState, WorldData, Dest);
+		NativeResult = Refusal;
+		AppendPart(NativeResult, Desc);
 		bMovePending = true;
 		PendingMoveTile = Dest;
+		PendingMoveUnitID = UnitState.ObjectID;
 		return;
 	}
 

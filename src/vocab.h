@@ -160,6 +160,7 @@ inline constexpr Word SurfaceBondReader{"SurfaceBondReader"};
 inline constexpr Word SurfaceReportReader{"SurfaceReportReader"};
 inline constexpr Word NavHelpUnavailable{"NavHelpUnavailable"};
 inline constexpr Word HelpMore{"HelpMore"};
+inline constexpr Word HelpPadMore{"HelpPadMore"};
 inline constexpr Word HelpWorld1{"HelpWorld1"};
 inline constexpr Word HelpWorld2{"HelpWorld2"};
 inline constexpr Word HelpWorld3{"HelpWorld3"};
