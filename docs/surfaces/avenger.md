@@ -374,8 +374,8 @@ Every word is a RETAINED widget read, no `XCOMHISTORY` and no Flash: `FacilityHe
   well, so its opening and closing each refetch.
 - Probe insists the facility screen is TOPMOST, which keeps this recipe from attaching over the
   choose-research screen or the facility summary the room's own verbs push.
-- ⚠ Known gap: `UIFacility_Infirmary` spawns its own `PatientList` (`UIList`), the only facility
-  subclass that adds navigable content of its own; it is unread.
+- `UIFacility_Infirmary` is DEAD CODE (audit 2026-10-30): its `PatientList` is never shown in the
+  shipped game, so there is no gap to close.
 
 ## Debris room
 

@@ -304,6 +304,12 @@ TextField**, which no screen reader can see, so nothing echoes their own keystro
 
 ## Settings (`UIOptionsPCScreen`)
 
+- ⚠ **KEY BINDINGS (`UIKeybindingsPCScreen`) IS NOT READ OR OPERABLE, AND ENTER ON A BINDING ROW
+  SAVES.** Pressing Enter there rebinds or saves and exits without any warning
+  (`UIKeybindingsPCScreen.uc:424-429`, `:610-622`; `accessibility-audit-2026-10-30.md` §4). A blind
+  player should not press Enter on that screen unintentionally: leave with Escape. Never poke
+  `PlayerInput.Bindings` at runtime either (`input-map.md`).
+
 - ⛔ **Settings never clears its focused bit, so its probe tests the STACK POSITION, not the
   bit.** `UIOptionsPCScreen.OnLoseFocus` overrides `UIScreen`'s without calling `super` — it
   `Hide()`s and clears the nav help and leaves `bIsFocused` set (SrcOrig

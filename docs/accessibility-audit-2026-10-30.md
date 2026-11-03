@@ -255,11 +255,11 @@ tile when jump-to-subject is built.
 
 Still owed (`input-map.md` and `next-steps.md` are already corrected):
 
-- `gamepad.h`: "the game stays in its mouse-and-keyboard mode" is not true here.
-- `ui-inventory.md:86`: Key Bindings is not done.
-- `ui-inventory.md:142`: `UIAbilityInfoScreen` is not reached from the armory in vanilla source.
+- `gamepad.h`: "the game stays in its mouse-and-keyboard mode" is not true here. (NOT FOUND in `src/gamepad.h`; the nearest wording is `src/gamepad.cpp:620`, Batch P's file, left for them.)
+- `ui-inventory.md:86`: Key Bindings is not done. (DONE)
+- `ui-inventory.md:142`: `UIAbilityInfoScreen` is not reached from the armory in vanilla source. (DONE)
 - `ui-inventory.md:208`, `:177`: `UINarrativePopup` is dead code, and `UINotificationMenu` opens only
-  from a pad's L3.
-- `surfaces/avenger.md:359`: `UIFacility_Infirmary` is dead code.
-- `CLAUDE.md`: `UIEventNotices` does retain what `X2AccessTransientReader.uc:160` polls.
-- `narrator.h`: the harness does not read `History()`.
+  from a pad's L3. (DONE)
+- `surfaces/avenger.md:359`: `UIFacility_Infirmary` is dead code. (DONE)
+- `CLAUDE.md`: `UIEventNotices` does retain what `X2AccessTransientReader.uc:160` polls. (DONE)
+- `narrator.h`: the harness does not read `History()`. (DONE)

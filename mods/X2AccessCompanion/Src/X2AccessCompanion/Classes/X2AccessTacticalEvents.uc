@@ -101,6 +101,9 @@ var config int LastTurnBanner;
 // oldest) and cleared with the sightings when a mission session ends.
 var config string NarratedAbilityRoots;
 
+// Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
+var int MaxSeenHistoryIndex;
+
 const BANNER_LOCAL = 0;       // the XCom turn: the game draws NO banner for it
 const BANNER_ALIEN = 1;
 const BANNER_LOST = 2;
@@ -397,32 +400,117 @@ static function int AbilityRoot(XComGameState GameState, XComGameStateContext_Ab
 // fallback, and the damage and death outcome handlers, which put the cause ahead of the consequence
 // even when no block-start window was ever delivered. The claim is the chain ROOT, an identity,
 // never the text.
-static function NarrateAbilityOnce(XComGameState GameState, XComGameState_Ability AbilityState)
+//
+// The answer says why a caller that needs a cause on the air did or did not get one:
+//   0 = not an ability state (fire, poison, environment: nothing to name)
+//   1 = spoken by this call
+//   2 = this root was already claimed (spoken earlier in this timeline)
+//   3 = the ability exists but the line builder declined it (filter, no name, nothing narratable)
+// Existing callers ignore it.
+static function int NarrateAbilityOnce(XComGameState GameState, XComGameState_Ability AbilityState)
 {
 	local XComGameStateContext_Ability AbilityContext;
 	local string Line;
 	local int Root;
 
 	if (GameState == none)
-		return;
+		return 0;
 
 	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
 	if (AbilityContext == none)
-		return;
+		return 0;
+
+	// A mid-mission load restores the history WITH the save while this memo lives on the CDO for the
+	// whole process, so the claims of the abandoned future would read as already narrated.
+	DetectHistoryRewind();
 
 	Root = AbilityRoot(GameState, AbilityContext);
 	if (WasAbilityNarrated(Root))
-		return;
+		return 2;
 
 	if (AbilityState == none)
 		AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.AbilityRef.ObjectID));
 
 	Line = BuildAbilityLine(AbilityState, AbilityContext, true);
 	if (Line == "")
-		return;
+		return 3;
 
 	ClaimAbilityNarration(Root);
 	class'X2AccessNarrator'.static.Combat(Line);
+	return 1;
+}
+
+// The history only ever grows within one timeline, so a CURRENT index below the highest one seen
+// means it was rewound (a save was loaded): the memo belongs to the abandoned timeline, so it is
+// cleared whole. Never compared against the handled state's own index: visualization legitimately
+// handles an earlier state after a later one was claimed.
+static function DetectHistoryRewind()
+{
+	local int Current;
+
+	Current = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (Current < default.MaxSeenHistoryIndex)
+	{
+		`log("X2Access: history rewound from" @ default.MaxSeenHistoryIndex @ "to" @ Current
+			@ "- clearing narrated ability roots" @ default.NarratedAbilityRoots, , 'X2Access');
+		default.NarratedAbilityRoots = "";
+		default.MaxSeenHistoryIndex = Current;
+	}
+	else
+		default.MaxSeenHistoryIndex = Current;
+}
+
+// The damage handler found its cause declined by the line builder. Say the minimum the game itself
+// shows: who acted and the ability name from the template, nothing derived. Silent when the ability
+// has no localized name (the game names it to no one). Logs loudly either way.
+static function SpeakRelaxedCause(XComGameState GameState)
+{
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_Ability AbilityState;
+	local XComGameState_Unit SourceUnit;
+	local X2AbilityTemplate AbilityTemplate;
+	local string Line, AbilityName, TemplateName;
+	local int Root;
+
+	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
+	if (AbilityContext == none)
+		return;
+
+	AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.AbilityRef.ObjectID));
+	if (AbilityState != none)
+		AbilityTemplate = AbilityState.GetMyTemplate();
+	if (AbilityTemplate != none)
+		TemplateName = string(AbilityTemplate.DataName);
+
+	Root = AbilityRoot(GameState, AbilityContext);
+
+	`log("X2Access: damage with no action line; ability" @ TemplateName @ "root" @ Root
+		@ "state" @ GameState.HistoryIndex @ "interruptionIndex" @ AbilityContext.InterruptionHistoryIndex
+		@ "interruptionStatus" @ int(AbilityContext.InterruptionStatus)
+		@ "hostility" @ (AbilityTemplate != none ? string(int(AbilityTemplate.Hostility)) : "none")
+		@ "passive" @ ((AbilityTemplate != none && AbilityTemplate.bIsPassive) ? "yes" : "no")
+		@ "input" @ ((AbilityState != none && AbilityState.IsAbilityInputTriggered()) ? "yes" : "no")
+		@ "why: BuildAbilityLine declined (filter, no localized name, interrupt not resolved, or no narratable unit)",
+		, 'X2Access');
+
+	// Passive abilities are logged above and never spoken.
+	if (AbilityTemplate == none || AbilityTemplate.bIsPassive)
+		return;
+
+	AbilityName = AbilityTemplate.LocFriendlyName;
+	if (AbilityName == "")
+		return;
+
+	SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+	// Fog parity: an attacker the squad cannot see is not named to a sighted player either.
+	if (!IsNarratable(SourceUnit))
+		return;
+
+	class'X2AccessHelper'.static.AppendJoined(Line, UnitName(SourceUnit), ": ");
+	class'X2AccessHelper'.static.AppendJoined(Line, AbilityName, ": ");
+
+	ClaimAbilityNarration(Root);
+	class'X2AccessNarrator'.static.Combat(Line $ ".");
 }
 
 static function bool WasAbilityNarrated(int Root)
@@ -621,7 +709,8 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 	if (Line != "")
 	{
 		// Cause before consequence even when the action's own window never arrived.
-		NarrateAbilityOnce(GameState, none);
+		if (NarrateAbilityOnce(GameState, none) == 3)
+			SpeakRelaxedCause(GameState);
 		class'X2AccessNarrator'.static.Combat(Line);
 	}
 
@@ -1640,6 +1729,7 @@ static function ResetSightings()
 {
 	default.SightingMemo = "";
 	default.NarratedAbilityRoots = "";
+	default.MaxSeenHistoryIndex = 0;
 	default.ArrivedMemo = "";
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;
