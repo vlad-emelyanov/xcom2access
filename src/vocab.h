@@ -832,6 +832,10 @@ inline constexpr Word ClockScanStopped{"ClockScanStopped"};
 inline constexpr Word ClockDeparting{"ClockDeparting"};
 inline constexpr Word ClockDepartingTo{"ClockDepartingTo"};
 inline constexpr Word GeoScanUnavailable{"GeoScanUnavailable"};
+// The tray's scan node (the pad's route to a scan): the game's own two nav-help verbs, the one it
+// draws beside the A button there. Emergency word is the generic button role.
+inline std::string GeoscapeScanVerb() { return GameString("UIStrategyMap", "m_strScanSite", RoleButton); }
+inline std::string GeoscapeStopTimeVerb() { return GameString("UIStrategyMap", "m_strStopTime", RoleButton); }
 
 // The Avatar Project meter (docs/surfaces/strategy.md, "Avatar project meter"). Its title, the
 // countdown's label and unit words, and the message the game writes over it when doom moves

@@ -1029,6 +1029,12 @@ static_assert(offsetof(AUIAdventOperations_execOnRevealClicked_Params, Idx) == 0
 static_assert(sizeof(AUIAdventOperations_execOnRevealClicked_Params) <= 64,
     "dark events OnRevealClicked block (64 bytes in game_ui_popup.cpp) must cover the struct");
 
+// The geoscape's scan toggle, called from the tray recipe's scan node: ToggleScan(optional bool
+// bForceScan). bForceScan is a one-bit field at 0 (bool, so it cannot be offsetof'd) and the rest
+// of the generated struct is locals; the hand-rolled block in game_ui_strategy.cpp is 40 bytes.
+static_assert(sizeof(AUIStrategyMap_execToggleScan_Params) <= 40,
+    "UIStrategyMap::ToggleScan block (40 bytes in game_ui_strategy.cpp) must cover the struct");
+
 // ---- the Chosen dossier and the bond screens (docs/chosen-bond-recon.md §2) ----
 //
 // UIChosenInfo keeps only the tab index and the array it populated Flash from — the wire-cache

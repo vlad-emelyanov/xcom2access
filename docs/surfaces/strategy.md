@@ -110,9 +110,24 @@ nothing for any of it, the Avenger flying away included.
   game), recorded, and judged on the tick: no edge followed, the clock is not scanning, and the companion
   says scanning is not allowed here. The two lines of the text are joined as phrases, since `CleanText`
   would fuse them.
-- ⚠ **Pad A is not Space.** In controller mode A is Enter, claimed by the tray recipe, which sends the
-  icon the mouse click; it never reaches `ToggleScan`, and the pad's Y reaches the game as Dark Events. No
-  route in our layer starts a scan on the parked site from the pad, and none refuses aloud. Unverified live.
+- ⛔ **A pad press is a synthetic key, and a synthetic key reaches mod claims only.** In the Menu
+  layer Y is `VK_SPACE`, which the tray does not claim (the geoscape keeps Space for the game), so Y
+  did nothing; A is Enter, claimed by the tray, which sends the icon the mouse click and never reaches
+  `ToggleScan`. Together that left a pad player no way to start a scan, so time could never pass. The
+  game's own pad route is `FXS_BUTTON_A` on the parked site (the Haven case in
+  `UIStrategyMap.OnUnrealCommand`), which our layer hides from the game. **The answer is a node, not a
+  mapped button**: the first node of the tray's `actions` stop (`AddScanNode`) is labelled with the
+  game's own nav-help verb (`m_strScanSite`, or `m_strStopTime` while the clock runs, read at announce
+  time), exists in both input modes, and Enter on it calls `GeoScanner::ToggleScan`. That asks the
+  companion what the game's key handler asks (`DescribeClock`, `IsScanningAllowedAtCurrentLocation`);
+  when it says no, the game's own `m_strScanDisabled` is spoken and nothing is toggled; when yes the
+  screen's own `ToggleScan` runs (`GameUI::ToggleGeoScan`, the optional parameter written, the block
+  pinned) and the clock watch speaks the edge it makes. A node needs no new button and no layer
+  special case: Y stays Space everywhere, which on this screen is a dead input, and the map-level
+  alternative would have taken a button the Menu layer maps for every other screen. The stop also
+  exists with an empty tray. Y is NOT Dark Events here: the Menu layer hides Y from the game, so the
+  game's `FXS_BUTTON_Y` case never sees it; Dark Events is the HUD stop (RB / Tab from the tray).
+  Unverified live.
 
 ## Region actions — make contact, install a radio relay
 
@@ -398,6 +413,13 @@ Built from source and never run (`next-steps.md`, dark events board).
 - **Layout is cards, not a sheet.** The board draws no column headings: a heading stop, one stop
   per card in the screen's order, then an actions stop. Cards carry an empty-label context so a
   sentence is never stamped "2 of 4"; the mode is in every node id so a flip is heard as new nodes.
+- ⛔ **A locked card is ONE line, because a stop speaks only the node it lands on.** The hidden
+  card's concealed title, reveal cost and unlock caption were three nodes, so a landing said "Hidden
+  Event" and the price sat a Down away, unannounced. They are now one label node
+  (`JoinPhrases(JoinPhrases(title, cost), unlock)`), with the reveal verb its own button below it
+  while the reveal is affordable. Open cards still read as separate lines (title, status, summary,
+  quote). If a locked landing is still missing its cost, the companion's `cost` field was empty
+  (`kind=card state=locked`), which the recipe cannot repair.
 - ⛔ **A key must not depend on a mouse-only widget, and the two modes take different branches.**
   The screen's `OnUnrealCommand` handles `FXS_BUTTON_B` (close), `FXS_BUTTON_Y` (flip, only while
   an active event exists), `FXS_BUTTON_X` (reveal the FIRST affordable event) and Enter/A only in

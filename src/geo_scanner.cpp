@@ -245,6 +245,36 @@ void OnTick()
     }
 }
 
+void ToggleScan()
+{
+    // The geoscape map, current and on top: the same gate the clock watch uses, so a press made
+    // under a popup is nothing.
+    const GameUI::GeoscapeGate gate = GameUI::ReadGeoscapeGate();
+    if (!gate.map)
+        return;
+    const GameUI::GeoClock clock = GameUI::ReadGeoClock(gate.map);
+    if (clock.valid && clock.flight)
+        return; // the game takes no input in flight either
+    if (!GameUI::FindCompanionCDO(kScannerClass)) {
+        Narrator::Say(Narrator::Channel::Aid, Vocab::SurfaceUnavailable(Vocab::SurfaceGeoscapeScanner));
+        return;
+    }
+    // The game's own gate, which its key handler tests one frame above ToggleScan.
+    const ClockFacts facts = FetchClockFacts();
+    if (!facts.ok) {
+        LOG_WARN("GeoScanner: scan node: the companion did not answer, nothing toggled");
+        return;
+    }
+    if (!facts.allowed) {
+        ClockSpeak(RefusalText());
+        return;
+    }
+    // Nothing spoken here on success: the clock watch speaks the edge it makes ("Scanning at ..."
+    // or "stopped"), and a time-sensitive warning is a popup the popup recipe reads.
+    GameUI::ToggleGeoScan(gate.map);
+    LOG_INFO("GeoScanner: scan node: ToggleScan called");
+}
+
 bool IsActive()
 {
     return GameUI::ReadGeoscapeGate().Active();

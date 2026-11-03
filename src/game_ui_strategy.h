@@ -677,6 +677,13 @@ struct GeoClock {
 /// call chain; the geoscape object lookup is dropped whenever that map instance changes.
 GeoClock ReadGeoClock(void* map);
 
+/// The game's own scan toggle: `UIStrategyMap.ToggleScan()`, the body both `Space` and `Enter`
+/// reach from `OnUnrealCommand`. Starts a scan, or stops one already running, and raises the
+/// time-sensitive-mission warning itself. ⛔ It does NOT test `IsScanningAllowedAtCurrentLocation`
+/// - the screen's key handler does, one frame above it - so the caller owns that gate. `map` is the
+/// UIStrategyMap that `ReadGeoscapeGate` handed out in the same call chain. Game thread only.
+bool ToggleGeoScan(void* map);
+
 /// Drop the cached geoscape lookup. Called whenever the map leaves the stack, so a new map at a
 /// reused address never inherits a collected geoscape.
 void ResetGeoClock();

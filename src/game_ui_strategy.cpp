@@ -1502,6 +1502,20 @@ GeoClock ReadGeoClock(void* map)
     return clock;
 }
 
+bool ToggleGeoScan(void* map)
+{
+    if (!map)
+        return false;
+    // ToggleScan(optional bool bForceScan): the optional still occupies its slot, so it is written
+    // explicitly (false). The block is padded because the generated _Params struct carries the
+    // function's locals after it; sdk_layout_checks.cpp pins the size this must cover.
+    struct {
+        uint32_t bForceScan;
+        uint32_t pad[9];
+    } params{};
+    return CallNamedFunction(map, "ToggleScan", &params);
+}
+
 bool ActivateTraySelection(const StrategyMapView& view, const TrayIcon& icon)
 {
     if (!view.screen || !icon.handle || icon.placeholder)
