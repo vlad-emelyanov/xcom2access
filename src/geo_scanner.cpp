@@ -315,7 +315,7 @@ void ActivateRingSelection()
         return;
     // Disarm only when a verb ran. A refusal keeps the ring armed, or the next A would fall
     // through to the tray's focus - the wrong-target flight this exists to prevent.
-    if (result == "acted=1") {
+    if (result.find("kind=acted") != std::string::npos) {
         gRingArmed = false;
         LOG_INFO("GeoScanner: ring selection activated");
     } else if (!result.empty()) {

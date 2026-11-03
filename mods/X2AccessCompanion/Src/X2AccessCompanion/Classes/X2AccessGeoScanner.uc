@@ -300,13 +300,13 @@ function ActivateRingSelection()
 		if (CanOfferContact(Region, XComHQ))
 		{
 			`HQPRES.UIMakeContact(Region);
-			NativeResult = "acted=1";
+			Emit("kind=acted");
 			return;
 		}
 		if (CanOfferRelay(Region, XComHQ))
 		{
 			`HQPRES.UIBuildOutpost(Region);
-			NativeResult = "acted=1";
+			Emit("kind=acted");
 			return;
 		}
 	}
@@ -320,7 +320,7 @@ function ActivateRingSelection()
 	}
 
 	Entity.AttemptSelectionCheckInterruption();
-	NativeResult = "acted=1";
+	Emit("kind=acted");
 }
 
 // ---------------------------------------------------------------------------
