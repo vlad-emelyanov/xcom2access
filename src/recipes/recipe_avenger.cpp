@@ -3105,7 +3105,7 @@ std::string AvengerHudName()
 // probe instead). No SetListIndex: the HUD's panels hold no list this layer drives.
 const Recipe kAvengerHudRecipe{"Avenger HUD", ProbeAvengerHud, BuildAvengerHud, AvengerHudName,
     /*SetListIndex*/ nullptr, /*ambient*/ true, /*YieldFocus*/ nullptr,
-    /*ambientExitName*/ &Vocab::AvengerRoomsMode, /*quietActivationRebuild*/ true};
+    /*ambientExitName*/ &Vocab::AvengerRoomsMode, /*quietActivationPrefix*/ "ahud/sc/"};
 
 // Polled from the navigator's tick. A research press that opened the Switch Research dialog is
 // answered once the choose-research screen has left the stack - which is what accepting the dialog

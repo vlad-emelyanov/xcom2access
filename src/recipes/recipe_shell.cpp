@@ -824,6 +824,13 @@ using SaveWordMap = std::unordered_map<int, SaveWords>;
 // exactly when the cache actually refetched, which is what Generation() answers.
 WireCache gSaveWords(kSaveReaderClass, "DescribeSaves");
 
+// Controller mode's "DELETE: X" row hint is said ONCE per screen entry, on the first real save
+// the player reaches - every row carrying it made each arrow press a sentence longer. Re-armed by
+// the attach's name read (SaveLoadName) and by a different screen instance; the X action itself
+// stays on every row.
+bool gSaveDeleteHintSaid = false;
+void* gSaveDeleteHintScreen = nullptr;
+
 const SaveWordMap& FetchSaveWords(const std::vector<GameUI::SaveSlot>& slots)
 {
     static SaveWordMap sWords;
@@ -886,6 +893,10 @@ std::string SaveSlotLabel(const GameUI::SaveSlot& slot, const SaveWords* words)
 
 std::unique_ptr<GraphRender> BuildSaveLoad()
 {
+    if (gSaveDeleteHintScreen != gScreen) {
+        gSaveDeleteHintScreen = gScreen;
+        gSaveDeleteHintSaid = false;
+    }
     GameUI::SaveLoadView view = GameUI::ReadSaveLoad(gScreen);
 
     GraphBuilder b;
@@ -958,15 +969,17 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
         // Offered on every REAL save, not on a visible Delete: controller mode hides the button on
         // rows not yet focused, and the new-save row (id -1) is the only one OnDelete refuses.
         if (KeyboardGate::ControllerMode() && slot.id != -1) {
-            // The verb's hint rides on the row it acts on — every real save, in the row's own
-            // localized word — never on the screen name, where it was heard once on entry,
-            // detached from any save, and before the list it applies to (live, pad).
+            // The verb's hint rides on the row it acts on, in the row's own localized word -
+            // never on the screen name, where it was heard on entry, detached from any save and
+            // before the list it applies to (live, pad). Said on the first real save reached
+            // per entry only (gSaveDeleteHintSaid).
             if (!slot.deleteWord.empty()) {
                 vt.Announcements.emplace_back(
                     [word = slot.deleteWord]() {
-                        return KeyboardGate::ControllerMode()
-                            ? word + ": " + std::string(Vocab::KeyBackspacePad)
-                            : std::string();
+                        if (!KeyboardGate::ControllerMode() || gSaveDeleteHintSaid)
+                            return std::string();
+                        gSaveDeleteHintSaid = true;
+                        return word + ": " + std::string(Vocab::KeyBackspacePad);
                     },
                     /*live*/ false, std::string());
             }
@@ -990,6 +1003,7 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
 
 std::string SaveLoadName()
 {
+    gSaveDeleteHintSaid = false; // a fresh entry: the first real save row names the delete key
     GameUI::SaveLoadView view = GameUI::ReadSaveLoad(gScreen);
     std::string name = view.title;
     if (name.empty())

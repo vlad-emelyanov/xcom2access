@@ -78,12 +78,14 @@ struct Recipe {
     // player has to hear which one they fell back into. Null degrades to the tactical word.
     const Vocab::Word* ambientExitName = nullptr;
 
-    // True on a screen whose activations REBUILD it mid-transition (the Avenger HUD: A on a
-    // shortcut button hides the bar while the room it opens comes up). When the activated node
-    // is gone from the rebuilt render, the navigator does not speak where the kernel's fallback
-    // parked focus (a stray dark event); it stays silent and puts focus back on the activated
-    // node if it returns, until the next screen, a player move, or kActivationQuietMs.
-    bool quietActivationRebuild = false;
+    // Structural-key prefix of the nodes whose activation REBUILDS the screen mid-transition
+    // (the Avenger HUD's "ahud/sc/": A on a shortcut button hides the bar while the room it opens
+    // comes up). When such a node is gone from the rebuilt render, the navigator does not speak
+    // where the kernel's fallback parked focus (a stray dark event); it stays silent and puts
+    // focus back on the node if it returns, until the next screen, a player action, or
+    // kActivationQuietMs - and a window that closes with focus elsewhere speaks the landing then.
+    // Null on every other recipe.
+    const char* quietActivationPrefix = nullptr;
 };
 
 // Where the game's focus should follow ours (P11 write-back), per node.
