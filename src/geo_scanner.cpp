@@ -199,6 +199,15 @@ void OnTick()
     // held for a later poll to judge.
     const bool spacePressed = gSpacePressed.exchange(false, std::memory_order_relaxed);
 
+    // A mouse click on the map is a tray input in mouse mode: A goes back to the tray. A mouse
+    // MOVE is not counted, since resting a hand on the mouse would disarm the ring at random.
+    static uint32_t sLastClicks = InputArbiter::MouseButtonDownCount();
+    const uint32_t clicks = InputArbiter::MouseButtonDownCount();
+    if (clicks != sLastClicks) {
+        sLastClicks = clicks;
+        gRingArmed = false;
+    }
+
     const GameUI::GeoClock clock = GameUI::ReadGeoClock(gate.map);
     if (!clock.valid)
         return;

@@ -286,7 +286,7 @@ function ActivateRingSelection()
 	Entity = XComGameState_GeoscapeEntity(`XCOMHISTORY.GetGameStateForObjectID(LastKey));
 	if (Entity == none || XComHQ == none || `HQPRES == none)
 	{
-		// A continent is a place on the globe and not a pin: there is nothing to press.
+		// The entry's state object is gone (or the HQ is not up): there is nothing to press.
 		NativeResult = class'X2AccessVocab'.default.GeoNothingToOpen;
 		return;
 	}

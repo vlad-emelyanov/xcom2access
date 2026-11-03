@@ -286,9 +286,10 @@ bool gSawAvenger = false;
 // A replaced Geoscape whose flight has not started YET. The flight's own UI state lands a poll or
 // more after the new instance reaches the top (the POI alert's FLY BACK TO <HQ> closed, the
 // replacement map came up still in its normal state, and "Geoscape" was spoken ahead of "Avenger
-// departing"), so the title is held for a short grace: a flight inside it drops the title, and
-// otherwise it is spoken when the grace runs out or when the recipe attaches to that instance,
-// whichever comes first, so it still leads the landing. Comparison token only, never dereferenced.
+// departing"), so the title is held for the whole grace: a flight inside it drops the title, and
+// otherwise it is spoken when the grace runs out. The tray recipe does not attach while the hold
+// stands (OnTick's probe waits), so the title still leads the landing and the recipe's own attach
+// skips the name. Comparison token only, never dereferenced.
 void* gDeferredGeoTitle = nullptr;
 uint64_t gDeferredGeoTitleMs = 0;
 constexpr uint64_t kFlightGraceMs = 1000;
@@ -615,13 +616,6 @@ void Detach()
 // to (a slot now holding the soldier they just picked) is the news.
 void AnnounceEntry(bool resumed = false, bool quiet = false)
 {
-    // A held Geoscape title for this very instance: the recipe attached first, so no flight
-    // started (the probe refuses a map in flight). Said now, ahead of the landing, and once.
-    if (gDeferredGeoTitle && gDeferredGeoTitle == gScreen && gActive == &kGeoscapeRecipe) {
-        gDeferredGeoTitle = nullptr;
-        if (!quiet)
-            SpeakArrivalTitle(gScreen, GeoscapeTitle());
-    }
     // The arrival watcher may have said this screen's title already; once is the rule.
     const bool titleSpoken = gTitleSpokenFor && gTitleSpokenFor == gScreen;
     gTitleSpokenFor = nullptr;
@@ -961,6 +955,9 @@ void OnArrow(GraphDir dir)
 {
     if (!gGraph)
         return;
+    // Any tray input hands A back to the tray, moved or not: an arrow at the edge is still the
+    // player turning to the tray, and A must always have a way back to it.
+    GeoScanner::DisarmRing();
     // Spec §7.2 evaluation order: a focused adjustable control adjusts on Left/Right before
     // any navigation (settings sliders, spinners, dropdowns).
     if (dir == GraphDir::Left || dir == GraphDir::Right) {
@@ -1017,6 +1014,7 @@ void OnEdgeJump(GraphDir dir)
 {
     if (!gGraph)
         return;
+    GeoScanner::DisarmRing(); // a tray input, moved or not
     MoveResult r = gGraph->MoveToEdge(dir);
     if (r.Moved) {
         WriteBackFocus(r.To);
@@ -1030,6 +1028,7 @@ void OnStop(int dir)
 {
     if (!gGraph)
         return;
+    GeoScanner::DisarmRing(); // a tray input, moved or not
     MoveResult r = gGraph->MoveStop(dir, /*wrap*/ true);
     if (r.Moved) {
         WriteBackFocus(r.To);
@@ -1372,6 +1371,14 @@ void OnTick()
         }
 
         if (!gAttached) {
+            // A held Geoscape title (WatchArrivals, earlier this tick, has already dropped it if
+            // the map is gone or covered): attach nothing until it is spoken or dropped, so the
+            // title cannot land after the tray's landing line. Bounded by kFlightGraceMs.
+            if (gDeferredGeoTitle) {
+                gPending = nullptr;
+                gSettle = 0;
+                return;
+            }
             const Recipe* found = nullptr;
             void* screen = nullptr;
             for (const Recipe* recipe : kRecipes) {

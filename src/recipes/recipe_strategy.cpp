@@ -2456,9 +2456,11 @@ std::unique_ptr<GraphRender> BuildGeoscape()
             // somewhere the player never chose, which is the failure that has to be impossible.
             //
             // The pin the Avenger is parked at is the exception, and the game's own: its A
-            // (UIStrategyMap_MissionIcon.OnUnrealCommand) calls ToggleScan when the Avenger is at
-            // that site and it can be scanned, and clicks otherwise. The click on the parked site
-            // does nothing, which is how pad A here was silent while Space scanned.
+            // (UIStrategyMap_MissionIcon.OnUnrealCommand) calls StrategyMap2D.ToggleScan when the
+            // Avenger is at that site and it can be scanned, and clicks otherwise. The click on
+            // the parked site does nothing, which is how pad A here was silent while Space
+            // scanned. The same call the icon makes, with no gate of ours in front of it: the
+            // companion has already applied the icon's own condition.
             vt.OnActivate = [handle = icon.handle, entityId]() {
                 if (entityId != 0) {
                     struct {
@@ -2467,7 +2469,7 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                     std::string press;
                     if (GameUI::CallCompanion(kGeoScannerClass, "DescribeTrayPress", &params, &press)
                         && press.find("kind=scan") != std::string::npos) {
-                        GeoScanner::ToggleScan();
+                        GameUI::ToggleGeoScan(gScreen);
                         return;
                     }
                 }
@@ -2912,6 +2914,7 @@ std::unique_ptr<GraphRender> BuildPopup()
             verb = "OnConfirmClicked";
         verbs.push_back(verb);
     }
+    const bool fallbackChoices = choices.empty();
     if (choices.empty()) {
         choices.push_back({std::string(Vocab::PopupContinue()), GameUI::kCmdEnter});
         verbs.push_back(nullptr);
@@ -2931,21 +2934,30 @@ std::unique_ptr<GraphRender> BuildPopup()
                 GameUI::SendScreenCommand(gScreen, cmd);
         });
     }
-    // The button the game's own A presses while nothing else is selected (UIAlert.OnUnrealCommand,
-    // FXS_BUTTON_A): the confirm, except for the promotion family, whose A runs OnCancelClicked,
-    // which is slot 1 here. Every message line carries that press, so the first A on arrival does
-    // what it does for a sighted player instead of only walking to the button (the Chosen alert
-    // and the Resistance Orders OK took two presses). Enter on a line does the same, as UIAlert's
-    // own Enter does.
-    size_t defaultChoice = 0;
-    if (promotionAlert && alertButtons.size() <= choices.size()) {
-        const size_t firstAlert = choices.size() - alertButtons.size();
-        for (size_t i = 0; i < alertButtons.size(); i++)
-            if (alertSlots[i] == 1)
-                defaultChoice = firstAlert + i;
+    // What the game's own A or Enter does on this screen, carried by every message line, so the
+    // first A on arrival acts as it does for a sighted player instead of only walking to the
+    // button (the Chosen alert and the Resistance Orders OK took two presses).
+    //  - A UIAlert: Enter, sent to the screen. UIAlert.OnUnrealCommand puts FXS_BUTTON_A, Enter
+    //    and Space in one branch that makes the choice itself: OnCancelClicked when Button2 is
+    //    the selected navigation (a pad on an alert that shows only its slot-1 OK) and for the
+    //    promotion family, the Contact/Outpost affordability gates, OnConfirmClicked otherwise
+    //    (mouse-mode Enter). Sending the key keeps that decision the game's, in both modes.
+    //  - Any other popup: only a button the companion says the screen presses with Enter. Never
+    //    a cancel: UIProgressDialogue's abort is Escape-only and its A and Enter do nothing, so a
+    //    line there carries no press at all; the generic accept/cancel fallback is a guess about
+    //    an unknown screen and carries none either.
+    std::function<void()> defaultPress;
+    if (screenClass != "UIProgressDialogue") {
+        if (!alertName.empty()) {
+            defaultPress = []() { GameUI::SendScreenCommand(gScreen, GameUI::kCmdEnter); };
+        } else if (!fallbackChoices) {
+            for (size_t i = 0; i < choices.size(); i++)
+                if (choices[i].cmd == GameUI::kCmdEnter && !verbs[i]) {
+                    defaultPress = presses[i];
+                    break;
+                }
+        }
     }
-    const std::function<void()> defaultPress
-        = defaultChoice < presses.size() ? presses[defaultChoice] : std::function<void()>();
 
     GraphBuilder b;
     b.BeginStop("message");
@@ -2987,7 +2999,6 @@ std::unique_ptr<GraphRender> BuildPopup()
         // press something to get out of it.
         addLine("line/none", std::string(Vocab::PopupNoText));
     }
-
 
     b.BeginStop("buttons");
     b.StartRow();
