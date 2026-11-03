@@ -127,7 +127,10 @@ function PollSelection()
 		return;
 
 	if (UnitState.ObjectID == LastSelectedID)
+	{
+		SelectionHoldStart = 0;
 		return;
+	}
 
 	// The selection moves on as soon as a soldier's move leaves them nothing to do, while that move's
 	// own arrival line is still on its way: it is queued when the move's visualization block
@@ -150,17 +153,23 @@ private function bool HoldForNarration()
 {
 	local float Now;
 
-	if (class'X2AccessNarrator'.default.PendingCount > 0)
-		return true;
-	if (!class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	if (class'X2AccessNarrator'.default.PendingCount <= 0
+		&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
 	{
 		SelectionHoldStart = 0;
 		return false;
 	}
+	// Either reason starts the same clock, and the cap is checked first for both, so a steady
+	// stream of narrator lines cannot starve the readout any more than a stuck visualization can.
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	if (SelectionHoldStart == 0)
 		SelectionHoldStart = Now;
-	return Now - SelectionHoldStart < SELECTION_HOLD_MAX;
+	if (Now - SelectionHoldStart >= SELECTION_HOLD_MAX)
+	{
+		`log("X2Access: selection hold capped, speaking now", , 'X2Access');
+		return false;
+	}
+	return true;
 }
 
 // The on-demand half (semicolon): the selected unit's whole stat block. Unlike the poll this
@@ -237,7 +246,7 @@ static function string BuildSquadBrief(bool bTurnStart)
 	local UISpecialMissionHUD Special;
 	local X2CharacterTemplate Template;
 	local array<int> Order;
-	local string Result, Ready, Done, Reinforcements, Status, Entry, ShortName;
+	local string Result, Ready, Done, Reinforcements, Status, Entry, ShortName, Down;
 	local int i, EnemyCount;
 
 	History = `XCOMHISTORY;
@@ -281,9 +290,10 @@ static function string BuildSquadBrief(bool bTurnStart)
 			continue;
 
 		ShortName = class'X2AccessHelper'.static.ShortName(UnitState);
+		Down = DownWords(UnitState);
 		// A soldier who is down keeps the points the game dealt, so the count alone called a bleeding
 		// out soldier Ready. Down is Done, and the status words below name why.
-		if (UnitState.NumAllActionPoints() > 0 && DownWords(UnitState) == "")
+		if (UnitState.NumAllActionPoints() > 0 && Down == "")
 		{
 			if (!bTurnStart)
 				class'X2AccessHelper'.static.AppendComma(Ready, class'X2AccessVocab'.static.FillS2(
@@ -293,7 +303,7 @@ static function string BuildSquadBrief(bool bTurnStart)
 		}
 
 		Status = "";
-		if (DownWords(UnitState) == "")
+		if (Down == "")
 			class'X2AccessHelper'.static.AppendComma(Status,
 				class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 		class'X2AccessHelper'.static.AppendComma(Status,
