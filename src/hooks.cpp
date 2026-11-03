@@ -6,6 +6,7 @@
 #include "gamepad.h"
 #include "keyboard_gate.h"
 #include "menu_navigator.h"
+#include "game_ui.h"
 #include "tile_reader.h"
 #include "avenger.h"
 #include "resource_strip.h"
@@ -203,6 +204,21 @@ static void RegisterEventHandlers() {
         // regression the split never asked for.
         if (MenuNavigator::OwnsInput())
             return;
+
+        // ⛔ The four shell listeners whose screens a recipe now covers speak BEFORE that recipe
+        // can attach (a listener's OnInit fires the frame the screen opens, the navigator settles
+        // two polls later), so every shell arrival came out as the listener's line, then its
+        // focus poll's stray row ("Veteran selected", then "Rookie" on the difficulty screen; the
+        // narrative screen's row description ahead of its title; "Main menu. NEW GAME" ahead of
+        // the recipe's own "Main menu"), and then the recipe's title and landing as well. The
+        // recipe is the one voice for these screens. The listener still runs for its side effects.
+        static const char* const kRecipeCovered[]
+            = {"UIScreenListener_Difficulty", "UIScreenListener_MainMenu",
+                "UIScreenListener_NarrativeContent", "UIScreenListener_SoundtrackPicker"};
+        for (const char* covered : kRecipeCovered) {
+            if (GameUI::IsScreenKindOf(obj, covered))
+                return;
+        }
 
         std::string text = UE3Reflect::ReadStringProperty(obj, "AccessibilityData");
         if (!text.empty()) {

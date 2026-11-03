@@ -2,6 +2,7 @@
 #include "avenger.h"
 #include "free_aim.h"
 #include "game_ui.h"
+#include "hacking_screen.h"
 #include "input_arbiter.h"
 #include "keyboard_gate.h"
 #include "log.h"
@@ -57,16 +58,22 @@ constexpr uint64_t kOwnershipGraceMs = 400;
 // FreeAim is Targeting plus the free-aim extras (right stick = scanner, LT+RB aim at the selection,
 // LT+D-pad one-tile steps). It is its own layer, not a flag on Targeting, so the filter thread reads
 // ONE atomic and a prebuilt hide mask for it: the extras are hidden from the game only here.
-enum class Layer : uint8_t { None, Menu, Hud, World, Targeting, AntFarm, FreeAim };
-constexpr int kLayerCount = 7;
+//
+// Hack is the hacking overlay before the hack is committed: the D-pad and the left stick's
+// left/right are the card choice, Y re-reads, and A and B stay the game's (UIHackingScreen starts
+// on A and cancels on B itself). It is a layer of its own because the game handles the D-pad on
+// this screen natively and silently, and the mod has to take it to speak each card.
+enum class Layer : uint8_t { None, Menu, Hud, World, Targeting, AntFarm, FreeAim, Hack };
+constexpr int kLayerCount = 8;
 constexpr const char* kLayerNames[kLayerCount]
-    = {"none", "menu", "hud", "world", "targeting", "antfarm", "freeaim"};
+    = {"none", "menu", "hud", "world", "targeting", "antfarm", "freeaim", "hack"};
 
 constexpr uint8_t LayerBit(Layer l)
 {
     return l == Layer::None ? 0 : static_cast<uint8_t>(1u << (static_cast<int>(l) - 1));
 }
-constexpr uint8_t kLbMenu = 1, kLbHud = 2, kLbWorld = 4, kLbTarget = 8, kLbFarm = 16, kLbFree = 32;
+constexpr uint8_t kLbMenu = 1, kLbHud = 2, kLbWorld = 4, kLbTarget = 8, kLbFarm = 16, kLbFree = 32,
+    kLbHack = 64;
 constexpr uint8_t kLbMenuHud = kLbMenu | kLbHud;
 
 enum class Source {
@@ -180,8 +187,18 @@ const Mapping kMap[] = {
     {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
     {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
     // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
-    {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK, kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm | kLbFree,
-        kHeld, kPress, VK_OEM_2, kShift, false},
+    {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK,
+        kLbMenu | kLbHud | kLbWorld | kLbTarget | kLbFarm | kLbFree | kLbHack, kHeld, kPress,
+        VK_OEM_2, kShift, false},
+
+    // Hacking, before the hack is committed: Left and Right choose the reward card (the keyboard's
+    // arrows, which the hacking claims feed to the screen as its own D-pad command), Y re-reads the
+    // pad (Delete). No repeat: each step speaks a whole card description.
+    {"DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbHack, kAny, kPress, VK_LEFT, kNone, false},
+    {"DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbHack, kAny, kPress, VK_RIGHT, kNone, false},
+    {"LLeft", Source::LStickLeft, 0, kLbHack, kAny, kPress, VK_LEFT, kNone, false},
+    {"LRight", Source::LStickRight, 0, kLbHack, kAny, kPress, VK_RIGHT, kNone, false},
+    {"Y", kBtn, XINPUT_GAMEPAD_Y, kLbHack, kAny, kPress, VK_DELETE, kNone, false},
 
     // Targeting: the game steers and confirms; LT adds the hit breakdown on Y.
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbTarget | kLbFree, kHeld, kPress, 'H', kNone, false},
@@ -737,6 +754,10 @@ Layer ComputeLayer(uint64_t now, bool foreground)
         return Layer::Menu;
     }
     if (controller) {
+        // The hacking overlay owns the tactical surface until the hack is committed; the tile
+        // cursor and the HUD graph stand down under it, so nothing below competes.
+        if (HackingScreen::IsActive())
+            return Layer::Hack;
         if (MenuNavigator::OwnsInput())
             return Layer::Hud; // an ambient recipe holding input
         if (TacticalHUD::IsTargeting())

@@ -46,6 +46,7 @@ const BTN_BUTTON2 = 1;
 const BTN_BUTTON3 = 2;
 const BTN_CONFIRM = 3;
 const BTN_LOCKED = 4;
+const BTN_IGNORE = 5;
 
 // ---------------------------------------------------------------------------------------
 // Entry point
@@ -398,7 +399,8 @@ private function PushSitreps(UIMission Screen)
 			continue;
 		// The same name+description pair UpdateSitreps pushes into the panel (`Description` is
 		// protectedwrite, read is legal — the sitrep popup reader's note).
-		PushLine(SitRep.GetFriendlyName() @ SitRep.Description);
+		PushLine(class'X2AccessHelper'.static.JoinNameAndDescription(SitRep.GetFriendlyName(),
+			SitRep.Description));
 	}
 }
 
@@ -468,6 +470,13 @@ private function PushButtons(UIMission Screen)
 		if (IsLive(Screen.ConfirmButton))
 			PushButton(BTN_CONFIRM, FirstNonEmpty(ButtonText(Screen.ConfirmButton),
 				class'UIUtilities_Text'.default.m_strGenericConfirm));
+		// The IGNORE button the blade draws in the corner (UIMission_GOps.AddIgnoreButton): its
+		// own widget, bound to OnCancelClicked and hidden when the blade cannot be backed out of.
+		// Button2 is NOT it here - on this blade Button1-3 are the site selectors, so the cancel
+		// was never offered and the pad's second control read as a selector's card text.
+		if (IsLive(UIMission_GOps(Screen).IgnoreButton))
+			PushButton(BTN_IGNORE, FirstNonEmpty(ButtonText(UIMission_GOps(Screen).IgnoreButton),
+				Screen.m_strIgnore));
 	}
 	else
 	{
@@ -553,6 +562,10 @@ function ActivateMissionButton(int Index)
 	case BTN_BUTTON3: Btn = Screen.Button3; break;
 	case BTN_CONFIRM: Btn = Screen.ConfirmButton; break;
 	case BTN_LOCKED: Btn = Screen.LockedButton; break;
+	case BTN_IGNORE:
+		if (UIMission_GOps(Screen) != none)
+			Btn = UIMission_GOps(Screen).IgnoreButton;
+		break;
 	default:
 		return;
 	}

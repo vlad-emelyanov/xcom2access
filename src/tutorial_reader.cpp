@@ -2,6 +2,7 @@
 #include "Graph/GraphAnnouncer.hpp"
 #include "game_ui.h"
 #include "input_arbiter.h"
+#include "keyboard_gate.h"
 #include "narrator.h"
 #include "ue3_reflection.h"
 #include "vocab.h"
@@ -391,7 +392,11 @@ std::string ModalSpeech(const GameUI::TutorialBoxView& view)
     // ...which is exactly why the way OUT has to be spoken outright. A sighted player sees a
     // confirm button; a blind player has no way to discover one, because the box consumes all
     // input, its button calls DisableNavigation(), and we leave the dismiss keys to the game.
-    AppendSentence(text, Vocab::TutorialDismiss);
+    // UITutorialBox.OnUnrealCommand closes on A and on B alike (and on Enter, Space, Escape), so
+    // a pad player is told the confirm button; a keyboard player is told Enter.
+    AppendSentence(text,
+        KeyboardGate::ControllerMode() ? std::string(Vocab::TutorialDismissPad)
+                                       : std::string(Vocab::TutorialDismiss));
     return text;
 }
 

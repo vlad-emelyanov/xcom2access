@@ -205,10 +205,16 @@ private function string AlertCancelLabel(UIAlert Alert)
 // ---------------------------------------------------------------------------------------
 
 // Faction met / influence gained. The screen keeps FactionRef and bInfluenceIncreased and picks
-// among its own localized titles; this mirrors that choice rather than inventing wording.
+// among its own localized titles; this mirrors BuildScreen rather than inventing wording: the
+// header block (faction label and name), then one row per unlock the screen draws through
+// AS_SetUnlockRow, each as its title and its value, then the leader's quote. The values come from
+// the same two faction getters the screen calls, so a row the screen leaves out (no new orders,
+// no new covert actions) is left out here too. The first version spoke the name alone, so the
+// orders and covert actions this popup exists to announce were unreachable.
 private function DescribeFaction(UIFactionPopup Popup)
 {
 	local XComGameState_ResistanceFaction Faction;
+	local string Row, NewOrders, NewActions, Quote;
 
 	if (Popup == none)
 		return;
@@ -218,20 +224,47 @@ private function DescribeFaction(UIFactionPopup Popup)
 	PushHeader("UIFactionPopup",
 		Popup.bInfluenceIncreased ? Popup.m_strFactionInfluenceGainedTitle : Popup.m_strFactionMetTitle);
 
-	if (Faction != none)
+	if (Faction == none)
+		return;
+
+	// The header block: the faction's label and name, in the screen's own order.
+	Row = Faction.GetFactionTitle();
+	class'X2AccessHelper'.static.AppendPart(Row, Faction.GetFactionName());
+	PushLine(Row);
+
+	if (Popup.bInfluenceIncreased)
+		PushLine(Popup.m_strFactionOrderSlotUnlocked);
+
+	NewOrders = Faction.GetNewStrategyCardsListString();
+	if (NewOrders != "")
 	{
-		PushLine(Faction.GetFactionName());
-		PushLine(Faction.GetFactionTitle());
+		Row = Popup.m_strFactionOrderUnlocked;
+		class'X2AccessHelper'.static.AppendPart(Row, NewOrders);
+		PushLine(Row);
 	}
 
-	// What the influence actually bought. The screen shows these as a list of unlocks; each is
-	// its own line so the player can step through them.
+	NewActions = Faction.GetNowAvailableCovertActionListString();
+	if (NewActions != "")
+	{
+		Row = Popup.bInfluenceIncreased ? Popup.m_strFactionMoreCovertActionUnlocked
+			: Popup.m_strFactionCovertActionUnlocked;
+		class'X2AccessHelper'.static.AppendPart(Row, NewActions);
+		PushLine(Row);
+	}
+
+	// The quote under the rows, chosen the way BuildScreen chooses it.
 	if (Popup.bInfluenceIncreased)
 	{
-		PushLine(Popup.m_strFactionOrderSlotUnlocked);
-		PushLine(Popup.m_strFactionOrderUnlocked);
-		PushLine(Popup.m_strFactionCovertActionUnlocked);
+		if (Faction.GetInfluence() == eFactionInfluence_Respected)
+			Quote = Faction.GetInfluenceMediumQuote();
+		else if (Faction.GetInfluence() == eFactionInfluence_Influential)
+			Quote = Faction.GetInfluenceHighQuote();
 	}
+	else
+	{
+		Quote = Faction.GetLeaderQuote();
+	}
+	PushLine(Quote);
 }
 
 // A soldier learned something. UnitRef is all the screen keeps, so the ability comes from the
@@ -640,7 +673,8 @@ private function DescribeSitRep(UISitRepInformation Popup)
 		// ⛔ `Description`, not a getter — X2SitRepTemplate has GetFriendlyName() but no
 		// description accessor at all. The var is `protectedwrite`, so reading it from here is
 		// legal and only assignment is restricted.
-		PushLine(SitRep.GetFriendlyName() @ SitRep.Description);
+		PushLine(class'X2AccessHelper'.static.JoinNameAndDescription(SitRep.GetFriendlyName(),
+			SitRep.Description));
 	}
 }
 

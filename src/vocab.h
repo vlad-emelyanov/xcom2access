@@ -484,6 +484,8 @@ inline constexpr Word CommodityShortfall{"CommodityShortfall"};
 inline constexpr Word CommodityBuilt{"CommodityBuilt"};
 inline constexpr Word CommodityQueued{"CommodityQueued"};
 inline constexpr Word CommodityDone{"CommodityDone"};
+// Starting a research project: "Done" would say the work was finished.
+inline constexpr Word CommodityResearchStarted{"CommodityResearchStarted"};
 inline constexpr Word CommodityLeft{"CommodityLeft"};
 /// The disabled reason of a row IsItemPurchased greys: the game draws it grey and says no word.
 inline constexpr Word CommodityPurchased{"CommodityPurchased"};
@@ -1042,6 +1044,11 @@ inline constexpr Word IconArrowDown{"IconArrowDown"};
 // one button calls DisableNavigation() so keyboard focus can never reach it, and the layer
 // deliberately leaves Enter/Space/Escape unclaimed so the game's own handler still gets them.
 inline constexpr Word TutorialDismiss{"TutorialDismiss"};
+// The same, said to a pad player (the box closes on A and on B alike).
+inline constexpr Word TutorialDismissPad{"TutorialDismissPad"};
+// The photobooth: how to leave it, keyboard and pad. Its title is the game's own word.
+inline constexpr Word PhotoboothLeave{"PhotoboothLeave"};
+inline constexpr Word PhotoboothLeavePad{"PhotoboothLeavePad"};
 
 // The tutorial refused the submission. The game's own answer is a negative sound and NO TEXT at
 // all, so this line is the entire explanation a blind player gets for why nothing happened.
