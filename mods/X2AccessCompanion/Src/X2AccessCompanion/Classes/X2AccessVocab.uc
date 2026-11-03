@@ -434,6 +434,9 @@ var localized string DoorOpen;
 var localized string DoorClosed;
 var localized string HackableObject;
 var localized string InteractiveObject;
+// A destructible prop that explodes when destroyed (XComDestructibleActor.HasRadialDamage), for the
+// props the game names nowhere: a car, a fuel tank, a canister carry no localized words at all.
+var localized string ExplosiveObject;
 var localized string Passage;
 var localized string LockedStrength;
 var localized string Hacked;
@@ -547,6 +550,10 @@ var localized string NotTargeting;
 var localized string NoAbilitySelected;
 var localized string NoFreeAimBreakdown;
 var localized string NoShotBreakdown;
+// LT+Y on a target the shot HUD shows no hit chance for (every non-unit target: StandardAim sets
+// HideShotBreakdown for them). Joined after the target name with a comma, never a colon: the name
+// can already be "Objective: <name>".
+var localized string NoHitChanceShown;
 var localized string PercentValue;
 var localized string PercentWord;
 var localized string FreeAimLabel;

@@ -285,6 +285,18 @@ function AnnounceBreakdown()
 
 	if (!GetBreakdown(AbilityState, TargetRef, Breakdown))
 	{
+		// A non-unit target: StandardAim hides the breakdown for every one of them
+		// (HideShotBreakdown), so the shot HUD shows damage and no percentages. Say which target
+		// and that the game shows none, rather than a bare refusal that reads as a broken key.
+		if (TargetRef.ObjectID > 0
+			&& TargetRef.ObjectID != AbilityState.OwnerStateObject.ObjectID
+			&& XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID)) == none)
+		{
+			Result = DescribeNonUnitTarget(TargetRef);
+			AppendComma(Result, class'X2AccessVocab'.default.NoHitChanceShown);
+			NativeResult = Result;
+			return;
+		}
 		NativeResult = class'X2AccessVocab'.default.NoShotBreakdown;
 		return;
 	}
@@ -1250,12 +1262,21 @@ function SelectEnemyHead(int ObjectID)
 
 // Targets that are not units: destructible cover, a hackable terminal, a door. Static and public
 // so the tile cursor's target preview names them exactly as the shot HUD does.
+//
+// An OBJECTIVE target says so, in the scanner's own "Objective: <name>" words: the objective marker
+// over it is what tells a sighted player that the crate in the reticle is the one the objective
+// list says not to destroy (a supply raid's "Avoid destroying critical supplies" is objective
+// text, not a targeting warning: no targeting class in the game draws one). IsObjectiveTarget is
+// the game's own test, the one UITacticalHUD asks of the reticle's target.
 static function string DescribeNonUnitTarget(StateObjectReference TargetRef)
 {
 	local XComGameState_InteractiveObject IObj;
 	local XComGameState_Destructible Destructible;
+	local string Label;
 
 	IObj = XComGameState_InteractiveObject(
+		`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID));
+	Destructible = XComGameState_Destructible(
 		`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID));
 	if (IObj != none)
 	{
@@ -1263,15 +1284,16 @@ static function string DescribeNonUnitTarget(StateObjectReference TargetRef)
 		// designer's own FriendlyDisplayName and falls back to the LOCALIZED name of the
 		// object's interact ability. "Взлом, 3 of 7. Hackable object" was the shot HUD naming
 		// in English something the scanner names in the player's language two keys away.
-		return class'X2AccessObjectScanner'.static.InteractiveLabel(IObj);
+		Label = class'X2AccessObjectScanner'.static.InteractiveLabel(IObj);
 	}
+	else if (Destructible != none)
+		Label = class'X2AccessObjectScanner'.static.DestructibleLabel(Destructible);
+	else
+		return class'X2AccessVocab'.default.TargetFallback;
 
-	Destructible = XComGameState_Destructible(
-		`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID));
-	if (Destructible != none)
-		return class'X2AccessVocab'.default.InteractiveObject;
-
-	return class'X2AccessVocab'.default.TargetFallback;
+	if (class'Helpers'.static.IsObjectiveTarget(TargetRef.ObjectID))
+		Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.ObjectiveNamed, Label);
+	return Label;
 }
 
 // The modifier rows of one column of the shot wings, in the game's own sign convention
