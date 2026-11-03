@@ -437,9 +437,9 @@ private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Actio
 		Result = class'X2AccessVocab'.default.FreeAimLabel @ Result;
 
 	if (HUD.m_kAbilityHUD != none && BarIconCount(HUD.m_kAbilityHUD) > 0)
-		Result $= "," @ class'X2AccessVocab'.static.Fill2(
+		AppendComma(Result, class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.PositionOf,
-			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, BarIconCount(HUD.m_kAbilityHUD));
+			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, BarIconCount(HUD.m_kAbilityHUD)));
 
 	if (AbilityState.IsCoolingDown())
 	{
@@ -1847,10 +1847,13 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	if (Bearing == "")
 		Result = class'X2AccessVocab'.default.OnOwnTile;
 	else
-		Result = Bearing $ "," @ class'X2AccessVocab'.static.Count(TileDistance(Home, Tile),
+	{
+		Result = Bearing;
+		AppendComma(Result, class'X2AccessVocab'.static.Count(TileDistance(Home, Tile),
 			class'X2AccessVocab'.default.Tiles_One,
 			class'X2AccessVocab'.default.Tiles_Few,
-			class'X2AccessVocab'.default.Tiles_Many);
+			class'X2AccessVocab'.default.Tiles_Many));
+	}
 
 	// Only abilities that actually hit an AREA get a blast clause. An evac zone or a teleport is
 	// cursor-targeted too and hits nobody, and "Blast: nothing" about one of those would read as

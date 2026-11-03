@@ -213,6 +213,12 @@ retry as Left/Right when the move finds nothing (controller mode only; the stops
 on End Turn leaves the layer (`docs/surfaces/tactical.md`).
 
 Start, L3 and R3 are the game's in every layer, and so is Back unless LT is held (LT + Back is help).
+⚠ The filter judges "LT held" on the raw trigger at the engine's poll, the tick on its own read, so a
+Back pressed while LT is still travelling up is hidden for a poll or two and then shown. That changes
+what the engine sees under an UNCHANGED `dwPacketNumber`, and a reader that skips unchanged packets
+would never see the press (end turn acts on Back's release; one was lost live). So the filter moves the
+packet number whenever its own masking changes the output (`sOutPacketOffset`). Whether the engine's
+pad loop does skip on the packet number is unmeasured; the bump costs nothing if it does not.
 
 LT is hidden from the game in every layer but
 None; a chord's button is hidden only while LT is held. An LT tap is a press and release with no

@@ -793,7 +793,9 @@ std::string DialogName()
 // "save 4 of 12" — with "1 of 2", because the builder stamps positions WITHIN a row that holds
 // more than one item. The delete verb stays on the game's own key (which this layer must NOT
 // claim: every other Delete claim in the project stands down while this screen is up) and is
-// named once on attach, in the row's own localized word.
+// named once on attach, in the row's own localized word. Controller mode is the exception: the
+// Menu layer hides the pad's X from the game, so the row carries a secondary that hands the
+// screen FXS_BUTTON_X itself (see BuildSaveLoad).
 
 constexpr const char* kSaveReaderClass = "X2AccessSaveReader";
 
@@ -945,6 +947,26 @@ std::unique_ptr<GraphRender> BuildSaveLoad()
                 }
             };
         }
+        // The pad's X is the delete verb in controller mode, and the Menu layer hides X from the
+        // game and sends it as Backspace — which no claim takes here, so without this X did
+        // nothing while the name line advertised it. The game's own controller path: select the
+        // row, then hand the SCREEN its FXS_BUTTON_X (UILoadGame / UISaveGame.OnUnrealCommand ->
+        // OnDelete, which acts on m_iCurrentSelection and raises the game's own confirm). Mouse
+        // mode keeps no secondary, so its Backspace still reaches the game's RawInputListener.
+        if (KeyboardGate::ControllerMode() && slot.remove) {
+            vt.OnSecondary = [index]() {
+                if (!KeyboardGate::ControllerMode())
+                    return;
+                GameUI::SaveLoadView live = GameUI::ReadSaveLoad(gScreen);
+                for (const GameUI::SaveSlot& s : live.slots) {
+                    if (s.index == index && s.remove) {
+                        GameUI::SetSaveLoadSelection(gScreen, index);
+                        GameUI::SendScreenCommand(gScreen, GameUI::kCmdButtonX);
+                        return;
+                    }
+                }
+            };
+        }
         b.AddItem(std::move(id), std::move(vt));
     }
     return b.Build();
@@ -963,7 +985,11 @@ std::string SaveLoadName()
     // game's own nav help offers nothing but Back on mouse+keyboard.
     for (const GameUI::SaveSlot& slot : view.slots) {
         if (slot.remove && !slot.deleteLabel.empty()) {
-            AppendPhrase(name, slot.deleteLabel + ": " + Vocab::KeyBackspace, ". ");
+            AppendPhrase(name,
+                slot.deleteLabel + ": "
+                    + (KeyboardGate::ControllerMode() ? std::string(Vocab::KeyBackspacePad)
+                                                      : std::string(Vocab::KeyBackspace)),
+                ". ");
             break;
         }
     }

@@ -309,6 +309,18 @@ std::atomic<bool> sPassedRStick{false};
 std::atomic<bool> sPassedLeftTrigger{false};
 std::atomic<bool> sPassedRightTrigger{false};
 
+// ⛔ What the engine is handed must MOVE its packet number whenever WE change what it shows. A press
+// hidden on one poll and shown on the next (Back pressed while LT was still travelling up through
+// the chord threshold, then passed once our tick saw LT gone) is otherwise a state change under an
+// unchanged dwPacketNumber, and an XInput reader that skips unchanged packets never sees the press.
+// Back is end turn, acted on at its release; one was lost live in tactical, and this is the one path
+// in the filter that could lose a Back silently (whether the engine skips on the packet number is
+// unmeasured: docs/input-map.md). Per user index, written only by the filter; the offset only grows,
+// so a raw change can never cancel it out.
+std::atomic<uint64_t> sOutSignature[kSlots];
+std::atomic<DWORD> sOutRawPacket[kSlots];
+std::atomic<DWORD> sOutPacketOffset[kSlots];
+
 bool sSlotConnected[kSlots] = {};
 uint64_t sNextSlotScanMs = 0;
 bool sAnyPadLogged = false;
@@ -467,6 +479,7 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
     if (result != ERROR_SUCCESS || !state)
         return result;
     ApplyVirtualPad(state);
+    const DWORD rawPacket = state->dwPacketNumber;
 #ifdef X2ACCESS_DEVSERVER
     {
         const DWORD tid = GetCurrentThreadId();
@@ -516,6 +529,18 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
     if (((chord ? h.rtLt : h.rtNoLt) && !sPassedRightTrigger.load(std::memory_order_acquire))
         || sLatchedRightTrigger.load(std::memory_order_acquire))
         state->Gamepad.bRightTrigger = 0;
+
+    if (user < static_cast<DWORD>(kSlots)) {
+        const uint64_t signature = static_cast<uint64_t>(state->Gamepad.wButtons)
+            | (static_cast<uint64_t>(state->Gamepad.bLeftTrigger) << 16)
+            | (static_cast<uint64_t>(state->Gamepad.bRightTrigger) << 24)
+            | (static_cast<uint64_t>(zeroL ? 1 : 0) << 32) | (static_cast<uint64_t>(zeroR ? 1 : 0) << 33);
+        const uint64_t prevSignature = sOutSignature[user].exchange(signature, std::memory_order_relaxed);
+        const DWORD prevRaw = sOutRawPacket[user].exchange(rawPacket, std::memory_order_relaxed);
+        if (signature != prevSignature && rawPacket == prevRaw)
+            sOutPacketOffset[user].fetch_add(1, std::memory_order_relaxed);
+        state->dwPacketNumber = rawPacket + sOutPacketOffset[user].load(std::memory_order_relaxed);
+    }
     return ERROR_SUCCESS;
 }
 

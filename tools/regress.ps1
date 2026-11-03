@@ -101,14 +101,27 @@ if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; exit 5 }
 if (-not ($r.Lines -join "`n").Trim()) { Write-Output "the dev server does not answer on 8774 (not armed, or the game is still loading)"; exit 1 }
 
 # ---- warm-up after a fresh launch: the first inputs of a new process are lost (measured 2026-11-02,
-# help and load_list failed with silence, then passed on a rerun). Send one key and one pad press that
-# nothing claims on the main menu (F24, as help.txt does; R3 is in no row of the pad table and the
-# shell binds nothing to it), each waiting at most 0.6 s for speech to go quiet: about 1.5 s all told.
+# help and load_list failed with silence, then passed on a rerun; a fixed F24 warm-up was not enough,
+# help still failed on the first run after -Start). So wait for PROOF that input reaches the mod: press
+# Down on the main menu until a row is spoken, at most five tries, then Up once to put the selection
+# back. Not ?: help pages step on a repeat inside 8 s, so a ? here would make help.txt hear page 2.
+# Usually one or two presses, about 3 s; a mod that never answers costs about 8 s and is reported, and
+# the scenarios then fail on their own. Then one pad press nothing claims on the main menu (R3 is in no
+# row of the pad table and the shell binds nothing to it), for the pad's own first-input loss.
 if ($launched) {
-    foreach ($w in @(@("key", "F24"), @("pad", "R3"))) {
-        $r = Invoke-Xctl @($w[0], $w[1], "-Settle", "600", "-Quiet", "300")
+    $ready = $false
+    for ($try = 1; $try -le 5 -and -not $ready; $try++) {
+        $r = Invoke-Xctl @("key", "Down", "-Settle", "1500", "-Quiet", "300")
+        if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
+        if ((Get-Speech $r.Lines).Count) { $ready = $true }
+    }
+    if ($ready) {
+        $r = Invoke-Xctl @("key", "Up", "-Settle", "1500", "-Quiet", "300")
         if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
     }
+    else { Write-Output "warm-up: five presses of Down spoke nothing; input may not be reaching the game" }
+    $r = Invoke-Xctl @("pad", "R3", "-Settle", "600", "-Quiet", "300")
+    if ($r.Code -eq 5) { $r.Lines | ForEach-Object { Write-Output $_ }; Write-Output "CRASH during warm-up"; exit 5 }
 }
 
 # ---- run

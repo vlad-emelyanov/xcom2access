@@ -826,7 +826,7 @@ private function DescribeAdventCard(UIAdventOperations Popup, XComGameState_Head
 {
 	local XComGameState_DarkEvent DarkEvent;
 	local array<StrategyCostScalar> CostScalars;
-	local string Rec;
+	local string Rec, Status;
 
 	DarkEvent = XComGameState_DarkEvent(`XCOMHISTORY.GetGameStateForObjectID(CardRef.ObjectID));
 	if (DarkEvent == none)
@@ -858,8 +858,12 @@ private function DescribeAdventCard(UIAdventOperations Popup, XComGameState_Head
 	{
 		Rec $= FLD_SEP $ "state=open";
 		class'X2AccessWire'.static.AddField(Rec, "title", DarkEvent.GetDisplayName());
-		class'X2AccessWire'.static.AddField(Rec, "status",
-			Popup.m_strStatusLabel @ (bActive ? Popup.m_strActive : Popup.m_strPreparing));
+		// Label and value are two phrases drawn apart on the card; a bare space ran them into
+		// one ("STATUS ACTIVE") with no pause between, so they take the clause join.
+		Status = Popup.m_strStatusLabel;
+		class'X2AccessHelper'.static.AppendComma(Status,
+			bActive ? Popup.m_strActive : Popup.m_strPreparing);
+		class'X2AccessWire'.static.AddField(Rec, "status", Status);
 		class'X2AccessWire'.static.AddField(Rec, "summary", DarkEvent.GetSummary());
 		class'X2AccessWire'.static.AddField(Rec, "quote", DarkEvent.GetQuote());
 		class'X2AccessWire'.static.AddField(Rec, "author", DarkEvent.GetQuoteAuthor());

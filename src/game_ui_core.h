@@ -184,6 +184,10 @@ inline constexpr int kCmdButtonA = 300;
 // The controller's Y button, for the same reason: UICharacterPool_ListPools answers DELETE on
 // FXS_BUTTON_Y alone (its rows' DELETE buttons look up a list index the button does not have).
 inline constexpr int kCmdButtonY = 303;
+// The controller's X (FXS_BUTTON_X): the save and load screens' delete verb on a pad. Their
+// OnUnrealCommand answers it with OnDelete; the keyboard's Backspace goes through a raw-input
+// listener a synthetic key from the Menu layer never reaches.
+inline constexpr int kCmdButtonX = 302;
 // The controller's B (FXS_BUTTON_B). UIAdventOperations closes on this and on nothing keyboard:
 // its OnUnrealCommand has no FXS_KEY_ESCAPE branch, so the key the screen itself offers is B.
 inline constexpr int kCmdButtonB = 301;
