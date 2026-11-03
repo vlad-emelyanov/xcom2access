@@ -101,6 +101,9 @@ var config int LastTurnBanner;
 // oldest) and cleared with the sightings when a mission session ends.
 var config string NarratedAbilityRoots;
 
+// Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
+var int MaxSeenHistoryIndex;
+
 const BANNER_LOCAL = 0;       // the XCom turn: the game draws NO banner for it
 const BANNER_ALIEN = 1;
 const BANNER_LOST = 2;
@@ -417,10 +420,9 @@ static function int NarrateAbilityOnce(XComGameState GameState, XComGameState_Ab
 	if (AbilityContext == none)
 		return 0;
 
-	// A claim beyond this state's own index cannot belong to this timeline: a mid-mission load
-	// restores HistoryIndex WITH the save, while this memo lives on the CDO for the whole process,
-	// so the claims of the abandoned future would read as already narrated.
-	PruneFutureClaims(GameState.HistoryIndex);
+	// A mid-mission load restores the history WITH the save while this memo lives on the CDO for the
+	// whole process, so the claims of the abandoned future would read as already narrated.
+	DetectHistoryRewind();
 
 	Root = AbilityRoot(GameState, AbilityContext);
 	if (WasAbilityNarrated(Root))
@@ -438,37 +440,24 @@ static function int NarrateAbilityOnce(XComGameState GameState, XComGameState_Ab
 	return 1;
 }
 
-// Drop every claimed root newer than the state being handled. Roots are history indices and a
-// state's root never exceeds its own index, so a larger one is a claim from a timeline a load has
-// since abandoned.
-static function PruneFutureClaims(int HistoryIndex)
+// The history only ever grows within one timeline, so a CURRENT index below the highest one seen
+// means it was rewound (a save was loaded): the memo belongs to the abandoned timeline, so it is
+// cleared whole. Never compared against the handled state's own index: visualization legitimately
+// handles an earlier state after a later one was claimed.
+static function DetectHistoryRewind()
 {
-	local string Rest, Kept, Token;
-	local int At;
+	local int Current;
 
-	if (default.NarratedAbilityRoots == "")
-		return;
-
-	Rest = Mid(default.NarratedAbilityRoots, 1);
-	while (Rest != "")
+	Current = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (Current < default.MaxSeenHistoryIndex)
 	{
-		At = InStr(Rest, "|");
-		if (At == INDEX_NONE)
-			break;
-		Token = Left(Rest, At);
-		Rest = Mid(Rest, At + 1);
-		if (Token != "" && int(Token) <= HistoryIndex)
-			Kept = Kept $ Token $ "|";
+		`log("X2Access: history rewound from" @ default.MaxSeenHistoryIndex @ "to" @ Current
+			@ "- clearing narrated ability roots" @ default.NarratedAbilityRoots, , 'X2Access');
+		default.NarratedAbilityRoots = "";
+		default.MaxSeenHistoryIndex = Current;
 	}
-
-	if (Kept != "")
-		Kept = "|" $ Kept;
-	if (Kept != default.NarratedAbilityRoots)
-	{
-		`log("X2Access: dropped stale ability claims past history index" @ HistoryIndex
-			@ "was" @ default.NarratedAbilityRoots @ "kept" @ Kept, , 'X2Access');
-		default.NarratedAbilityRoots = Kept;
-	}
+	else
+		default.MaxSeenHistoryIndex = Current;
 }
 
 // The damage handler found its cause declined by the line builder. Say the minimum the game itself
@@ -504,7 +493,8 @@ static function SpeakRelaxedCause(XComGameState GameState)
 		@ "why: BuildAbilityLine declined (filter, no localized name, interrupt not resolved, or no narratable unit)",
 		, 'X2Access');
 
-	if (AbilityTemplate == none)
+	// Passive abilities are logged above and never spoken.
+	if (AbilityTemplate == none || AbilityTemplate.bIsPassive)
 		return;
 
 	AbilityName = AbilityTemplate.LocFriendlyName;
@@ -1739,6 +1729,7 @@ static function ResetSightings()
 {
 	default.SightingMemo = "";
 	default.NarratedAbilityRoots = "";
+	default.MaxSeenHistoryIndex = 0;
 	default.ArrivedMemo = "";
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;

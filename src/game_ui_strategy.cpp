@@ -6,6 +6,7 @@
 #include "game_ui_strategy.h"
 #include "game_ui_internal.h"
 #include "log.h"
+#include "keyboard_gate.h"
 
 #include <cstring>
 #include <string>
@@ -341,7 +342,10 @@ SquadSelectView ReadSquadSelect(void* screen)
     // opens UIManageEquipmentMenu, whose three entries are the strip verbs below. A keyboard
     // player has no key for it, so it rides as a node. Its word is the menu's own title label
     // (the game's nav hint says Caps() of it), read from the class default - no offset involved.
-    {
+    // Sighted parity (UISquadSelect.uc:842-857): the game draws Manage Equipment only in
+    // controller mode and the three strip buttons only otherwise.
+    const bool controller = KeyboardGate::ControllerMode();
+    if (controller) {
         SquadVerb verb;
         verb.label = CleanText(ReadGameDefaultString("UIManageEquipmentMenu", "m_strTitleLabel"));
         if (!verb.label.empty()) {
@@ -350,6 +354,10 @@ SquadSelectView ReadSquadSelect(void* screen)
         }
     }
     for (const VerbDef& def : kVerbs) {
+        if (controller
+            && (def.offset == kSquadStripItemsOffset || def.offset == kSquadStripWeaponsOffset
+                || def.offset == kSquadStripGearOffset))
+            continue;
         SquadVerb verb;
         verb.label = CleanText(ReadFStringField(screen, def.offset));
         if (verb.label.empty())
