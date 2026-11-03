@@ -410,7 +410,8 @@ std::atomic<DWORD> sFilterThreadA{0};
 std::atomic<DWORD> sFilterThreadB{0};
 std::atomic<DWORD> sDevPacket{0}; // moved on every change, so the engine notices a virtual press
 bool sDevHolding = false;
-int sDevHeldCmds[kDevMaxComps] = {};  // commands whose release is still owed to the game
+int sDevHeldCmds[kDevMaxComps] = {};  // commands the game is owed IF its own XInput poll misses the press
+uint64_t sDevFilterAtPress = 0;       // sFilterVirtual when the press began
 uint32_t sDevGapMs = 0;
 uint64_t sDevNextMs = 0;
 #endif
@@ -459,7 +460,10 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
             zero = 0;
             sFilterThreadB.compare_exchange_strong(zero, tid);
         }
-        if (sDevButtons.load(std::memory_order_relaxed))
+        if (sDevButtons.load(std::memory_order_relaxed) || sDevLx.load(std::memory_order_relaxed)
+            || sDevLy.load(std::memory_order_relaxed) || sDevRx.load(std::memory_order_relaxed)
+            || sDevRy.load(std::memory_order_relaxed) || sDevLt.load(std::memory_order_relaxed)
+            || sDevRt.load(std::memory_order_relaxed))
             sFilterVirtual.fetch_add(1, std::memory_order_relaxed);
     }
 #endif
@@ -811,9 +815,21 @@ void PumpVirtualPad(uint64_t now)
     if (now < sDevNextMs)
         return;
     if (sDevHolding) {
+        // ⛔ Delivered at the END of the hold, and only when the engine's own XInput poll never saw
+        // the press (the filter's virtual counter did not move). Live, an engine that DID poll took
+        // the press through the merge AND again through this InputEvent: one D-pad press stepped two
+        // abilities. A physical pad only ever arrives through XInput, so the double was the harness.
+        const bool engineSawIt = sFilterVirtual.load(std::memory_order_relaxed) != sDevFilterAtPress;
         for (int& cmd : sDevHeldCmds) {
-            if (cmd)
+            if (cmd && !engineSawIt) {
+                const bool sent = DevEngineEvent(cmd, kActionPress);
                 DevEngineEvent(cmd, kActionRelease);
+                LOG_DEBUG("Gamepad: virtual press cmd %d -> InputEvent %s (engine never polled it)", cmd,
+                    sent ? "sent" : "NOT sent (no input object)");
+            } else if (cmd) {
+                LOG_DEBUG("Gamepad: virtual press cmd %d seen by the engine's XInput poll, no InputEvent",
+                    cmd);
+            }
             cmd = 0;
         }
         ClearVirtualPad();
@@ -839,11 +855,9 @@ void PumpVirtualPad(uint64_t now)
         const DevComponent& c = step.comps[i];
         if (!c.cmd || LayerActsOn(layer, c, chord))
             continue;
-        const bool sent = DevEngineEvent(c.cmd, kActionPress);
-        sDevHeldCmds[i] = sent ? c.cmd : 0;
-        LOG_DEBUG("Gamepad: virtual press cmd %d -> InputEvent %s (layer %s)", c.cmd,
-            sent ? "sent" : "NOT sent (no input object)", kLayerNames[static_cast<int>(layer)]);
+        sDevHeldCmds[i] = c.cmd; // decided at the end of the hold, see above
     }
+    sDevFilterAtPress = sFilterVirtual.load(std::memory_order_relaxed);
     sDevButtons.store(step.buttons, std::memory_order_relaxed);
     sDevLx.store(step.lx, std::memory_order_relaxed);
     sDevLy.store(step.ly, std::memory_order_relaxed);

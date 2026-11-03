@@ -33,6 +33,9 @@ var string NativeResult;
 var int LastAbilityID;
 var int LastTargetID;
 var bool bWasRaised;
+// Whether the last raised poll was in free aim. The first Back out of a thrown ability's aim drops
+// only the aim: the shot HUD stays up, so no cancel word follows, and the poll used to say nothing.
+var bool bWasFreeAim;
 // The history frame count when the shot HUD came up. A cancel leaves it unchanged by the time the
 // HUD lowers; a fired ability submits a frame first. That is how a cancel is told from a confirm.
 var int RaisedFrameCount;
@@ -105,6 +108,7 @@ function PollTargeting()
 		if (bWasRaised)
 		{
 			bWasRaised = false;
+			bWasFreeAim = false;
 			LastAbilityID = 0;
 			LastTargetID = 0;
 			ResetAim();
@@ -153,9 +157,19 @@ function PollTargeting()
 	// decision next to the data is what stops a regenerated SDK from silently breaking it.
 	if (CursorMethod(HUD) != none)
 	{
+		bWasFreeAim = true;
 		NativeState = "freeaim";
 		NativeResult = PollFreeAim(HUD, Action, AbilityState);
 		return;
+	}
+
+	// Free aim ended with the shot HUD still raised (the first Back drops the aim, the second lowers
+	// the HUD and earns the cancel word): re-announce the ability, so that press is not silent.
+	if (bWasFreeAim)
+	{
+		bWasFreeAim = false;
+		LastAbilityID = 0;
+		ResetAim();
 	}
 
 	if (Action.AbilityObjectRef.ObjectID != LastAbilityID)
@@ -293,6 +307,25 @@ private static function UITacticalHUD GetTacticalHUD()
 	return UITacticalHUD(Stack.GetFirstInstanceOf(class'UITacticalHUD'));
 }
 
+// How many icons the ability bar draws: the entries of m_arrAbilities that are not commander
+// abilities (UITacticalHUD_AbilityContainer.PopulateFlash clears those instead of drawing them, and
+// CycleAbilitySelection skips them with IsCommmanderAbility).
+private static function int BarIconCount(UITacticalHUD_AbilityContainer Bar)
+{
+	local XComGameState_Ability AbilityState;
+	local int i, Count;
+
+	for (i = 0; i < Bar.m_arrAbilities.Length; i++)
+	{
+		AbilityState = XComGameState_Ability(
+			`XCOMHISTORY.GetGameStateForObjectID(Bar.m_arrAbilities[i].AbilityObjectRef.ObjectID));
+		if (AbilityState != none && AbilityState.GetMyTemplate().bCommanderAbility)
+			continue;
+		Count++;
+	}
+	return Count;
+}
+
 // The selected ability and the target the reticle is on, resolved exactly the way
 // UITacticalHUD_InfoPanel.Update and UITacticalHUD_ShotWings.RefreshData do: the targeting
 // method owns the target INDEX (it is what Tab and Shift cycle), and the index is into the
@@ -380,8 +413,10 @@ private static function int HitChanceOf(ShotBreakdown Breakdown)
 //   - the OBJECTIVE HIGHLIGHT, `BattleData.IsAbilityObjectiveHighlighted` — the icon is recoloured
 //     to mark the ability that completes the mission objective. That one is a real signal, unlike
 //     the perk/psionic/debuff source colours, which only restate where an ability came from.
-// The index/count is ours, but it is parity: m_arrAbilities is already filtered by
-// ShouldShowAbilityIcon and sorted by SortAbilities, so it is exactly the row on screen.
+// The index/count is ours, but it is parity: m_arrAbilities is filtered by ShouldShowAbilityIcon and
+// sorted by SortAbilities (commander abilities last), so the index is the bar position. The COUNT is
+// not the array length: PopulateFlash clears every bCommanderAbility entry instead of drawing it, so
+// the array held six while the bar showed five and the cycling wrapped at five. BarIconCount.
 private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Action,
 	XComGameState_Ability AbilityState)
 {
@@ -394,10 +429,10 @@ private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Actio
 	if (Action.bFreeAim)
 		Result = class'X2AccessVocab'.default.FreeAimLabel @ Result;
 
-	if (HUD.m_kAbilityHUD != none && HUD.m_kAbilityHUD.m_arrAbilities.Length > 0)
+	if (HUD.m_kAbilityHUD != none && BarIconCount(HUD.m_kAbilityHUD) > 0)
 		Result $= "," @ class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.PositionOf,
-			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, HUD.m_kAbilityHUD.m_arrAbilities.Length);
+			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, BarIconCount(HUD.m_kAbilityHUD));
 
 	if (AbilityState.IsCoolingDown())
 	{
@@ -593,10 +628,10 @@ private function string DescribeTargetBlast(UITacticalHUD HUD, XComGameState_Abi
 	// otherwise be named twice.
 	Victims = UnitsInTiles(Tiles, TargetRef.ObjectID);
 	Contents = DescribeVictims(Victims, Shooter, Warning);
-	if (Contents == "")
-		Result = class'X2AccessVocab'.default.BlastEmpty;
-	else
+	if (Contents != "")
 		Result = class'X2AccessVocab'.default.BlastLabel @ Contents;
+	else if (Warning == "")
+		Result = class'X2AccessVocab'.default.BlastEmpty;
 	AppendPart(Result, Warning);
 
 	if (bVerbose)
@@ -1818,10 +1853,12 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	if (Template != none && Template.AbilityMultiTargetStyle != none)
 	{
 		Contents = BlastContents(AbilityState, Shooter, Tile, Warning);
-		if (Contents == "")
-			AppendPart(Result, class'X2AccessVocab'.default.BlastEmpty);
-		else
+		// "Blast: nothing" only when the warning clause has nobody either: a friend or a civilian in
+		// the ring is named there, and saying nothing was in it as well would contradict the warning.
+		if (Contents != "")
 			AppendPart(Result, class'X2AccessVocab'.default.BlastLabel @ Contents);
+		else if (Warning == "")
+			AppendPart(Result, class'X2AccessVocab'.default.BlastEmpty);
 		AppendPart(Result, Warning);
 	}
 
@@ -1930,14 +1967,21 @@ private function string DescribeVictims(const out array<StateObjectReference> Vi
 			VictimName = class'X2AccessVocab'.default.Yourself;
 		else
 			VictimName = class'X2AccessTacticalEvents'.static.UnitName(Victim);
-		AppendComma(Result, VictimName);
-
-		if (!Victim.IsAlive())
-			continue;
-		if (Victim.ObjectID == Shooter.ObjectID || Victim.GetTeam() == Shooter.GetTeam())
+		// ONE list per unit. A friend is named in the warning clause only and a civilian in theirs,
+		// so the line never says "Blast: yourself, X. WARNING: friendly fire, yourself, X in blast".
+		// What is left in Result is the rest: enemies, and anything already dead.
+		if (Victim.IsAlive() && (Victim.ObjectID == Shooter.ObjectID
+			|| Victim.GetTeam() == Shooter.GetTeam()))
+		{
 			AppendComma(Friends, VictimName);
-		else if (Victim.IsCivilian())
+			continue;
+		}
+		if (Victim.IsAlive() && Victim.IsCivilian())
+		{
 			AppendComma(Civilians, VictimName);
+			continue;
+		}
+		AppendComma(Result, VictimName);
 	}
 
 	if (Friends != "")
