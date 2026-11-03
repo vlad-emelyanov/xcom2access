@@ -103,6 +103,11 @@ extern GraphState gState;
 // them, and Build() is reached from a dozen places that would each have had to remember.
 extern std::unordered_map<std::string, FocusTarget> gFocus;
 
+// GetTickCount64 of the last CONTINUE pressed on the narrative screen (its button or X), 0 before
+// any. The navigator stays quiet on the difficulty screen that CONTINUE leaves on top; a Back out
+// of the narrative screen never sets it.
+extern unsigned long long gCampaignStartMs;
+
 // ---- the control-type registry (defined in menu_navigator.cpp) ----
 //
 // Spec §3.3: one registry, key collisions are an error. Declared here so a recipe TU can name

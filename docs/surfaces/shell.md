@@ -326,3 +326,18 @@ TextField**, which no screen reader can see, so nothing echoes their own keystro
   screen's `ChildPanels` is a flat REGISTRY of every panel on it (`UIPanel.uc`: every panel calls
   `Screen.AddChild(self)`), not its child list — without the parent test the Key Bindings row's
   embedded button became a fifth bottom button (`mod-config-menu-recon.md` §2).
+
+## Round 6 batch V: controller-run fixes (unverified live)
+
+- **X is the game's CONTINUE on all three setup screens in controller mode** (`UIShellDifficulty`
+  line 350, `UIShellNarrativeContent.OnUnrealCommand`, Start too; the start button is drawn with the X
+  glyph and `DisableNavigation`'d). The Menu layer hides X and maps it to Backspace, so every setup row
+  now carries `OnSecondary` = click the start button, and the start button is the LAST NODE of its stop
+  (Down reaches it) instead of a second stop only RB found. Mouse mode: the same button is a plain
+  CONTINUE/NEXT button; nothing changes but the extra node.
+- A checkbox row's post-activation line is `label, state` ("Rookie, checked"), not the bare state.
+- The narrative listener no longer speaks its title in `OnInit` (the recipe names the screen: it was
+  said twice). After the narrative screen detaches, a difficulty attach inside 8 s is silent
+  (CONTINUE leaves that screen on top while the campaign starts); keyed on a stamp set only by CONTINUE or X, so a Back out is still announced. X is offered in controller mode only (the game reads it under ISCONTROLLERACTIVE).
+- The pause menu probe also requires the topmost stack entry: after a load `FindScreen`'s object scan
+  returned the old, never-removed pause menu with its focused bit still set.

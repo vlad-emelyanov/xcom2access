@@ -737,13 +737,19 @@ AlertView ReadAlertText(
         ".breakthroughButton",
         ".abandonButton",
     };
+    int pathIndex = -1;
     for (const char* path : kButtonPaths) {
+        pathIndex++;
         std::wstring w = FlashString(movie, "GetVariableString", mcPath + path + ".text");
         if (w.empty())
             continue;
         std::string label = CleanText(WcharToUtf8(w.c_str(), static_cast<int>(w.size())));
-        if (!label.empty())
+        if (!label.empty()) {
             v.buttons.push_back(std::move(label));
+            // The four paths are two slots (breakthrough/abandon are Button0/Button1 renamed), so
+            // an empty first label cannot shift the second one into slot 0.
+            v.buttonSlots.push_back(pathIndex % 2);
+        }
     }
 
     // The capture LEADS: it is the argument list of the Update* call that actually painted this

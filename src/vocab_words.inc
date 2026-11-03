@@ -190,6 +190,8 @@
     "ScreenPopup",
     "PopupNoText",
     "PopupDismiss",
+    "CinematicStart",
+    "CinematicStartPad",
     "ScreenMissionBlade",
     "MissionBladeNoText",
     "ReportNoText",
