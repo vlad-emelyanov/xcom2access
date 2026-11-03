@@ -926,17 +926,19 @@ CommodityRowSpeech ComposeCommodityRowLive(int index)
 // be gone. A press that spent nothing says nothing unless the row was red or grey - then the
 // reasons are the answer, since the game's own refusal is a sound.
 bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& name, bool build,
-    bool queued)
+    bool queued, bool gone)
 {
     const std::vector<WireRecord> out
         = FetchCompanionRecords(kCommodityReaderClass, "DescribeCommodityOutcome");
     const WireRecord* outcome = FindRecord(out, "outcome");
-    if (outcome && RecField(*outcome, "spent") == "1") {
+    // Screen or row gone also proves the press took (a zero-cost purchase spends nothing).
+    const bool spent = outcome && RecField(*outcome, "spent") == "1";
+    if (spent || gone) {
         const Vocab::Word& format = !build ? Vocab::CommodityDone
             : queued                       ? Vocab::CommodityQueued
                                            : Vocab::CommodityBuilt;
         std::string line = Vocab::Format(format, name);
-        const std::string left = RecField(*outcome, "left");
+        const std::string left = spent ? RecField(*outcome, "left") : std::string();
         if (!left.empty())
             AppendPhrase(line, Vocab::Format(Vocab::CommodityLeft, left));
         TTS::Speak(line);
@@ -955,6 +957,7 @@ bool gCommodityEchoRow = false;
 
 std::unique_ptr<GraphRender> BuildCommodity()
 {
+    gCommodityEchoRow = false; // a purchase that closed its screen never consumed it
     GameUI::CommodityView view = GameUI::ReadCommodity(gScreen);
     const std::vector<WireRecord>& records = FetchCommodityWords(view);
 
@@ -1034,7 +1037,10 @@ std::unique_ptr<GraphRender> BuildCommodity()
                     index);
                 GameUI::ActivateCommodityRow(live, *target);
                 gCommodityWords.Invalidate();
-                gCommodityEchoRow = SpeakCommodityOutcome(before, name, build, queued);
+                const bool closed = GameUI::FindCommodityScreen() != live.screen;
+                const bool rowGone = !closed && ComposeCommodityRowLive(index).label.empty();
+                gCommodityEchoRow
+                    = SpeakCommodityOutcome(before, name, build, queued, closed || rowGone);
             };
             // The line after a press, when focus held still: the updated row, so a count that
             // went up or a row that just turned red is heard at once. SpeakStateAfterChange runs

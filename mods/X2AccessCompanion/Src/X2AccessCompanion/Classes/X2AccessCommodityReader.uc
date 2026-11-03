@@ -211,13 +211,13 @@ private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, o
 		return;
 
 	Build = UIInventory_BuildItems(Screen);
-	if (Build != none && Row.ItemTemplate != none)
+	if (Build != none && Screen.Class == class'UIInventory_BuildItems' && Row.ItemTemplate != none)
 	{
 		AddField(Rec, "build", "1");
 		Cost = RowCostString(Screen, Row);
 		AddField(Rec, "cost", FormatReq(Cost));
 		AddField(Rec, "short", FormatReq(Shortfall(Cost)));
-		Hours = BuildHours(Row);
+		Hours = BuildHours(Screen, Row);
 		if (Hours < 0)
 			AddField(Rec, "time", Screen.ItemCard.m_strNeedEngineers);
 		else if (Hours == 0)
@@ -266,14 +266,33 @@ private function string RowCostString(UIInventory Screen, UIInventory_ListItem R
 
 // The Build Items card's own hours: the engineering bay that opened the screen decides, and no
 // bay at all reads as zero exactly as UIInventory_BuildItems.GetConfirmItemString does.
-private function int BuildHours(UIInventory_ListItem Row)
+// GetItemBuildTime creates and purges a pending game state per call, so the answer is kept by
+// template name for the life of the screen (value types only, the GC rule). It is dropped when
+// the screen changes and before every purchase, because engineers change the time.
+var array<name> HoursNames;
+var array<int> HoursValues;
+var string HoursScreen;
+
+private function int BuildHours(UIInventory Screen, UIInventory_ListItem Row)
 {
 	local UIFacility_Storage FacilityUI;
+	local int At, Hours;
+
+	if (HoursScreen != PathName(Screen))
+	{
+		HoursScreen = PathName(Screen);
+		HoursNames.Length = 0;
+		HoursValues.Length = 0;
+	}
+	At = HoursNames.Find(Row.ItemTemplate.DataName);
+	if (At != INDEX_NONE)
+		return HoursValues[At];
 
 	FacilityUI = UIFacility_Storage(`SCREENSTACK.GetFirstInstanceOf(class'UIFacility_Storage'));
-	if (FacilityUI == none)
-		return 0;
-	return `XCOMHQ.GetItemBuildTime(Row.ItemTemplate, FacilityUI.FacilityRef);
+	Hours = FacilityUI != none ? `XCOMHQ.GetItemBuildTime(Row.ItemTemplate, FacilityUI.FacilityRef) : 0;
+	HoursNames.AddItem(Row.ItemTemplate.DataName);
+	HoursValues.AddItem(Hours);
+	return Hours;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -296,6 +315,8 @@ function RememberCommodityRow(int RowIndex)
 
 	SpendNames.Length = 0;
 	SpendBefore = 0;
+	HoursNames.Length = 0;
+	HoursValues.Length = 0;
 
 	Screen = UIInventory(`SCREENSTACK.GetCurrentScreen());
 	if (Screen == none || Screen.List == none)
@@ -333,7 +354,7 @@ function RememberCommodityRow(int RowIndex)
 // purchase handler returns, whereas the resource strip is repainted a frame later.
 function DescribeCommodityOutcome()
 {
-	local string Rec, Left;
+	local string Rec, LeftText;
 	local int i, Amount, After;
 
 	NativeResult = "";
@@ -341,14 +362,14 @@ function DescribeCommodityOutcome()
 	{
 		Amount = `XCOMHQ.GetResourceAmount(SpendNames[i]);
 		After += Amount;
-		class'X2AccessHelper'.static.AppendComma(Left, string(Amount) @
+		class'X2AccessHelper'.static.AppendComma(LeftText, string(Amount) @
 			class'UIUtilities_Strategy'.static.GetResourceDisplayName(SpendNames[i], Amount));
 	}
 
 	Rec = "kind=outcome";
 	if (After < SpendBefore)
 		AddField(Rec, "spent", "1");
-	AddField(Rec, "left", Left);
+	AddField(Rec, "left", LeftText);
 	Emit(Rec);
 }
 
