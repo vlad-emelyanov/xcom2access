@@ -1611,7 +1611,7 @@ future speech-scrollback key.
   `I` pressed inside the window records a wish (`DeferSquadBrief`, `bBriefWanted`) and says nothing;
   `PollTurnBrief` then speaks the FULL brief in place of the short one (and, if the turn passed first,
   speaks the full brief anyway: a pressed key is owed an answer). `X2AccessUnitReader.PollSelection`
-  holds the first selection line of the turn, recording nothing (`SelectionHolds`, capped at 80 polls),
+  holds the first selection line of the turn, recording nothing (no poll cap; the pending state is capped at 60 s real time),
   so it is spoken after the brief and reads dealt points. Cost: both are late by the length of the
   wait (normally the visualizer finishing the turn handover), never wrong. `;` (`AnnounceUnit`) is NOT
   deferred. Uncompiled, unmeasured: the live number to take is the gap from "Your Turn" to the brief.

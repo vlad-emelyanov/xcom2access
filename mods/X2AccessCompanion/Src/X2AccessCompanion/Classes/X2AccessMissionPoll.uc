@@ -62,10 +62,15 @@ var config int TurnBriefIndex;
 // short turn-start one (see DeferSquadBrief).
 var config bool bBriefWanted;
 
+// Real time when the brief was armed. A long visualization can outlast the idle-poll wait count, so
+// the pending state is also capped by the clock (TURN_BRIEF_REAL_LIMIT seconds).
+var config float TurnBriefStartTime;
+
 const MEMO_SEP = "~|~";
 const MEMO_EQ = "~=~";
 const BRIEF_WAIT_LIMIT = 30;
 const TURN_BRIEF_WAIT_LIMIT = 50;
+const TURN_BRIEF_REAL_LIMIT = 60.0;
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -240,6 +245,7 @@ static function ArmTurnBrief(int PlayerID)
 
 	default.bTurnBriefPending = true;
 	default.TurnBriefWaits = 0;
+	default.TurnBriefStartTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	default.TurnBriefIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
 }
 
@@ -292,6 +298,21 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 	{
 		default.bTurnBriefPending = false;
 		default.bBriefWanted = false;
+		return;
+	}
+
+	// The real-time cap: nothing may stay pending past the longest visualization. The short line
+	// would be stale by now and is dropped; a pressed I is owed its answer, so that is spoken, in full.
+	if (class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds - default.TurnBriefStartTime > TURN_BRIEF_REAL_LIMIT)
+	{
+		default.bTurnBriefPending = false;
+		if (default.bBriefWanted)
+		{
+			default.bBriefWanted = false;
+			Line = class'X2AccessUnitReader'.static.BuildSquadBrief(false);
+			if (Line != "")
+				class'X2AccessNarrator'.static.Alert(Line);
+		}
 		return;
 	}
 

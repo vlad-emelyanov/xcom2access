@@ -64,10 +64,6 @@ const FLD_SEP = "~:~";
 // 0 means "nothing announced yet", which is also the reset state.
 var int LastSelectedID;
 
-// Polls the selection line has been held back for the turn-start brief (see PollSelection).
-var int SelectionHolds;
-const SELECTION_HOLD_LIMIT = 80;
-
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
 // ---------------------------------------------------------------------------
@@ -82,7 +78,6 @@ function ResetSelection()
 {
 	NativeResult = "";
 	LastSelectedID = 0;
-	SelectionHolds = 0;
 }
 
 // The automatic half, called on the C++ tick while the tactical HUD is usable. Silent unless the
@@ -117,13 +112,9 @@ function PollSelection()
 	// The first selection of a new turn carries the soldier's action points, and they are last
 	// turn's until the group's turn-begin frame lands. Hold the line, recording nothing, while the
 	// turn-start brief is owed: it is spoken after the brief, and by then the selected unit is the
-	// one the game settled on. The cap keeps a brief that never clears from muting selection.
-	if (class'X2AccessMissionPoll'.static.TurnBriefPending() && SelectionHolds < SELECTION_HOLD_LIMIT)
-	{
-		SelectionHolds++;
+	// one the game settled on. The pending state itself is capped by real time in PollTurnBrief, so it cannot stick.
+	if (class'X2AccessMissionPoll'.static.TurnBriefPending())
 		return;
-	}
-	SelectionHolds = 0;
 
 	if (UnitState.ObjectID == LastSelectedID)
 		return;
