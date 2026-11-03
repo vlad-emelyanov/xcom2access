@@ -2618,6 +2618,29 @@ constexpr const char* kPopupReaderClass = "X2AccessPopupReader";
 //    standing on a card reveals THAT card, never another.
 // No selection exists on this screen (the cards are not focusable), so there is nothing to set
 // before an action; OnRevealClicked takes the index itself.
+// `text` unless it is only the card's title again (ignoring ASCII case and edge space, colon and
+// full stop), in which case "". A localized repeat is byte-identical to the title, so no wider
+// fold is needed.
+std::string SansTitle(const std::string& text, const std::string& title)
+{
+    auto norm = [](const std::string& in) {
+        size_t lo = 0, hi = in.size();
+        while (lo < hi && (in[lo] == ' ' || in[lo] == '\t'))
+            lo++;
+        while (hi > lo
+            && (in[hi - 1] == ' ' || in[hi - 1] == '\t' || in[hi - 1] == ':' || in[hi - 1] == '.'))
+            hi--;
+        std::string out = in.substr(lo, hi - lo);
+        for (char& c : out)
+            if (c >= 'A' && c <= 'Z')
+                c = static_cast<char>(c - 'A' + 'a');
+        return out;
+    };
+    if (title.empty() || norm(text) != norm(title))
+        return text;
+    return std::string();
+}
+
 std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>& words,
     const WireRecord& header)
 {
@@ -2679,7 +2702,7 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
             // reveal verb stays its own button below it.
             addLine(base + "face",
                 JoinPhrases(JoinPhrases(RecField(rec, "title"), RecField(rec, "cost")),
-                    RecField(rec, "unlock")));
+                    SansTitle(RecField(rec, "unlock"), RecField(rec, "title"))));
             if (RecField(rec, "canreveal") == "1") {
                 std::string label = RecField(rec, "reveal");
                 if (label.empty())
@@ -2699,7 +2722,8 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
         } else {
             addLine(base + "title", RecField(rec, "title"));
             addLine(base + "status", RecField(rec, "status"));
-            addLine(base + "summary", RecField(rec, "summary"));
+            // A caption that only repeats the title is dropped: the title is spoken once.
+            addLine(base + "summary", SansTitle(RecField(rec, "summary"), RecField(rec, "title")));
             addLine(base + "quote", JoinPhrases(RecField(rec, "quote"), RecField(rec, "author")));
         }
         if (added == before) {

@@ -22,7 +22,8 @@
 // that costs. DropPending() is the one deliberate discard, for a hard context change.
 //
 // Thread rules: Say() and OnTick() are game-thread only (OnTick makes outbound ProcessEvent
-// calls). History() is safe from any thread, because the dev harness reads it off-thread.
+// calls). History() takes the narrator's mutex, so it is safe from any thread; the dev harness does not
+// read it today (the speech ring it serves comes from TTS).
 
 #include <cstddef>
 #include <cstdint>

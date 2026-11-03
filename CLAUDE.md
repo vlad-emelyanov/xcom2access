@@ -245,7 +245,8 @@ path-API survey, the field maps, screen lifetime — is `docs/engine-notes.md`.*
   which is why the obvious narration taps (`UIWorldMessageMgr.Message`, `UIEventNotices.Notify`,
   `UITacticalHUDMessageBanner.SetBanner`) cannot be hooked at all. Three routes exist instead:
   - ⚠️ **POLL what a manager RETAINS.** `UIWorldMessageMgr` keeps every message it is showing;
-    `UIEventNotices` and `UITacticalHUDMessageBanner` retain nothing.
+    `UITacticalHUDMessageBanner` retains nothing. `UIEventNotices` DOES retain the notices it is
+    showing, which `X2AccessTransientReader.uc` (`PollEventNotices`) polls.
   - ✅ **Chain a NATIVE function's `UFunction::Func` (+0xF0).** A pointer write needing no hooking
     library; `mouse_gate.cpp` uses it to SUPPRESS and `flash_shadow.cpp` to OBSERVE. ⛔ Two
     limits: the thunk receives parameters STILL UNEVALUATED, so it only pays when the payload is

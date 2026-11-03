@@ -68,6 +68,9 @@ Endpoints:
   The marker file `Binaries/Win64/scripts/X2Access.nopad` does the same from the first poll of a
   launch. ⛔ It persists across launches like `X2Access.devserver`, so DELETE it when the mouse run
   ends, or the player's real pad is dead to the game.
+  ⚠ The Input Device spinner in Options greys out while the physical pad is hidden or
+  disconnected, so switching input modes from Options needs the pad CONNECTED (`hide=0`, no
+  marker file). Switch first, then hide the pad for a mouse-mode run.
 - `/flashqueue[?index=N]` — what panels PUSHED into Scaleform, captured in flight by
   `src/flash_shadow.cpp`. For the whole retains-nothing family this is the only place the words
   ever existed, so it is the endpoint that answers "what does this screen actually say" for a

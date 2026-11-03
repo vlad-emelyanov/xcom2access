@@ -83,7 +83,7 @@ All ✅ — shell recipes: `UIShellDifficulty`, `UISecondWave`, `UIShellNarrativ
 | `UISaveGame` / `UILoadGame` | save / load | ✅ (save half not yet run live) |
 | `UIOptionsPCScreen` | settings | ✅ |
 | `MCM_OptionsScreen` (Mod Config Menu, Workshop 667104300 — not a shipped class) | mod settings, pushed over `UIOptionsPCScreen` by the MOD SETTINGS button it injects there | ◐ built from source, unrun (`mod-config-menu-recon.md`; the first mod-provided screen, `game_ui_mods.cpp`) |
-| `UIKeybindingsPCScreen` | key bindings — Flash-only, no `UIList` | ✅ legacy listener (`UIScreenListener_KeyBindings`) |
+| `UIKeybindingsPCScreen` | key bindings — Flash-only, no `UIList` | ⬜ NOT done — the legacy listener cannot rebind or read rows, and Enter on a row saves and exits with no warning (`accessibility-audit-2026-10-30.md` §4, item 4) |
 | `UIPauseMenu` | pause menu (tactical) | ✅ |
 | `UIShellStrategy` | `extends UIPauseMenu` — the **developer** shell's strategy menu, NOT the Avenger's Escape menu | 🚫 dev-only, and the ⚠ it used to carry is answered: `XComPresentationLayerBase.UIPauseMenu()` spawns `class'UIPauseMenu'` LITERALLY for every layer including the HQ's, so the Avenger's Escape menu really is a plain `UIPauseMenu` and the exact-name probe is right. The only caller of `UIStrategyShell()` that runs is `UIShell.uc:357`, which `-review` skips; the HQ layer's copy sits under its own "BEGIN DEPRECATED UI" banner |
 | `UIDialogueBox` | the universal modal (confirmations, errors) | ✅ |
@@ -139,7 +139,7 @@ along. `avenger-view-recon.md` §14.
 | `UIArmory_PromotionHero` | faction-hero / Training-Center tree | ◐ same recipe, branch unexercised (`next-steps.md`). ⛔ Vanilla here is a KEYBOARD DEAD END (`game_ui_strategy.h`): its `OnUnrealCommand` takes DPAD/LStick only and `InitPromotion` calls `DisableNavigation()`, so the layer is the ONLY way in without a mouse |
 | `UIArmory_PromotionPsiOp` | psi-op training tree | ◐ same recipe, branch unexercised — needs a Psi Lab and a trained operative |
 | `UIArmory_Implants` | DEAD CODE — `XComHQPresentationLayer.UIArmory_Implants()` has no caller in the shipped sources or the Highlander; the hub's PCS row opens `UIInventory_Implants` (the commodity list, §5 — with the implant delta and cannot-equip word added 2026-09-03, `armory-recon.md` §3) | — out of scope |
-| `UIAbilityInfoScreen` | ability details viewer (from armory & challenge) | ⬜ P2 |
+| `UIAbilityInfoScreen` | ability details viewer. Not reached from the armory in vanilla source (audit 2026-10-30); the challenge path is unverified | ⬜ P2 |
 | `UIManageEquipmentMenu` | the strip-equipment menu (from loadout & squad select) | ◐ built — `manage equipment` recipe, native only (2026-09-04, unexercised live; `customize-recon.md` §1). The pause menu's shape; its rows consume nothing, so Enter-to-the-list reaches the delegate |
 
 ## 8. Customization and character pool — ◐ built, one family
@@ -174,7 +174,7 @@ gamepad button; the picker picks only for a controller), re-provided.
 | `UICovertActionReport` | covert action result | ◐ built — `covert report` recipe + `X2AccessCovertActionReader.DescribeCovertActionReport` (2026-09-03, unexercised live; `covert-actions-recon.md` §8b). ⛔ Escape is Continue, and Continue deletes the action |
 | `UIChosenInfo` | Chosen dossier | ◐ built — `chosen dossier` recipe + `X2AccessChosenReader` (2026-09-03, unexercised live; `chosen-bond-recon.md`). ⛔ Vanilla switches Chosen on the D-pad only; the tab nodes re-provide it |
 | `UIChosenEncountered` | first-encounter overlay | ◐ built — popup recipe branch (2026-09-03, unexercised live). Enter-only in vanilla, so one button |
-| `UINotificationMenu` | notification list (opened from `UIToDoWidget`) | ⬜ P2, with the to-do widget work |
+| `UINotificationMenu` | notification list. Opens only from a pad's L3 (not from `UIToDoWidget` with a mouse or keyboard; audit 2026-10-30) | ⬜ P2, controller only |
 | `UISkyrangerArrives` | the "Skyranger arrived, awaiting orders" prompt at the mission pin (pushed by `XComGameState_MissionSite.DestinationReached`) | ◐ built — `skyranger arrives` recipe + `X2AccessSkyrangerReader` (2026-09-14, unexercised live; `surfaces/strategy.md`). Every word a localized class default or `GetOpName()`; Enter launches, Escape recalls, and the recall button is emitted only while the game shows it |
 | `UIStrategyMap_BlackMarket`/`_BuyIntel`/`_Outpost`/`_PoiChoice`/`_VisitCommander` | EU/EW leftovers, zero references | 🚫 dead |
 
@@ -205,7 +205,7 @@ cinematic gate never let it attach (fixed 2026-09-04, unexercised live —
 
 | Remaining | What it is | Status |
 |---|---|---|
-| `UINarrativePopup` | skippable narrative popup (spawned by `XComPresentationLayerBase`) | ⬜ P2 — measure what triggers it |
+| `UINarrativePopup` | DEAD CODE — nothing spawns it in the shipped sources (audit 2026-10-30) | — out of scope |
 
 ## 12. Mission bookends
 

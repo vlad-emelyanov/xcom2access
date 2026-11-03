@@ -397,32 +397,130 @@ static function int AbilityRoot(XComGameState GameState, XComGameStateContext_Ab
 // fallback, and the damage and death outcome handlers, which put the cause ahead of the consequence
 // even when no block-start window was ever delivered. The claim is the chain ROOT, an identity,
 // never the text.
-static function NarrateAbilityOnce(XComGameState GameState, XComGameState_Ability AbilityState)
+//
+// The answer says why a caller that needs a cause on the air did or did not get one:
+//   0 = not an ability state (fire, poison, environment: nothing to name)
+//   1 = spoken by this call
+//   2 = this root was already claimed (spoken earlier in this timeline)
+//   3 = the ability exists but the line builder declined it (filter, no name, nothing narratable)
+// Existing callers ignore it.
+static function int NarrateAbilityOnce(XComGameState GameState, XComGameState_Ability AbilityState)
 {
 	local XComGameStateContext_Ability AbilityContext;
 	local string Line;
 	local int Root;
 
 	if (GameState == none)
-		return;
+		return 0;
 
 	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
 	if (AbilityContext == none)
-		return;
+		return 0;
+
+	// A claim beyond this state's own index cannot belong to this timeline: a mid-mission load
+	// restores HistoryIndex WITH the save, while this memo lives on the CDO for the whole process,
+	// so the claims of the abandoned future would read as already narrated.
+	PruneFutureClaims(GameState.HistoryIndex);
 
 	Root = AbilityRoot(GameState, AbilityContext);
 	if (WasAbilityNarrated(Root))
-		return;
+		return 2;
 
 	if (AbilityState == none)
 		AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.AbilityRef.ObjectID));
 
 	Line = BuildAbilityLine(AbilityState, AbilityContext, true);
 	if (Line == "")
-		return;
+		return 3;
 
 	ClaimAbilityNarration(Root);
 	class'X2AccessNarrator'.static.Combat(Line);
+	return 1;
+}
+
+// Drop every claimed root newer than the state being handled. Roots are history indices and a
+// state's root never exceeds its own index, so a larger one is a claim from a timeline a load has
+// since abandoned.
+static function PruneFutureClaims(int HistoryIndex)
+{
+	local string Rest, Kept, Token;
+	local int At;
+
+	if (default.NarratedAbilityRoots == "")
+		return;
+
+	Rest = Mid(default.NarratedAbilityRoots, 1);
+	while (Rest != "")
+	{
+		At = InStr(Rest, "|");
+		if (At == INDEX_NONE)
+			break;
+		Token = Left(Rest, At);
+		Rest = Mid(Rest, At + 1);
+		if (Token != "" && int(Token) <= HistoryIndex)
+			Kept = Kept $ Token $ "|";
+	}
+
+	if (Kept != "")
+		Kept = "|" $ Kept;
+	if (Kept != default.NarratedAbilityRoots)
+	{
+		`log("X2Access: dropped stale ability claims past history index" @ HistoryIndex
+			@ "was" @ default.NarratedAbilityRoots @ "kept" @ Kept, , 'X2Access');
+		default.NarratedAbilityRoots = Kept;
+	}
+}
+
+// The damage handler found its cause declined by the line builder. Say the minimum the game itself
+// shows: who acted and the ability name from the template, nothing derived. Silent when the ability
+// has no localized name (the game names it to no one). Logs loudly either way.
+static function SpeakRelaxedCause(XComGameState GameState)
+{
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_Ability AbilityState;
+	local XComGameState_Unit SourceUnit;
+	local X2AbilityTemplate AbilityTemplate;
+	local string Line, AbilityName, TemplateName;
+	local int Root;
+
+	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
+	if (AbilityContext == none)
+		return;
+
+	AbilityState = XComGameState_Ability(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.AbilityRef.ObjectID));
+	if (AbilityState != none)
+		AbilityTemplate = AbilityState.GetMyTemplate();
+	if (AbilityTemplate != none)
+		TemplateName = string(AbilityTemplate.DataName);
+
+	Root = AbilityRoot(GameState, AbilityContext);
+
+	`log("X2Access: damage with no action line; ability" @ TemplateName @ "root" @ Root
+		@ "state" @ GameState.HistoryIndex @ "interruptionIndex" @ AbilityContext.InterruptionHistoryIndex
+		@ "interruptionStatus" @ int(AbilityContext.InterruptionStatus)
+		@ "hostility" @ (AbilityTemplate != none ? string(int(AbilityTemplate.Hostility)) : "none")
+		@ "passive" @ ((AbilityTemplate != none && AbilityTemplate.bIsPassive) ? "yes" : "no")
+		@ "input" @ ((AbilityState != none && AbilityState.IsAbilityInputTriggered()) ? "yes" : "no")
+		@ "why: BuildAbilityLine declined (filter, no localized name, interrupt not resolved, or no narratable unit)",
+		, 'X2Access');
+
+	if (AbilityTemplate == none)
+		return;
+
+	AbilityName = AbilityTemplate.LocFriendlyName;
+	if (AbilityName == "")
+		return;
+
+	SourceUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.SourceObject.ObjectID));
+	// Fog parity: an attacker the squad cannot see is not named to a sighted player either.
+	if (!IsNarratable(SourceUnit))
+		return;
+
+	class'X2AccessHelper'.static.AppendJoined(Line, UnitName(SourceUnit), ": ");
+	class'X2AccessHelper'.static.AppendJoined(Line, AbilityName, ": ");
+
+	ClaimAbilityNarration(Root);
+	class'X2AccessNarrator'.static.Combat(Line $ ".");
 }
 
 static function bool WasAbilityNarrated(int Root)
@@ -621,7 +719,8 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 	if (Line != "")
 	{
 		// Cause before consequence even when the action's own window never arrived.
-		NarrateAbilityOnce(GameState, none);
+		if (NarrateAbilityOnce(GameState, none) == 3)
+			SpeakRelaxedCause(GameState);
 		class'X2AccessNarrator'.static.Combat(Line);
 	}
 
