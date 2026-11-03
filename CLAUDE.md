@@ -199,8 +199,8 @@ rules** below instead — that is the test for which file a new rule goes in.
   - locals go at the top of the function, before any statement;
   - never pass a function result to an `out`/`const out` param, use a local
     (`GetTileCoordinatesFromPosition` takes `const out Vector`);
-  - this compiler has no `?:` ternary, use `if`;
-  - a `` `log `` macro call sits on ONE line;
+  - never put a comma inside a string literal passed to a macro such as `` `log `` (the
+    preprocessor splits macro arguments on commas even inside quotes);
   - `default.X =` works only on `config` vars ("Can't change default values of non-config properties");
   - `.uc` comments hold no `/*` and no backtick (above).
   - An offline agent cannot compile the companion: the verifier compiles first and fixes only
