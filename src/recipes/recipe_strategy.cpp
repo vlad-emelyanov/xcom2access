@@ -3536,8 +3536,8 @@ void BuildCovertActionList(GraphBuilder& b, const GameUI::CovertActionsView& vie
                 // comes off it and every paid cost is refunded, which a sighted player sees as
                 // the slots emptying. The switch is only offered while something is staffed
                 // (guarded), so the switch always clears something.
-                gCovertSwitchClearedAt = CovertClock::now();
-                GameUI::SetCovertActionSelection(GameUI::ReadCovertActions(gScreen), index);
+                if (GameUI::SetCovertActionSelection(GameUI::ReadCovertActions(gScreen), index))
+                    gCovertSwitchClearedAt = CovertClock::now();
             };
         }
         // What a switch answers with: the rebuilt row, now committed, and what the switch cleared.

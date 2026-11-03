@@ -1471,12 +1471,20 @@ void Init()
     // On the Geoscape the KEYBOARD's Space is the game's scan toggle and stays the game's; the
     // pad's Y arrives as a synthetic Space that only mod claims can run, so it did nothing on the
     // tray while the menu help promised "Y reads the details". Taken for the synthetic route only.
+    // While the ring is armed, A acts on the ring's selection, so Y reads that selection too.
     RegisterClaim({VK_SPACE, ModNone,
         []() {
             return InputArbiter::InjectingSynthetic() && gAttached && gFocused
                 && gActive == &kGeoscapeRecipe;
         },
-        [](const KeyEvent& e) { if (e.down && !e.repeat) OnTooltipKey(); },
+        [](const KeyEvent& e) {
+            if (!e.down || e.repeat)
+                return;
+            if (GeoScanner::RingArmed())
+                GeoScanner::RepeatRingSelection();
+            else
+                OnTooltipKey();
+        },
         "geoscape: pad details"});
     RegisterClaim({VK_PRIOR, ModNone, optionsAttached, onDown([]() { OnTabPage(-1); }),
         "settings: previous tab"});

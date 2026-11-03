@@ -72,6 +72,10 @@ void DisarmRing();
 /// Game thread only.
 void ActivateRingSelection();
 
+/// Re-read the ring's selection, what O does. The pad's Y while the ring is armed, so Y reads
+/// what A would act on. Game thread only.
+void RepeatRingSelection();
+
 /// Is the ring live — the geoscape up and nothing over it? Shared with the menu navigator so the
 /// tray recipe and the ring stand down at the same instants rather than each deciding separately.
 bool IsActive();

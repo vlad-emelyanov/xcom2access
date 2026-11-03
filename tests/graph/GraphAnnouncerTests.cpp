@@ -377,3 +377,34 @@ TEST(SupplyGlyphLeavesOtherTextAlone)
     CHECK_EQ("\xD0\x9F" "x", SpeakSupplyGlyph("\xD0\x9F" "x", "supplies"));
     CHECK_EQ("a b", SpeakSupplyGlyph("a \xC2\xA7 b", "supplies"));
 }
+
+// A line break ends a phrase only when the lines are two phrases; a wrapped sentence stays one.
+TEST(LineBreakBoundaryHeadingOverDetail)
+{
+    CHECK(LineBreakIsPhraseBoundary("MODULAR CONSTRUCTION", "Facility build time reduced"));
+    CHECK(LineBreakIsPhraseBoundary("Decreases Covert Action Duration", "Mike Martin"));
+}
+
+TEST(LineBreakBoundaryAfterOwnPunctuationOrBeforeDigit)
+{
+    CHECK(LineBreakIsPhraseBoundary("Done.", "next thing"));
+    CHECK(LineBreakIsPhraseBoundary("Supplies", "50 more"));
+}
+
+TEST(LineBreakWrapStaysOneSentence)
+{
+    CHECK_FALSE(LineBreakIsPhraseBoundary("Adjust gamma slider until the", "left icon is barely visible"));
+    CHECK_FALSE(LineBreakIsPhraseBoundary("Settings", "will automatically revert"));
+    CHECK_FALSE(LineBreakIsPhraseBoundary("", "Anything"));
+}
+
+TEST(LineBreakBoundaryCyrillic)
+{
+    // An all-caps heading over lower case; lower case over a capitalised name; a wrapped word.
+    CHECK(LineBreakIsPhraseBoundary("\xD0\x9C\xD0\x9E\xD0\x94\xD0\xA3\xD0\x9B\xD0\xAC",
+        "\xD0\xB1\xD1\x8B\xD0\xBB"));
+    CHECK(LineBreakIsPhraseBoundary("\xD0\xB4\xD0\xBD\xD0\xB5\xD0\xB9",
+        "\xD0\x9C\xD0\xB0\xD0\xB9\xD0\xBA"));
+    CHECK_FALSE(LineBreakIsPhraseBoundary("\xD0\xA1\xD0\xBE\xD0\xBB\xD0\xB4\xD0\xB0\xD1\x82",
+        "\xD0\xB1\xD1\x8B\xD0\xBB"));
+}

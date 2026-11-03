@@ -136,6 +136,7 @@ nothing for any of it, the Avenger flying away included.
   Without it the tray came back on the site the player had left and never said the Avenger landed.
 - **Pad Y on the tray reads the pin's tooltip in full.** The keyboard's Space stays the game's scan
   toggle; the claim takes only the controller's synthetic Space (`InputArbiter::InjectingSynthetic`).
+  While the ring is armed (A acts on the ring's selection) Y re-reads that selection instead, as O does.
 - ⛔ **The geoscape object is found by class scan and dropped whenever the map instance changes.** A
   collected `XGGeoscape` from an earlier campaign is still a well-formed instance, the same corpse problem
   the screen finders have.

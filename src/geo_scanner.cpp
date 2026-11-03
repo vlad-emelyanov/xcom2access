@@ -448,6 +448,11 @@ bool IsActive()
     return GameUI::ReadGeoscapeGate().Active();
 }
 
+void RepeatRingSelection()
+{
+    StepCall("ScanCurrent", 0); // what O does
+}
+
 void Init()
 {
     using namespace InputArbiter;

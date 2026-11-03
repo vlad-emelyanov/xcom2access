@@ -26,7 +26,9 @@
 #include <cctype>
 #include <cstring>
 #include <string>
+#include <string_view>
 #include <unordered_map>
+#include <vector>
 
 #ifdef _MSC_VER
 #pragma pack(push, 0x4)
@@ -2875,12 +2877,15 @@ std::string CleanText(const std::string& text)
     // soldier's name, a break, then the reward — and stripping it outright fused the two into
     // one word. Every other tag is presentation (<font>, <img>, <p>) and still vanishes.
     //
-    // ⛔ And a break is a PHRASE boundary, not just a space: the two lines it separates are two
-    // phrases, so they take AppendPhrase's rule (", " unless the first already ended itself).
-    // As a plain space it read "MODULAR CONSTRUCTION Facility ..." and "Decreases Covert Action
-    // Duration Mike Martin" as one run-on. A raw newline is the same break.
+    // ⛔ And a break that ENDS a phrase takes AppendPhrase's separator: as a plain space it read
+    // "MODULAR CONSTRUCTION Facility ..." and "Decreases Covert Action Duration Mike Martin" as
+    // one run-on. But most breaks only WRAP a sentence (the gamma prompt, the graphics-revert
+    // warning, a subtitle), and a comma there read "until the, left icon" — so the decision is
+    // the kernel's LineBreakIsPhraseBoundary, tested in tests/graph. A raw newline is the same
+    // break.
     std::string out;
     out.reserve(text.size());
+    std::vector<size_t> breaks; // positions in `out` of the space each break left
     bool inTag = false;
     bool pendingSpace = false;
     bool pendingBreak = false;
@@ -2912,22 +2917,30 @@ std::string CleanText(const std::string& text)
                 pendingBreak = pendingSpace;
             continue;
         }
-        if (pendingBreak) {
-            // The next line starts a phrase: the kernel's join rule, testing the accumulated tail.
-            // A line the game ended on a comma takes only the space.
-            pendingBreak = false;
-            pendingSpace = false;
-            if (out.back() == ',') {
-                out += ' ';
-                out += c;
-            } else
-                X2Access::Graph::AppendPhrase(out, std::string(1, c));
-            continue;
-        } else if (pendingSpace) {
+        if (pendingSpace) {
+            if (pendingBreak)
+                breaks.push_back(out.size());
             out += ' ';
             pendingSpace = false;
+            pendingBreak = false;
         }
         out += c;
+    }
+    // Each break between two phrases takes the kernel's join, testing the accumulated tail; the
+    // last break first, so the positions of the earlier ones still hold. A line the game ended on a
+    // comma keeps its plain space.
+    for (size_t k = breaks.size(); k-- > 0;) {
+        const size_t pos = breaks[k];
+        const size_t start = k > 0 ? breaks[k - 1] + 1 : 0;
+        const std::string_view all(out);
+        const std::string_view before = all.substr(start, pos - start);
+        const std::string_view after = all.substr(pos + 1);
+        if (before.empty() || before.back() == ','
+            || !X2Access::Graph::LineBreakIsPhraseBoundary(before, after))
+            continue;
+        std::string head = out.substr(0, pos);
+        X2Access::Graph::AppendPhrase(head, out.substr(pos + 1));
+        out = std::move(head);
     }
     // ⛔ The game's own loc strings splice a region name into a sentence and end it with a stop:
     // "ADVENT control has risen in <region>." with the region "Eastern U.S." is "Eastern U.S..", on
