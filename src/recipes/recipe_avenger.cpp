@@ -796,6 +796,163 @@ void BuildCommodityCard(GraphBuilder& b, const WireRecord& card)
     }
 }
 
+// What one commodity row says, split into the words that name it and the words that state its
+// condition. The split is for the announcer (the condition parts keep their kinds) and for the
+// two other places the same row is spoken: the line after a press, and a refusal.
+struct CommodityRowSpeech {
+    std::string label;
+    struct State {
+        std::string text;
+        const char* kind;
+    };
+    std::vector<State> states;
+
+    // The whole row in one breath, the way a press hands the player the row back.
+    std::string Joined() const
+    {
+        std::string line = label;
+        for (const State& s : states)
+            AppendPhrase(line, s.text);
+        return line;
+    }
+    // Only the conditions - what a refusal says when the screen itself said nothing.
+    std::string Reasons() const
+    {
+        std::string line;
+        for (const State& s : states)
+            AppendPhrase(line, s.text);
+        return line;
+    }
+};
+
+CommodityRowSpeech ComposeCommodityRow(const WireRecord& rec, const GameUI::CommodityRow* state,
+    const GameUI::CommodityView& view)
+{
+    CommodityRowSpeech out;
+    out.label = RecField(rec, "name");
+    const bool build = RecField(rec, "build") == "1";
+    const std::string qty = RecField(rec, "qty");
+    const std::string time = RecField(rec, "time");
+
+    if (build) {
+        // Build Items leads with what decides: what it costs, how long, then how many are
+        // already built - the Built column the row draws, under the game's own caption. Every
+        // join is AppendPhrase's; the cost and time are the game's strings and end in what they
+        // end in.
+        AppendPhrase(out.label, RecField(rec, "cost"));
+        AppendPhrase(out.label, time);
+        if (!qty.empty()) {
+            std::string owned = RecField(rec, "qtyLabel");
+            AppendPhrase(owned, qty);
+            AppendPhrase(out.label, owned);
+        }
+    } else {
+        // The right-hand quantity column belongs to every item row, but "1" adds nothing to its
+        // name. The loot receipt is the exception: it IS the list of what was recovered, so each
+        // item gets its count even when that is one.
+        if (!qty.empty() && (view.loot || qty != "1"))
+            AppendPhrase(out.label, qty);
+        // The class row (psi ability picker, class picker) draws its training time in that same
+        // right-hand column - short, decisive, on the line.
+        AppendPhrase(out.label, time);
+    }
+
+    if (!state)
+        return out;
+
+    const std::string shortfall = RecField(rec, "short");
+    const std::string req = RecField(rec, "req");
+    // The condition words, in the order the row's colours stack: grey first, then red.
+    // bDisabled is "requirements unmet, or already bought"; bIsBad is "you cannot afford it" -
+    // independent, so a row that is both says both, as it is drawn. The game states neither in
+    // words, so the REASON is read from the same data the colour came from.
+    if (state->disabled) {
+        out.states.push_back({Vocab::Disabled, AnnouncementKinds::Enabled});
+        if (RecField(rec, "purchased") == "1")
+            out.states.push_back({Vocab::CommodityPurchased, AnnouncementKinds::Reason});
+        else if (!req.empty())
+            out.states.push_back({req, AnnouncementKinds::Reason});
+    }
+    if (state->bad) {
+        if (view.implants) {
+            // The same red on the PCS picker means CanEquipImplant said no, not the price.
+            out.states.push_back({Vocab::ImplantCannotEquip, AnnouncementKinds::Reason});
+        } else if (build && shortfall.empty() && !req.empty()) {
+            // Build Items' red is "cannot be built": the price OR a missing requirement. When
+            // nothing is red on the cost, the requirement is the whole reason.
+            out.states.push_back({req, AnnouncementKinds::Reason});
+        } else {
+            out.states.push_back({Vocab::CommodityUnaffordable, AnnouncementKinds::Reason});
+            if (!shortfall.empty()) {
+                std::string line = shortfall;
+                AppendPhrase(line, Vocab::CommodityShortfall);
+                out.states.push_back({line, AnnouncementKinds::Reason});
+            }
+            if (build && !req.empty())
+                out.states.push_back({req, AnnouncementKinds::Reason});
+        }
+    }
+    if (state->warning)
+        out.states.push_back({Vocab::RoomWarning, kKindAttention});
+    return out;
+}
+
+// The row's record and colour bits as they stand NOW, composed. Empty label when the row is gone
+// (a one-time build leaves the list; a purchase can close the screen).
+CommodityRowSpeech ComposeCommodityRowLive(int index)
+{
+    const GameUI::CommodityView live = GameUI::ReadCommodity(gScreen);
+    const std::vector<WireRecord>& fresh = FetchCommodityWords(live);
+    for (const WireRecord& rec : fresh) {
+        if (RecField(rec, "kind") != "row" || atoi(RecField(rec, "index").c_str()) != index)
+            continue;
+        const GameUI::CommodityRow* state = nullptr;
+        for (const GameUI::CommodityRow& r : live.rows) {
+            if (r.index == index) {
+                state = &r;
+                break;
+            }
+        }
+        return ComposeCommodityRow(rec, state, live);
+    }
+    return {};
+}
+
+// What a press on a commodity row did, said once, for the whole 13-screen family. The screens
+// disagree about almost everything a purchase does (Build Items stays open and refreshes the row,
+// research closes the screen, the market shows a dialog) but agree on one fact: a purchase takes
+// resources. So the proof is the headquarters holding less of the cost's resources than before
+// the press, asked of the companion because the strip repaints a frame later and the screen may
+// be gone. A press that spent nothing says nothing unless the row was red or grey - then the
+// reasons are the answer, since the game's own refusal is a sound.
+bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& name, bool build,
+    bool queued)
+{
+    const std::vector<WireRecord> out
+        = FetchCompanionRecords(kCommodityReaderClass, "DescribeCommodityOutcome");
+    const WireRecord* outcome = FindRecord(out, "outcome");
+    if (outcome && RecField(*outcome, "spent") == "1") {
+        const Vocab::Word& format = !build ? Vocab::CommodityDone
+            : queued                       ? Vocab::CommodityQueued
+                                           : Vocab::CommodityBuilt;
+        std::string line = Vocab::Format(format, name);
+        const std::string left = RecField(*outcome, "left");
+        if (!left.empty())
+            AppendPhrase(line, Vocab::Format(Vocab::CommodityLeft, left));
+        TTS::Speak(line);
+        return true;
+    }
+    const std::string reasons = before.Reasons();
+    if (!reasons.empty())
+        TTS::Speak(reasons);
+    return false;
+}
+
+// Set by a press that spent something, consumed by the row's StateText on the same keypress: the
+// updated row is worth hearing after a purchase, and noise after a refusal (the reasons already
+// said it) or after a press that opened a dialog (the dialog speaks next).
+bool gCommodityEchoRow = false;
+
 std::unique_ptr<GraphRender> BuildCommodity()
 {
     GameUI::CommodityView view = GameUI::ReadCommodity(gScreen);
@@ -811,25 +968,14 @@ std::unique_ptr<GraphRender> BuildCommodity()
         if (RecField(rec, "kind") != "row")
             continue;
         const int index = atoi(RecField(rec, "index").c_str());
-        std::string label = RecField(rec, "name");
-        if (label.empty())
+        const std::string name = RecField(rec, "name");
+        if (name.empty())
             continue;
-
-        // The right-hand quantity column belongs to every item row, but "1" adds nothing
-        // to its name. Use the game's number for larger stacks without assigning a meaning
-        // such as "owned" to every screen (the loot receipt counts recovered items).
-        // `label` is the game's own item name, so the join is AppendPhrase's — never a bare comma.
-        const std::string qty = RecField(rec, "qty");
-        if (!qty.empty() && qty != "1")
-            AppendPhrase(label, qty);
-
-        // The class row (psi ability picker, class picker) draws its training time in that same
-        // right-hand column — short, decisive, on the line. Its description is a paragraph the
-        // row draws underneath, and the card those screens hide would otherwise have carried
-        // it; that goes behind Space, where every other description on the Avenger lives.
-        const std::string time = RecField(rec, "time");
-        if (!time.empty())
-            AppendPhrase(label, time);
+        const bool build = RecField(rec, "build") == "1";
+        const bool queued = RecField(rec, "queued") == "1";
+        // The class row's description is a paragraph the row draws underneath, and the card those
+        // screens hide would otherwise have carried it; it goes behind Space, where every other
+        // description on the Avenger lives.
         const std::string desc = RecField(rec, "desc");
 
         // Native's flags and the companion's words are matched on the GAME's list index, which
@@ -842,51 +988,64 @@ std::unique_ptr<GraphRender> BuildCommodity()
                 break;
             }
         }
+        const CommodityRowSpeech speech = ComposeCommodityRow(rec, state, view);
 
         ControlId id = ControlId::Structural("commodity/row/" + std::to_string(index));
         gFocus[id.StructuralKey] = FocusTarget{index, nullptr, false};
 
         NodeVtable vt;
-        vt.Type = &ButtonType();
-        vt.Announcements.emplace_back(NodeAnnouncement::Static(std::move(label)));
+        // ⛔ The loot receipt's rows are TEXT, not buttons: the screen closes on any accept and
+        // its rows buy nothing, so a row that called itself a button promised an action Enter
+        // never took (live, controller: "Archon Corpse, button", A silent). The way out is the
+        // Continue node below, which the Enter-jump rule and the next stop both reach.
+        vt.Type = view.loot ? &TextType() : &ButtonType();
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(speech.label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-
-        if (state) {
-            // The row's colour, which is the whole affordability story and is lost to speech by
-            // default. bDisabled is "requirements unmet, or already bought"; bIsBad is "you
-            // cannot afford it" — and the two are independent, so an unaffordable AND
-            // unavailable row says both, exactly as it is drawn.
-            if (state->disabled) {
-                vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
-                vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
-            }
-            if (state->bad) {
-                // The same red on the PCS picker means CanEquipImplant said no, not the price.
-                vt.Announcements.emplace_back(NodeAnnouncement::Static(
-                    view.implants ? Vocab::ImplantCannotEquip : Vocab::CommodityUnaffordable));
-                vt.Announcements.back().Kind = AnnouncementKinds::Reason;
-            }
-            if (state->warning) {
-                vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::RoomWarning));
-                vt.Announcements.back().Kind = kKindAttention;
-            }
+        for (const CommodityRowSpeech::State& s : speech.states) {
+            vt.Announcements.emplace_back(NodeAnnouncement::Static(s.text));
+            vt.Announcements.back().Kind = s.kind;
         }
 
         if (!desc.empty())
             vt.OnTooltip = [desc]() { TTS::Speak(desc); };
 
-        // Activation is offered even on a disabled row, unlike the room menu's. These screens
-        // disagree about what disabled means — UIInventory_Implants greys an implant it will
-        // still let you look at — so the refusal stays the game's, where it can be right.
-        vt.OnActivate = [index]() {
-            GameUI::CommodityView live = GameUI::ReadCommodity(gScreen);
-            for (const GameUI::CommodityRow& r : live.rows) {
-                if (r.index == index) {
-                    GameUI::ActivateCommodityRow(live, r);
-                    return;
+        if (!view.loot) {
+            // Activation is offered even on a disabled row, unlike the room menu's. These screens
+            // disagree about what disabled means — UIInventory_Implants greys an implant it will
+            // still let you look at — so the refusal stays the game's, where it can be right.
+            vt.OnActivate = [index, name, build, queued]() {
+                GameUI::CommodityView live = GameUI::ReadCommodity(gScreen);
+                const GameUI::CommodityRow* target = nullptr;
+                for (const GameUI::CommodityRow& r : live.rows) {
+                    if (r.index == index) {
+                        target = &r;
+                        break;
+                    }
                 }
-            }
-        };
+                if (!target)
+                    return;
+                // The row as it stands BEFORE the press, copied out now: the press can respawn
+                // the rows, and the refusal wants the reasons the player was just told.
+                const CommodityRowSpeech before = ComposeCommodityRowLive(index);
+                // Remember what the cost touches while the screen still exists - a purchase may
+                // close it. The verb also drops the word cache, which the press makes stale in
+                // every case (quantities, affordability of every other row).
+                CallCompanionVerb(gCommodityWords, kCommodityReaderClass, "RememberCommodityRow",
+                    index);
+                GameUI::ActivateCommodityRow(live, *target);
+                gCommodityWords.Invalidate();
+                gCommodityEchoRow = SpeakCommodityOutcome(before, name, build, queued);
+            };
+            // The line after a press, when focus held still: the updated row, so a count that
+            // went up or a row that just turned red is heard at once. SpeakStateAfterChange runs
+            // it after the confirmation above, which is the order the player needs.
+            vt.StateText = [index]() {
+                if (!gCommodityEchoRow)
+                    return std::string();
+                gCommodityEchoRow = false;
+                return ComposeCommodityRowLive(index).Joined();
+            };
+        }
         b.AddItem(std::move(id), std::move(vt));
         shown++;
     }
@@ -899,6 +1058,22 @@ std::unique_ptr<GraphRender> BuildCommodity()
         b.AddLabel(ControlId::Structural("commodity/empty"), []() {
             return std::string(Vocab::CommodityEmpty) + ". " + Vocab::CommodityLeaveHint;
         });
+    }
+
+    if (view.loot) {
+        // The nav help's Continue (UIInventory_LootRecovered.UpdateNavHelp binds it to
+        // CloseScreen), whose label lives in the movie - so the game's own word, from the class
+        // default every other Continue reads. Its own stop: RB and Tab land on it, and Enter on a
+        // row jumps to it. ⛔ The action is the screen's CloseScreen, the very delegate the nav
+        // help button holds, NOT a synthetic Enter: the screen's accept handler tests presses
+        // and releases by input mode, and A on a row did nothing live in controller mode.
+        b.BeginStop("continue");
+        NodeVtable vt;
+        vt.Type = &ButtonType();
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::PopupContinue()));
+        vt.Announcements.back().Kind = AnnouncementKinds::Label;
+        vt.OnActivate = []() { GameUI::InvokeScreenVerb(gScreen, "CloseScreen"); };
+        b.AddItem(ControlId::Structural("commodity/continue"), std::move(vt));
     }
 
     if (const WireRecord* card = FindRecord(records, "card"))

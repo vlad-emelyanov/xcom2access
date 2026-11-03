@@ -49,6 +49,9 @@ const FLD_SEP = "~:~";
 //   kind=header  title, subtitle
 //   kind=tab     index, label, selected, disabled     (UIInventory_BuildItems only)
 //   kind=row     index, name, qty, time, desc        (time and desc: class rows only)
+//                plus, see AppendRowDetail: build, cost, short, queued, qtyLabel, req, purchased
+//                (time also carries the Build Items row's build time or its Instant word)
+//   kind=outcome spent, left                         (DescribeCommodityOutcome, after a press)
 //   kind=card    title, costLabel, cost, short, timeLabel, time, req, desc
 //                (short: the cost items the game drew red, i.e. the ones it cannot pay)
 //
@@ -184,8 +187,169 @@ private function AppendRows(UIInventory Screen)
 			AddField(Rec, "desc", Row.ItemComodity.Desc);
 		}
 
+		AppendRowDetail(Screen, Row, Rec);
+
 		Emit(Rec);
 	}
+}
+
+// The facts that decide a row, which the screen draws on the row or on its card and which a
+// blind player would otherwise have to leave the list to hear. Two shapes:
+//   Build Items rows (build=1) - cost, short (the cost items the game drew red), time, the
+//     queue flag ManufactureItem branches on, and the Built column caption. The row itself draws
+//     the name, the Built count and the confirm text (time or instant); the cost is the card's.
+//   Every row with a price - short, req (the requirements still unmet) and purchased, the three
+//     reasons a row is greyed or red. Native speaks them only when the row IS greyed or red.
+private function AppendRowDetail(UIInventory Screen, UIInventory_ListItem Row, out string Rec)
+{
+	local UISimpleCommodityScreen Simple;
+	local UIInventory_BuildItems Build;
+	local string Cost;
+	local int Hours;
+
+	if (Row.XComDatabaseEntry != none)
+		return;
+
+	Build = UIInventory_BuildItems(Screen);
+	if (Build != none && Row.ItemTemplate != none)
+	{
+		AddField(Rec, "build", "1");
+		Cost = RowCostString(Screen, Row);
+		AddField(Rec, "cost", FormatReq(Cost));
+		AddField(Rec, "short", FormatReq(Shortfall(Cost)));
+		Hours = BuildHours(Row);
+		if (Hours < 0)
+			AddField(Rec, "time", Screen.ItemCard.m_strNeedEngineers);
+		else if (Hours == 0)
+			AddField(Rec, "time", Screen.ItemCard.m_strInstant);
+		else
+			AddField(Rec, "time", class'UIUtilities_Text'.static.GetTimeRemainingString(Hours));
+		if (Row.ItemTemplate.GetPointsToComplete() > 0)
+			AddField(Rec, "queued", "1");
+		if (Row.Quantity > 0)
+			AddField(Rec, "qtyLabel", Build.m_strBuiltLabel);
+		AddField(Rec, "req",
+			FormatReq(class'UIUtilities_Strategy'.static.GetStrategyReqString(Row.ItemTemplate.Requirements)));
+		return;
+	}
+
+	if (Row.ItemTemplate != none || UIResearchArchives(Screen) != none)
+		return;
+
+	Cost = RowCostString(Screen, Row);
+	AddField(Rec, "short", FormatReq(Shortfall(Cost)));
+	AddField(Rec, "req", FormatReq(CommodityReqString(Row)));
+	Simple = UISimpleCommodityScreen(Screen);
+	if (Simple != none && Simple.IsItemPurchased(Simple.GetItemIndex(Row.ItemComodity)))
+		AddField(Rec, "purchased", "1");
+}
+
+// The cost string the card would draw for this row, in the same colours - Shortfall reads the
+// red runs back out of it. Empty for a row with no price.
+private function string RowCostString(UIInventory Screen, UIInventory_ListItem Row)
+{
+	local float EngBonus;
+
+	if (Row.ItemTemplate != none)
+	{
+		if (Screen.Class != class'UIInventory_BuildItems')
+			return "";
+		EngBonus = class'UIUtilities_Strategy'.static.GetEngineeringDiscount(
+			Row.ItemTemplate.Requirements.RequiredEngineeringScore);
+		return class'UIUtilities_Strategy'.static.GetStrategyCostString(
+			Row.ItemTemplate.Cost, `XCOMHQ.ItemBuildCostScalars, EngBonus);
+	}
+
+	return class'UIUtilities_Strategy'.static.GetStrategyCostString(
+		Row.ItemComodity.Cost, Row.ItemComodity.CostScalars, Row.ItemComodity.DiscountPercent);
+}
+
+// The Build Items card's own hours: the engineering bay that opened the screen decides, and no
+// bay at all reads as zero exactly as UIInventory_BuildItems.GetConfirmItemString does.
+private function int BuildHours(UIInventory_ListItem Row)
+{
+	local UIFacility_Storage FacilityUI;
+
+	FacilityUI = UIFacility_Storage(`SCREENSTACK.GetFirstInstanceOf(class'UIFacility_Storage'));
+	if (FacilityUI == none)
+		return 0;
+	return `XCOMHQ.GetItemBuildTime(Row.ItemTemplate, FacilityUI.FacilityRef);
+}
+
+// ---------------------------------------------------------------------------------------
+// Purchase outcome
+// ---------------------------------------------------------------------------------------
+
+// Value-typed CDO state, the GC rule: the names of the resources a row's cost touches and what
+// the headquarters held of them before the press. Remembered BEFORE the activation because a
+// purchase can close the screen it was made on, and the outcome must not need that screen.
+var array<name> SpendNames;
+var int SpendBefore;
+
+function RememberCommodityRow(int RowIndex)
+{
+	local UIInventory Screen;
+	local UIInventory_ListItem Row;
+	local StrategyCost Scaled;
+	local float EngBonus;
+	local int i;
+
+	SpendNames.Length = 0;
+	SpendBefore = 0;
+
+	Screen = UIInventory(`SCREENSTACK.GetCurrentScreen());
+	if (Screen == none || Screen.List == none)
+		return;
+	Row = UIInventory_ListItem(Screen.List.GetItem(RowIndex));
+	if (Row == none || Row.XComDatabaseEntry != none)
+		return;
+
+	if (Row.ItemTemplate != none)
+	{
+		if (Screen.Class != class'UIInventory_BuildItems')
+			return;
+		EngBonus = class'UIUtilities_Strategy'.static.GetEngineeringDiscount(
+			Row.ItemTemplate.Requirements.RequiredEngineeringScore);
+		Scaled = class'XComGameState_HeadquartersXCom'.static.GetScaledStrategyCost(
+			Row.ItemTemplate.Cost, `XCOMHQ.ItemBuildCostScalars, EngBonus);
+	}
+	else
+	{
+		Scaled = class'XComGameState_HeadquartersXCom'.static.GetScaledStrategyCost(
+			Row.ItemComodity.Cost, Row.ItemComodity.CostScalars, Row.ItemComodity.DiscountPercent);
+	}
+
+	for (i = 0; i < Scaled.ResourceCosts.Length; ++i)
+		SpendNames.AddItem(Scaled.ResourceCosts[i].ItemTemplateName);
+	for (i = 0; i < Scaled.ArtifactCosts.Length; ++i)
+		SpendNames.AddItem(Scaled.ArtifactCosts[i].ItemTemplateName);
+	for (i = 0; i < SpendNames.Length; ++i)
+		SpendBefore += `XCOMHQ.GetResourceAmount(SpendNames[i]);
+}
+
+// What the press did, read after it: spent=1 when the headquarters now holds less of the
+// remembered resources, and left - each one's remaining amount under the game's own item name.
+// The headquarters is asked directly because the history is already submitted by the time a
+// purchase handler returns, whereas the resource strip is repainted a frame later.
+function DescribeCommodityOutcome()
+{
+	local string Rec, Left;
+	local int i, Amount, After;
+
+	NativeResult = "";
+	for (i = 0; i < SpendNames.Length; ++i)
+	{
+		Amount = `XCOMHQ.GetResourceAmount(SpendNames[i]);
+		After += Amount;
+		class'X2AccessHelper'.static.AppendComma(Left, string(Amount) @
+			class'UIUtilities_Strategy'.static.GetResourceDisplayName(SpendNames[i], Amount));
+	}
+
+	Rec = "kind=outcome";
+	if (After < SpendBefore)
+		AddField(Rec, "spent", "1");
+	AddField(Rec, "left", Left);
+	Emit(Rec);
 }
 
 // UIInventory_ListItem.PopulateData's own branch order, which is also the only place these

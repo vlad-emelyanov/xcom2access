@@ -1145,6 +1145,7 @@ CommodityView ReadCommodity(void* screen)
     v.screen = screen;
     v.tabbed = IsKindOfRaw(screen, "UIInventory_BuildItems");
     v.implants = IsKindOfRaw(screen, "UIInventory_Implants");
+    v.loot = IsKindOfRaw(screen, "UIInventory_LootRecovered");
     v.list = ReadPtrRaw(screen, kInventoryListOffset);
     if (!v.list)
         return v;
