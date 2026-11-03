@@ -1263,6 +1263,24 @@ anything that activates a row: an A sent after this Escape landed on a save and 
 
 ## Queued work
 
+### Process tooling backlog (from the 2026-11-03 retrospective) — not started
+
+Each needs a script or a game session, so it was deferred to a future session:
+
+1. **`tools/worktree-setup.ps1`**: one command that inits the three submodules a worktree needs
+   (`deps/prism`, `deps/minhook`, `deps/CodeRed-Generator`), points the build at the main tree's
+   `generated_sdk/X2SDK` and configures `build/`. Then the team-lead brief just says "run it".
+2. **A tactical regress scenario** in `tools/regress.ps1`: load a fixed save into a mission, step
+   the Positions ring, press move once, and check the preview names the spoken spot (the flow that
+   shipped broken on 2026-11-03). Needs a dedicated test save first (item 3).
+3. **A curated save library for targeted verification**, owned by the project and never the user's
+   own saves: a mission start (concealed), mid-combat with enemies in view, a month-end report, a
+   covert action available with eligible soldiers, Resistance Orders open, a progress dialog, Build
+   Facilities with an empty slot, a promotion pending. Lets a verifier reach each screen in minutes
+   instead of playing the campaign to it.
+4. **`xctl pad` argument parsing**: accept PowerShell array arguments (`pad "LT+B",A`) or say so in
+   its usage line.
+
 ### User playtest notes, 2026-11-03 (controller, Campaign 6) — not started
 
 The user's own words are paraphrased; each item is a request, not yet a design.

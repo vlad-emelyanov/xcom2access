@@ -49,7 +49,18 @@ different branches, spawns different widgets, and ignores keys it would handle i
   the missing Commands stop is one `if( Movie.IsMouseActive() )` at `UITacticalHUD.uc:317`.
 - **Check cheap claims** (`git status`, `git diff --stat`) before reporting.
 - **Report to the user:** what changed, with commit hashes, what was heard in game versus only built,
-  which mode, and the remaining gaps.
+  which mode, and the remaining gaps. **At milestones only** (a round merged, a test result, a
+  blocker, a decision for them), and in a few lines: the user is often away, and a paragraph per
+  agent hand-back costs tokens and their reading time.
+- **Read intent before acting.** When a user message could mean either "note this" or "do this
+  now" ("we should say X instead"), write it up in `docs/next-steps.md` and offer to build it; one
+  sentence of asking is cheaper than a stopped agent. A one-off preference is not a standing rule:
+  do not save it to memory as one without asking.
+- **Smoke-test before saying "ready".** Before telling the user a new interaction is ready to
+  try, it must have been pressed once in a mission (or on its screen) by the game owner, or by you
+  when the user has handed you the computer: the key, the follow-up key, and the spoken result.
+  The menu regress never enters tactical. (2026-11-03: Positions shipped after regress only, and
+  its core flow was broken twice; one load-and-press would have caught both.)
 
 ## What you delegate (`Agent`, `model: "sonnet"`)
 
@@ -83,7 +94,9 @@ hand:
   `profile.bin`, replacing the old file, and it cannot be undone. Have the owner back up the
   `SaveData` folder (`Documents\My Games\XCOM2 War of the Chosen\XComGame\SaveData`) to a dated folder
   outside the repo before the first load of a session. These are the user's own 2019-2021 saves, not
-  fixtures. Never save over them and never delete one.
+  fixtures. Never save over them and never delete one. **Never write to the save folder except by
+  saving in game.** If the game's own autosave rotation deletes an old autosave, report it; do not
+  copy files back from the backup (a verifier did, 2026-11-03, unasked).
 - The save list reorders by date, so an agent must read the row it lands on before pressing Enter.
   Never send a blind sequence through Load Game.
 
@@ -151,9 +164,12 @@ Building a Civ-style regress runner on top of `xctl` is the first tooling worth 
 journey is moving, and it needs the user's agreement first.
 
 **Worktrees start without build inputs.** Neither `generated_sdk/` nor `build/` is in git, and
-submodules are not populated. A fix agent must run `git submodule update --init deps/prism deps/minhook
-deps/X2ModBuildCommon` and configure with `-DX2ACCESS_SDK_DIR=<main tree>/generated_sdk/X2SDK`, as
-`docs/build.md` describes for the release tree, in its own build directory. **Uncommitted files do
+submodules are not populated. Put these exact steps in every fix brief so the agent does not
+rediscover them (it cost 10-20 tool calls per agent): `git submodule update --init deps/prism
+deps/minhook deps/CodeRed-Generator`, then configure its own `build/` with
+`-DX2ACCESS_SDK_DIR=<main tree>/generated_sdk/X2SDK` (as `docs/build.md` describes for the release
+tree), then `--build build --config Release --target X2Access`. A one-command setup script is on
+the backlog (`docs/next-steps.md`). **Uncommitted files do
 not reach a worktree.** Check that the audit and any plan change are committed before briefing one,
 and if they are not, ask the user.
 
@@ -165,7 +181,11 @@ and if they are not, ask the user.
    mission and the Geoscape autosave loads onto the Avenger; no others have been checked.
 2. **Triage.** Small fixes go in a batch, design work gets your design and its own agent, known gaps
    are noted and not chased. A root cause you only guessed goes to the game owner to confirm, briefed
-   as "hypothesis, confirm first", never to an offline agent as fact.
+   as "hypothesis, confirm first", never to an offline agent as fact. An unexplained live bug
+   gets a short live probe (log lines, `/props`, `/call`) BEFORE a fix agent is briefed: offline
+   "most likely cause" fixes cost a full agent, review and merge each and stayed unproven
+   (rounds 10-12: the dropped Back, the Chosen ACCEPT, the silent Avenger return), while one
+   `/props` plus `/call` found the shared-throttle bug in two minutes.
 3. **Engine probe before offline work.** List every engine fact the designs depend on: does this
    widget exist in controller mode, does this field hold text, does this event fire. Have the game
    owner answer them in one short session with `/props`, `/gui`, `/call` and `/flashqueue`, and brief
@@ -175,11 +195,23 @@ and if they are not, ask the user.
      game, and every offline brief says so.
    - Group items so two agents never edit the same file. `src/menu_navigator.cpp`, `src/gamepad.cpp`,
      `X2AccessHelper.uc`, `X2AccessVocab.uc` and the two loc files belong to one agent per round.
-   - **Review before merge:** a read-only review agent checks the branches against CLAUDE.md, and its
-     findings go back to the fix agents with `SendMessage`.
+     Name each batch's files in its brief. When overlap cannot be avoided, run those batches one
+     after the other rather than in parallel. Each agent merges the latest base ONCE, just before
+     hand-back, not every time the base moves.
+   - **Self-check in the brief, then review before merge.** Every fix brief carries the checklist
+     the reviews kept finding: compile traps, fog rule, mouse/keyboard mode, double speech, loud
+     caps, vocab parity. Then a read-only review agent checks the branch against CLAUDE.md and
+     reports **must-fix issues, plus at most three should-fix**; cosmetics (comments, wording, blank
+     lines) are not worth a round-trip. Must-fix goes back with `SendMessage`; trivial items you fix
+     yourself at merge time or queue for the next batch instead of resuming an agent.
    - The verifier merges reviewed branches only, from a list frozen in its brief, then stops the game,
      builds both layers, deploys and checks each item in the game, in each mode the agreement with the
      user allows. Failures go back to the owning agent with the `SR>` lines.
+   - **Keep a verifier run short and single-purpose** (about 30-45 minutes): check the round's items
+     from saves that reach their screens, then stop. A journey run (play on and win a mission) is a
+     separate agent. One combined run took two hours and 450 tool calls, hit the usage limit
+     mid-mission, and still returned many items "not exercised" because the game never offered
+     that screen.
 5. **Next journey segment,** right after the first merge. It confirms the fixes in real play
    ("confirmed / broken / not exercised") and finds the next stop. Repeat until the journey completes
    on a pad.
@@ -191,12 +223,17 @@ and if they are not, ask the user.
 
 - **Background agents:** do not predict or poll their results. Wait for the notification, and tell the
   user what is running.
+- **Pace against the usage limit.** About three agents at a time, reviews and searches on a
+  cheaper model, and no long verifier run while several fix agents are still working. Four agents
+  plus a verifier hit the session limit twice in one session, each time mid-edit.
 - **Usage or rate limit:** if an agent stops early, resume it with `SendMessage`. Tell it to check
   `git status`, `git log` and `xctl status` first, then finish and send the full report.
 - **Read reports critically.** "Verified" may mean a direct `/call` rather than a real press, or one
   mode only. Carry that to the user. Things an agent noticed but did not fix become the next batch.
   Agents have been confidently wrong here, and so have this repo's comments; re-check a surprising
   claim in the source.
+- **A trap an agent reports goes into CLAUDE.md the same turn** (or the wrong rule gets fixed), so
+  the next agent starts with it; recurring ones cost a rebuild or a debugging cycle each time.
 - **Durable findings:** engine facts go in `docs/engine-notes.md`, surface rules in `docs/surfaces/`,
   key facts in `docs/input-map.md`, open items in `docs/next-steps.md`, and rules that bite the next
   surface in `CLAUDE.md`. Tell the fixing agent to write them there. `CLAUDE.md` never records what a

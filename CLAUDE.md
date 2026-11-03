@@ -167,7 +167,9 @@ rules** below instead — that is the test for which file a new rule goes in.
 - ⛔ **Every new or changed mod-owned player-facing string, in C++ or UnrealScript, must be added to
   `X2AccessVocab` and translated in both `.int` and `.rus`.** First reuse a game-localized word
   when it has the same meaning; keep developer-only diagnostics out of speech. Check all three
-  key sets with `python tools/check_localization.py` (`docs/localization.md`).
+  key sets with `python tools/check_localization.py` (`docs/localization.md`). The checker also
+  rejects ANY string literal assigned to `NativeResult` in a `.uc`, flags and numbers included:
+  return a computed value (`string(SomeInt)`) or a wire record instead.
 - ⛔ **One spoken concept has one source.** If the game owns the label, read the screen's word
   and, for an empty read, its localized class default; do not copy that label into our loc files.
   `X2AccessVocab` is for mod-owned speech and generic emergency labels (`docs/localization.md`).
@@ -475,6 +477,9 @@ game needed. Recipes, paths, the SDK generator verbs and what each dependency is
 - ⛔ **Never test for a particular Ultimate ASI Loader host DLL name** — which name it impersonates
   differs per machine, so a missing `version.dll` is not a broken install. Probe the whole candidate
   list and print which host was found.
+- ⛔ **Never pipe a build through `Select-Object -First` (or `head`).** It stops reading the output,
+  not the build: MSBuild keeps running in the background and the next build fails on a locked PDB.
+  Redirect to a file and filter that instead.
 - ⛔ **Regenerate the SDK from a game running the same mod set the players will run.** The Highlander
   ships replacement `XComGame`/`Engine`/`Core.upk`, so with it enabled every class layout comes from
   its build, and a field can exist in one build and not the other. A dump is Highlander-derived if
@@ -493,6 +498,8 @@ how it is gated and armed, the endpoint manual and the `just dev-*` verbs are
   `DevServer::Pump()` on the GAME thread — the outbound-ProcessEvent rule extended to reads. A
   game-thread endpoint timing out means *the game is not running frames*, not that the harness is
   broken.
+- `xctl pad` takes ONE argument: from PowerShell quote the whole list as one string
+  (`pad "LT+B,A"`), because `pad "LT+B",A` passes an array and the parser refuses it.
 - ⛔ Scripts must call curl as `$env:SystemRoot/System32/curl.exe`. Bare `curl` on PATH resolves to
   MSYS2's cygwin build, whose path translation mangles URL arguments into blanks.
 - The harness is how the *our own readout is never evidence* rule gets satisfied: `/flash` and
