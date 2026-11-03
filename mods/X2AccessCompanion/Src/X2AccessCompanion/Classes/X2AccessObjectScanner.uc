@@ -1046,7 +1046,8 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 			M.Tile = ObjDest.TileLocation;
 			M.bIsDestination = true;
 			M.Detail = "";
-			M.Label = class'X2AccessVocab'.default.Objective;
+			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.ObjectiveNamed,
+				DestructibleLabel(ObjDest));
 			InsertByDistance(Origin, M, Markers);
 		}
 	}
@@ -2273,6 +2274,31 @@ static function string InteractiveLabel(XComGameState_InteractiveObject Obj)
 		return class'X2AccessVocab'.default.Door;
 	if (Obj.MustBeHacked())
 		return class'X2AccessVocab'.default.HackableObject;
+	// An interactive actor IS a destructible actor, and the unnamed ones that explode (the supply
+	// raid's fuel and the canisters beside the crates) are the ones a player most needs told apart.
+	if (VisActor != none && VisActor.HasRadialDamage())
+		return class'X2AccessVocab'.default.ExplosiveObject;
+	return class'X2AccessVocab'.default.InteractiveObject;
+}
+
+// A plain destructible prop: a car, a fuel tank, a canister. The game carries no words for one at
+// all (XComDestructibleActor has no localized field, only its archetype's asset name, which is an
+// English developer string), so the one fact that is ON SCREEN for it is its kind: it is drawn as a
+// target because it explodes, and the blast area the reticle paints says so. HasRadialDamage is the
+// actor's own answer to that, the same one the targeting method's blast preview rests on.
+// Static and public: the shot HUD, the tile reader and the object scanner name the same prop.
+static function string DestructibleLabel(XComGameState_Destructible Obj)
+{
+	local XComDestructibleActor VisActor;
+
+	if (Obj == none)
+		return class'X2AccessVocab'.default.InteractiveObject;
+	if (XComGameState_InteractiveObject(Obj) != none)
+		return InteractiveLabel(XComGameState_InteractiveObject(Obj));
+
+	VisActor = XComDestructibleActor(`XCOMHISTORY.GetVisualizer(Obj.ObjectID));
+	if (VisActor != none && VisActor.HasRadialDamage())
+		return class'X2AccessVocab'.default.ExplosiveObject;
 	return class'X2AccessVocab'.default.InteractiveObject;
 }
 

@@ -1504,6 +1504,42 @@ live confirmation is still owed.
   `ReachOneAction` ("1 action") is the MOVE COST of the tile under the cursor, spoken in the same
   words as a soldier's remaining actions ("2 actions"); it wants a text that says it is a cost.
 
+### Batch U: reaction-fire damage, prop targets, reveal order (2026-11-03, written from source, never compiled or run)
+
+- ⛔ **A deferred event's unit is the PRESENT unit, not the one its state wrote.** `X2EventManager`'s
+  `EventObjectRef` holds a state object by ObjectID and resolves it to the most current version on
+  use, and visualization runs behind submission. Two overwatch shots on one moving Faceless are two
+  states submitted back to back, so at the first shot's block the event handed over the version both
+  had hit; the line for the first shot read the second shot's entry with the dead unit's tail
+  ("Faceless, 5 damage." twice, one hit lost). `NarrateDamageOnce` now re-reads the unit as of the
+  delivered state (`FrameVersion`), finds the hit's entries by their own context anywhere in
+  `DamageResults` (`FindDamageGroup`, no longer tail-only), and claims the HIT: the context's own
+  state index, the unit, and the index of the hit's last entry. The block-start and block-complete
+  deliveries of one hit still find the same entries and stay one line. The visibility gate is judged
+  on the unit NOW (`bJudgeNow`), since a unit alive at the first shot is out of sight once the second
+  killed it. A death claim keeps its old key shape (`|frame:-id|`), which a hit key (`|frame:id#n|`)
+  never meets.
+- **A prop target is named by its kind and its objective.** A plain destructible has no localized
+  words anywhere (`XComDestructibleActor` carries no localized field; its archetype name is an English
+  asset string), so `X2AccessObjectScanner.DestructibleLabel` says `ExplosiveObject` when the actor
+  `HasRadialDamage()` (the same fact the reticle's blast preview rests on) and `InteractiveObject`
+  otherwise; `InteractiveLabel` uses the same word before its bare fallback. The shot HUD target and
+  the scanner's destructible objective marker both use it, and a target that is
+  `Helpers.IsObjectiveTarget` reads `Objective: <name>`, the scanner's own words. ⛔ **No hit chance is
+  spoken for a non-unit target, because the game draws none**: `X2AbilityToHitCalc_StandardAim`
+  sets `HideShotBreakdown` for every non-unit target, and `UITacticalHUD_ShotHUD.Update` then clears
+  the shot and crit chance and the reticle's percentages. LT+Y says so by name
+  (`NoHitChanceShown`) instead of the bare `NoShotBreakdown`. The supply raid's "Avoid destroying
+  critical supplies" is an `ObjectiveTextPools` line in the objective list, not a targeting warning;
+  no targeting class draws one, so the objective prefix is the parity.
+- **An arrival waits for the pod reveal its move triggered.** The reveal's block starts only after
+  the move's block completes, which is where the arrival is built, so "Seen by 2, flanked" came ahead
+  of the "Enemy sighted" that explained it. `NarrateArrival` holds the line (`HeldArrival`) when a
+  `RevealAI` begin with an unclaimed unit sits after the move's root, and `OnScamperBegin` speaks it
+  right behind the reveal line. A reveal already shown has its units claimed by `BuildRevealLine`
+  and holds nothing. Bounded: the mission poll speaks a held line after `HELD_ARRIVAL_LIMIT` (6 s)
+  real time, the next arrival flushes it first, and a session end drops it with a log line.
+
 ### The narrator bridge (`X2AccessNarrator.uc` + `src/narrator.cpp`)
 
 Bridge v2, the queued and channelled path the v1 `X2Access_Speak` sentinel cannot be. Producers

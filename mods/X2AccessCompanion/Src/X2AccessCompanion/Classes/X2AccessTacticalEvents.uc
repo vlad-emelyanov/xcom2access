@@ -81,6 +81,13 @@ var config string NarratedRevealUnits;
 // and one move must not speak twice if the game reports its end twice. Cleared with the sightings.
 var config string ArrivedMemo;
 
+// An arrival line held back for the pod reveal its move triggered (see HoldArrivalForReveal): the
+// text, the history frame of the reveal it waits for, and the real time it was held at. Empty text
+// means nothing is held. Value-typed, like every memo here.
+var config string HeldArrival;
+var config int HeldArrivalReveal;
+var config float HeldArrivalTime;
+
 // The enemy-turn moved-line budget. MovedSpoken counts the "moved" lines spoken in full since the
 // last turn handover; past MOVED_SPOKEN_CAP a plain move speaks nothing and bumps MovedSuppressed,
 // and the next XCom turn-begin says one summary line (FlushMovedSummary) and zeroes it. Both are
@@ -122,6 +129,11 @@ const REVEAL_LOOKAHEAD = 64;
 
 // Moved lines spoken in full per enemy turn phase; each one past this is counted, not spoken.
 const MOVED_SPOKEN_CAP = 3;
+
+// Longest an arrival line waits for its pod reveal before it is spoken anyway, in real seconds.
+// The reveal's block starts right behind the move's, so this only bounds a reveal that never builds
+// one: the line is late, never lost.
+const HELD_ARRIVAL_LIMIT = 6.0;
 
 static function array<X2DataTemplate> CreateTemplates()
 {
@@ -742,18 +754,50 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 //
 // Shared by the damage event and the death event: a death that is delivered first must still speak
 // the damage that caused it ahead of the kill, and the claim keeps the later delivery silent.
+//
+// ⛔ The unit the event hands us is NOT the unit as this state left it. A deferred event holds its
+// state object by ObjectID and resolves it to the MOST CURRENT version whenever it is used
+// (X2EventManager.EventObjectRef), and visualization runs behind submission. Two overwatch shots on
+// one moving Faceless are two states submitted back to back, so by the first shot's block the event
+// already hands over the version both shots had hit: its last DamageResults entry was the SECOND
+// shot, and the line for the first shot was the second shot's number with the dead unit's tail
+// (live 2026-11-03: "Faceless, 5 damage." twice, one hit lost). So the unit is re-read as of the
+// delivered state (FrameVersion), the hit is found by its own context anywhere in the array
+// (FindDamageGroup), and the claim names the HIT: the state that owns the context and the index of
+// its last entry. That still dedupes the block-start and block-complete deliveries of one hit,
+// because both find the same entries.
 static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameState)
 {
+	local XComGameState_Unit Frame;
+	local XComGameStateContext Context;
 	local string Line;
+	local int First, Last, HitState;
 
 	if (Unit == none || GameState == none)
 		return;
-
-	DetectHistoryRewind();
-	if (!ClaimDamageNarration(GameState.HistoryIndex, Unit.ObjectID))
+	Context = GameState.GetContext();
+	if (Context == none)
 		return;
 
-	Line = BuildDamageLine(Unit, GameState.GetContext());
+	Frame = FrameVersion(Unit, GameState);
+	if (!FindDamageGroup(Frame, Context, First, Last))
+	{
+		// The frame version can predate the entry only if the state never wrote the unit, which
+		// a damaging state always does; the current version is the last place to look.
+		if (Frame == Unit || !FindDamageGroup(Unit, Context, First, Last))
+			return;
+		Frame = Unit;
+	}
+
+	HitState = GameState.HistoryIndex;
+	if (Context.AssociatedState != none)
+		HitState = Context.AssociatedState.HistoryIndex;
+
+	DetectHistoryRewind();
+	if (!ClaimDamageNarration(HitState, Unit.ObjectID, Last))
+		return;
+
+	Line = BuildDamageLine(Frame, Context, true);
 	if (Line != "")
 	{
 		// Cause before consequence even when the action's own window never arrived.
@@ -782,14 +826,21 @@ static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameSta
 // A mid-mission load restores HistoryIndex WITH the save while this memo lives on the CDO for the
 // whole process, so a reloaded action would meet its own old claim and lose its damage line; the
 // rewind check (DetectHistoryRewind, which clears this set too) runs ahead of every claim for that.
-static function bool ClaimDamageNarration(int HistoryIndex, int UnitID)
+//
+// HitIndex, when given, is the index of the hit's last DamageResults entry (NarrateDamageOnce): the
+// identity of one hit on one unit, which two shots in one burst of reaction fire never share. A
+// death claim passes none and its key carries no index, so the two key shapes never meet.
+static function bool ClaimDamageNarration(int HistoryIndex, int UnitID, optional int HitIndex = -1)
 {
 	local string Key;
 	local int At;
 
 	// Pipes on both sides of every key, so the accumulated set cannot answer a search for a key it
 	// only contains part of; consecutive keys share the pipe between them.
-	Key = "|" $ string(HistoryIndex) $ ":" $ string(UnitID) $ "|";
+	Key = "|" $ string(HistoryIndex) $ ":" $ string(UnitID);
+	if (HitIndex >= 0)
+		Key = Key $ "#" $ string(HitIndex);
+	Key = Key $ "|";
 	if (InStr(default.NarratedDamageUnits, Key) != INDEX_NONE)
 		return false;
 
@@ -810,19 +861,87 @@ static function bool ClaimDamageNarration(int HistoryIndex, int UnitID)
 	return true;
 }
 
-// What one unit took from ONE game state, or "" when that state did nothing to it. Shared with the
-// replay narrator, which passes the unit version carried by the frame it is describing.
-static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateContext Context)
+// The unit as the given state left it: its own version when the state wrote the unit, else the
+// history's version at that frame, else the version we were handed.
+static function XComGameState_Unit FrameVersion(XComGameState_Unit Unit, XComGameState GameState)
 {
-	local int i, Damage, Blocked, Shielded;
+	local XComGameState_Unit Frame;
+
+	if (Unit == none || GameState == none)
+		return Unit;
+
+	Frame = XComGameState_Unit(GameState.GetGameStateForObjectID(Unit.ObjectID));
+	if (Frame == none && GameState.HistoryIndex >= 0)
+		Frame = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID, eReturnType_Reference, GameState.HistoryIndex));
+	if (Frame == none)
+		Frame = Unit;
+
+	return Frame;
+}
+
+// The run of DamageResults entries the given context wrote: First and Last are its indices, true
+// when there is one. Searched from the end, but not only AT the end: the unit can carry a later
+// hit behind this one when the version is newer than the hit. One context writes one contiguous
+// run (one TakeDamage call per entry, all inside that state), so the first match from the end is
+// that run's last entry.
+static function bool FindDamageGroup(XComGameState_Unit Unit, XComGameStateContext Context, out int First, out int Last)
+{
+	local int i;
+
+	First = -1;
+	Last = -1;
+	if (Unit == none || Context == none)
+		return false;
+
+	for (i = Unit.DamageResults.Length - 1; i >= 0; i--)
+	{
+		if (Unit.DamageResults[i].Context == Context)
+		{
+			if (Last < 0)
+				Last = i;
+			First = i;
+		}
+		else if (Last >= 0)
+			break;
+	}
+
+	return Last >= 0;
+}
+
+// True when the unit is dead in the CURRENT history, whatever version we hold.
+static function bool IsDeadNow(XComGameState_Unit Unit)
+{
+	local XComGameState_Unit Now;
+
+	if (Unit == none)
+		return false;
+	if (Unit.IsDead())
+		return true;
+
+	Now = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Unit.ObjectID));
+	return Now != none && Now.IsDead();
+}
+
+// What one unit took from ONE game state, or "" when that state did nothing to it. Shared with the
+// replay narrator, which passes the unit version carried by the frame it is describing. The live
+// path passes the version as of the hit (FrameVersion) and bJudgeNow, because the visibility test
+// is a NOW test: a unit alive at the first of two shots and killed by the second is out of sight by
+// the time the first shot's block runs, and its first hit must still be spoken.
+static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateContext Context, optional bool bJudgeNow)
+{
+	local int i, First, Last, Damage, Blocked, Shielded;
 	local string Line;
+	local bool bDead;
 
 	if (Unit == none || Context == none)
 		return "";
 	// A unit stops being visible the moment it dies, so IsNarratable is false for exactly the hit
 	// that killed it and the damage line vanished from every killing shot. The same parity rule as
 	// NarrateDeath: what the squad's own attack did is shown to the player whatever is still in sight.
-	if (!IsNarratable(Unit) && !(Unit.IsDead() && KilledBySquad(Unit, Context)))
+	bDead = Unit.IsDead();
+	if (bJudgeNow)
+		bDead = IsDeadNow(Unit);
+	if (!IsNarratable(Unit) && !(bDead && KilledBySquad(Unit, Context)))
 		return "";
 
 	// DamageResults accumulates across the whole mission, so "the last entry" is not necessarily
@@ -834,11 +953,12 @@ static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateCon
 	// are several events, and each of them re-sums this identical total; the COUNT is a separate
 	// bug with a separate fix, and it lives in OnUnitTakeEffectDamage's ClaimDamageNarration. The
 	// replay narrator needs no such guard — it visits each unit of a frame once by construction.
-	for (i = Unit.DamageResults.Length - 1; i >= 0; i--)
+	// The run is found by its context, not assumed to be the tail (FindDamageGroup): the live path
+	// can hold a version that carries a later hit behind this one.
+	if (!FindDamageGroup(Unit, Context, First, Last))
+		return "";
+	for (i = First; i <= Last; i++)
 	{
-		if (Unit.DamageResults[i].Context != Context)
-			break;
-
 		Damage += Unit.DamageResults[i].DamageAmount;
 		Blocked += Unit.DamageResults[i].MitigationAmount;
 		Shielded += Unit.DamageResults[i].ShieldHP;
@@ -1359,6 +1479,10 @@ static function EventListenerReturn OnScamperBegin(Object EventData, Object Even
 	if (Line != "")
 		class'X2AccessNarrator'.static.Combat(Line);
 
+	// The arrival of the move that triggered this reveal, held so the reveal came first.
+	if (default.HeldArrival != "" && GameState.HistoryIndex >= default.HeldArrivalReveal)
+		FlushHeldArrival();
+
 	return ELR_NoInterrupt;
 }
 
@@ -1679,7 +1803,93 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 	// The terminator only where the line does not already end in one (a game word may).
 	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
 		Line $= ".";
+
+	// An older held line is owed before this one, whatever became of its reveal.
+	FlushHeldArrival();
+	if (HoldArrivalForReveal(Line, RootIndex))
+		return;
 	class'X2AccessNarrator'.static.Combat(Line);
+}
+
+// ORDER: a pod reveal the move triggered is spoken BEFORE the move's arrival line. Submission runs
+// ahead of visualization, and the reveal's own block (where OnScamperBegin speaks) starts only
+// after the move's block has completed, which is where the arrival is built: so the arrival was
+// spoken first, and "Seen by 2, flanked" came ahead of the "Enemy sighted" that explained it (live
+// 2026-11-03). A sighted player sees the camera cut to the pod straight off the move. So when a
+// reveal is recorded after the move's root and has not been spoken yet, the line is held, and
+// OnScamperBegin says it right behind the reveal line. Nothing reorders inside the narrator: the
+// queue keeps arrival order, and this only changes WHEN the line arrives.
+//
+// "Not spoken yet" is the reveal memo: BuildRevealLine claims every unit of a reveal it reaches,
+// so a reveal whose block already ran (one shown mid-move) has its units claimed and holds nothing.
+// A reveal that never reaches its block is bounded by HELD_ARRIVAL_LIMIT (PollHeldArrival).
+static function bool HoldArrivalForReveal(string Line, int RootIndex)
+{
+	local XComGameStateHistory History;
+	local XComGameState FrameState;
+	local XComGameStateContext_RevealAI RevealContext;
+	local WorldInfo WI;
+	local int i, j, LastFrame;
+
+	History = `XCOMHISTORY;
+	LastFrame = Min(History.GetCurrentHistoryIndex(), RootIndex + REVEAL_LOOKAHEAD);
+
+	for (i = RootIndex + 1; i <= LastFrame; i++)
+	{
+		FrameState = History.GetGameStateFromHistory(i);
+		if (FrameState == none)
+			continue;
+		RevealContext = XComGameStateContext_RevealAI(FrameState.GetContext());
+		if (RevealContext == none || RevealContext.RevealAIEvent != eRevealAIEvent_Begin)
+			continue;
+
+		for (j = 0; j < RevealContext.RevealedUnitObjectIDs.Length; j++)
+		{
+			if (WasRevealedThisTurn(RevealContext.RevealedUnitObjectIDs[j]))
+				continue;
+
+			WI = class'WorldInfo'.static.GetWorldInfo();
+			default.HeldArrival = Line;
+			default.HeldArrivalReveal = i;
+			default.HeldArrivalTime = (WI != none) ? WI.RealTimeSeconds : 0.0;
+			`log("X2Access: arrival held for the pod reveal at frame" @ i, , 'X2Access');
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// Speak the held arrival line, if any.
+static function FlushHeldArrival()
+{
+	local string Line;
+
+	if (default.HeldArrival == "")
+		return;
+
+	Line = default.HeldArrival;
+	default.HeldArrival = "";
+	default.HeldArrivalReveal = 0;
+	class'X2AccessNarrator'.static.Combat(Line);
+}
+
+// The bound on a held line, from the mission poll's heartbeat: a reveal that never reaches its
+// block (or a world whose clock ran backwards) speaks the arrival late rather than never.
+static function PollHeldArrival()
+{
+	local WorldInfo WI;
+
+	if (default.HeldArrival == "")
+		return;
+
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	if (WI == none || WI.RealTimeSeconds < default.HeldArrivalTime
+		|| WI.RealTimeSeconds - default.HeldArrivalTime > HELD_ARRIVAL_LIMIT)
+	{
+		`log("X2Access: held arrival spoken without its reveal", , 'X2Access');
+		FlushHeldArrival();
+	}
 }
 
 // Re-evaluate who the squad can see after one move. An ENEMY mover changes the picture for itself
@@ -1930,6 +2140,11 @@ static function ResetSightings()
 	default.NarratedDamageUnits = "";
 	default.MaxSeenHistoryIndex = 0;
 	default.ArrivedMemo = "";
+	// A line held across the end of a session belongs to a world that is gone: drop it, loudly.
+	if (default.HeldArrival != "")
+		`log("X2Access: session ended - dropping held arrival line" @ default.HeldArrival, , 'X2Access');
+	default.HeldArrival = "";
+	default.HeldArrivalReveal = 0;
 	default.NarratedRevealUnits = "";
 	default.MovedSpoken = 0;
 	default.MovedSuppressed = 0;
