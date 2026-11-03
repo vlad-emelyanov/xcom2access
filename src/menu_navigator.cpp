@@ -853,9 +853,23 @@ void OnActivate()
 {
     if (!gGraph)
         return;
-    if (gGraph->Activate())
+    if (gGraph->Activate()) {
         SpeakStateAfterChange();
-    // No handler → consumed silently (spec §3.4).
+        return;
+    }
+    // No handler: point the player at the first thing that has one (never activate it — the
+    // player presses again). A blind player cannot see that a buttons stop exists. Ambient
+    // recipes are exempt: the tactical HUD layers hold labels by design, and Enter there
+    // jumping to Abilities would be a surprise rather than a pointer. No node anywhere with a
+    // handler → silent, as before (spec §3.4).
+    if (!gActive || gActive->ambient)
+        return;
+    MoveResult r = gGraph->MoveToFirstActivatable();
+    if (r.Moved) {
+        WriteBackFocus(r.To);
+        GameUI::PlayNavSound();
+        SpeakMove(r.From, r.To, r.TransitionLabel);
+    }
 }
 
 } // namespace Recipes

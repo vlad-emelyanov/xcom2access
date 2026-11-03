@@ -31,6 +31,21 @@ The rule as `CLAUDE.md` states it, with the mechanism that makes it work:
     across ragged rows. **Reach for a sheet whenever a screen draws column
     headings.**
 
+## Enter on a label
+
+`KeyGraph::MoveToFirstActivatable` (called from `Recipes::OnActivate` when `Activate()` finds no
+handler). A briefing is labels, and its buttons sit on a later Tab stop that a blind player has no
+way to know exists, so Enter on a label moves focus, NEVER activates, to the first node that has an
+`OnActivate`: the following stops in order, wrapping, the focused node's own stop last, the first
+activatable node of a stop in render order (not the stop's remembered landing, so a player is
+pointed at a button and not at wherever they last stood). The node is announced normally and the
+player presses again. A greyed-out button counts too: a node that declares an `Enabled`-kind announcement is a
+candidate even with no handler, so the player hears it is disabled; and Enter on such a node, or
+on any candidate, stays where it is. No node with a handler anywhere keeps the old silence. Ambient recipes (`Recipe::ambient`, the
+tactical HUD layers) are exempt: their stops hold labels by design, and Enter jumping from
+Soldier to Abilities would be a surprise, not a pointer. Both input modes: Enter and pad A reach
+the same `OnActivate`.
+
 ## AppendPhrase
 
 The rule as `CLAUDE.md` states it — never join two spoken phrases with a bare `", "` — and why the

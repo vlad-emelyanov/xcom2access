@@ -360,6 +360,61 @@ MoveResult KeyGraph::MoveStop(int dir, bool wrap)
     return result;
 }
 
+namespace
+{
+// A node the player would press: one with an activation, or one that declares an enabled state
+// (a button the game greys out has no handler but is exactly what the player should hear).
+bool IsPressable(const GraphNode* n)
+{
+    if (n->Vtable.OnActivate)
+        return true;
+    for (const NodeAnnouncement& a : n->Vtable.Announcements)
+        if (a.Kind == AnnouncementKinds::Enabled)
+            return true;
+    return false;
+}
+} // namespace
+
+MoveResult KeyGraph::MoveToFirstActivatable()
+{
+    MoveResult result{};
+    if (!Rerender())
+        return result;
+
+    GraphNode* node = CurrentNode();
+    result.From = node;
+    result.To = node;
+    if (!node || IsPressable(node))
+        return result;
+
+    std::vector<std::string> stops = StopOrder();
+    int count = static_cast<int>(stops.size());
+    int idx = IndexOf(stops, node->StopKey);
+    for (int step = 1; step <= count; step++)
+    {
+        // idx < 0 (a stop-less node): start at the first stop.
+        int at = idx < 0 ? step - 1 : (idx + step) % count;
+        for (GraphNode* n : _current->Order)
+            if (n->StopKey == stops[at] && IsPressable(n))
+            {
+                SetCurrent(n);
+                result.To = n;
+                result.Moved = true;
+                return result;
+            }
+    }
+    // Stop-less graphs, and nodes outside every stop in a mixed one: first pressable in order.
+    for (GraphNode* n : _current->Order)
+        if (n->StopKey.empty() && IsPressable(n))
+        {
+            SetCurrent(n);
+            result.To = n;
+            result.Moved = true;
+            return result;
+        }
+    return result;
+}
+
 MoveResult KeyGraph::MoveRegion(int dir)
 {
     MoveResult result{};

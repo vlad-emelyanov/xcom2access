@@ -423,7 +423,14 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
         // outside and silent while moving within it. This is where the soldier is named, so the
         // controls under it can be as short as "primary weapon, Shotgun" — and with Left/Right
         // crossing cards, it is what makes each step across say who you landed on.
-        b.PushContext(SquadCardContext(card, *missionRec, visual));
+        //
+        // ⛔ The position spoken is the SLOT's place in the squad ("2 of 6"), carried by this
+        // context. Left to the default, every control under it read its place among the card's
+        // OWN controls — "1 of 6" on every soldier, a count of buttons — so children are told not
+        // to stamp one (the briefing contexts' rule).
+        const std::string cardHeading = JoinPhrases(SquadCardContext(card, *missionRec, visual),
+            Vocab::Position(visual + 1, static_cast<int>(view.slots.size())));
+        b.PushContext(cardHeading, "", /*positions*/ false);
 
         // An empty or locked card holds no controls a sighted player can use either; its one
         // node IS the card, and activating it opens the soldier picker.
@@ -446,7 +453,9 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
             }};
             NodeVtable vt;
             vt.Type = &ButtonType();
-            const std::string label = SquadCardContext(card, *missionRec, visual);
+            // The same words as the heading above, so the announcer's duplicate rule folds the two
+            // into one reading, position included.
+            const std::string& label = cardHeading;
             vt.Announcements.emplace_back(NodeAnnouncement::Static(label));
             vt.Announcements.back().Kind = AnnouncementKinds::Label;
             if (!slot.locked) {
@@ -914,6 +923,21 @@ std::unique_ptr<GraphRender> BuildArmoryLoadout()
     const bool lockerActive = view.active == GameUI::LoadoutList::Locker;
     const std::vector<const WireRecord*>& activeWords = lockerActive ? lkWords : eqWords;
 
+    // ⛔ Opening the locker (A) and closing it (B) swaps WHICH list holds the keyboard, and both
+    // lists number their rows from 0 — with one key per row index the focused identity never
+    // changed, so the differ and the post-activation check both judged "nothing moved" and the
+    // swap went unspoken. Two halves: the row keys carry the list (below), and the swap clears
+    // the cursor so the reconcile lands on the START node, the game's own selected row of the
+    // list now in play, which the announcer then reads in full. The statics compare only the
+    // screen pointer and a flag.
+    static void* sListScreen = nullptr;
+    static bool sListLocker = false;
+    if (sListScreen == gScreen && sListLocker != lockerActive)
+        gState.CurKey = ControlId();
+    sListScreen = gScreen;
+    sListLocker = lockerActive;
+    const char* listTag = lockerActive ? "lk/" : "eq/";
+
     GraphBuilder b;
 
     // ---- who this is: three lines no focus visits on mouse+keyboard ----
@@ -940,7 +964,8 @@ std::unique_ptr<GraphRender> BuildArmoryLoadout()
         if (label.empty() || !row.handle)
             continue;
 
-        ControlId id = ControlId::Referenced(row.handle, "loadout/row/" + std::to_string(i));
+        ControlId id = ControlId::Referenced(row.handle,
+            std::string("loadout/row/") + listTag + std::to_string(i));
         const int index = static_cast<int>(i);
         gFocus[id.StructuralKey] = FocusTarget{-1, nullptr, false,
             [index]() { GameUI::SetLoadoutSelection(gScreen, index); }};
@@ -2934,9 +2959,32 @@ std::string MissionBladeName()
 constexpr const char* kSkyrangerReaderClass = "X2AccessSkyrangerReader";
 WireCache gSkyrangerArrivesWords(kSkyrangerReaderClass, "DescribeSkyrangerArrives");
 
+// ⛔ The screen STAYS UP after ConfirmMission (X2AccessSkyrangerReader's header) while it is no
+// longer the top of the stack, so the companion, which resolves GetCurrentScreen, answers nothing
+// and the rebuild used to speak "reader unavailable" between "Skyranger arrived" and the
+// briefing. The last good words are kept for the same screen instance; the failure line is for a
+// screen that never produced any. Only the pointer is compared, never dereferenced.
 const std::vector<WireRecord>& FetchSkyrangerArrivesWords()
 {
-    return gSkyrangerArrivesWords.Get({gScreen});
+    static std::vector<WireRecord> lastGood;
+    static void* lastScreen = nullptr;
+    static unsigned lastEpoch = 0;
+    const std::vector<WireRecord>& fresh = gSkyrangerArrivesWords.Get({gScreen});
+    // Detach() invalidates every wire cache, which also drops the kept words: a new screen landing
+    // on a freed address must never voice the previous mission's text.
+    if (lastEpoch != WireCache::Epoch()) {
+        lastEpoch = WireCache::Epoch();
+        lastScreen = nullptr;
+    }
+    if (lastScreen != static_cast<void*>(gScreen)) {
+        lastGood.clear();
+        lastScreen = gScreen;
+    }
+    if (!fresh.empty()) {
+        lastGood = fresh;
+        return fresh;
+    }
+    return lastGood;
 }
 
 std::unique_ptr<GraphRender> BuildSkyrangerArrives()

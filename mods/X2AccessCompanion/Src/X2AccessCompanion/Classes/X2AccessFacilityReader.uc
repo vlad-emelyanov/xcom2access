@@ -75,6 +75,7 @@ const FLD_SEP = "~:~";
 // One record per bottom-bar button, then at most one for the covert-op status panel:
 //   kind=func       index=N  label=<the screen's own localized string>
 //   kind=covertops  label    title    time            (Resistance Ring only)
+//   kind=crewlabel  label                              (Engineering Bay with staff slots only)
 //
 // The func index is RoomFuncs' own, which is also CreateFacilityButtons' call order, and is what
 // native matches on rather than trusting array position — the same rule the save rows follow.
@@ -105,6 +106,16 @@ function DescribeFacility()
 			Emit(Rec);
 		}
 	}
+
+	// The Engineering Bay's crew line. UIFacility_Storage.BuildScreen titles the strip with its own
+	// m_strEngineers only while the bay has NO staff slots; with slots the title stays the
+	// container default (STAFF) and the number beside it is still the engineer count, carried by
+	// an engineering ICON a blind player never sees. The game's own word for what the number
+	// counts is the one it uses in the other branch.
+	if (UIFacility_Storage(Screen) != none && Screen.m_kStaffSlotContainer != none
+		&& Screen.m_kStaffSlotContainer.Title != UIFacility_Storage(Screen).m_strEngineers
+		&& UIFacility_Storage(Screen).m_strEngineers != "")
+		Emit("kind=crewlabel" $ FLD_SEP $ "label=" $ UIFacility_Storage(Screen).m_strEngineers);
 
 	// Only UIFacility_CovertActions ever calls CreateCovertOpsStatus, so the pointer IS the test
 	// for "is the game showing this here". ⛔ Deliberately NOT gated on the panel's bIsVisible:

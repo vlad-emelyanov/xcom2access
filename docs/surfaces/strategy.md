@@ -175,6 +175,18 @@ times finer than the game does.
 ⛔ `gAnnounced` is a POINTER, not a bool: mission-start and mission-end briefings are different
 objects, so a changed pointer is exactly "a new briefing to read".
 
+## Mission blade
+
+- ⛔ **A locked blade says so FIRST.** The game draws the locked pair (`m_strLocked` over the
+  class's `m_strLockedHelp`, or the Avatar variant on the final Golden Path mission) after the
+  mission info, so a walk from the top reached it last and the opening lines read like a mission
+  that could be launched. `X2AccessMissionReader.LockedLine` tests the screen's own
+  `CanTakeMission()` and `PushHeader` emits the sentence straight after the blade record, so it is
+  the first line landed on. The classes that never drew a locked panel keep their old text.
+- ⛔ **A briefing line has no Enter, and a blind player cannot see that a buttons stop exists.** A
+  on a label used to be consumed silently. Now Enter moves to the first node with an activation,
+  announced, never activated: see `docs/graph-kernel.md`, Enter on a label.
+
 ## Skyranger-arrived prompt
 
 `UISkyrangerArrives`, pushed by `XComGameState_MissionSite.DestinationReached` the moment the
@@ -198,6 +210,11 @@ mission text and the buttons; `X2AccessSkyrangerReader` supplies every word. Bui
   recipe sends the key through `SendScreenCommand`, never a `Click()`. After launch the screen
   deliberately stays up (a comment in the source: closing it would flash the facility grid before
   the load), so the recipe holds until the stack is torn down for the mission.
+- ⛔ **The screen outlives its own words.** After `ConfirmMission` the screen stays up but is no
+  longer the top of the stack, so the companion (which resolves `GetCurrentScreen`) answered
+  nothing and the rebuild spoke "reader unavailable" between "Skyranger arrived" and the
+  briefing. `FetchSkyrangerArrivesWords` keeps the last good words for the same screen pointer;
+  the failure line is for a screen that never produced any.
 - ⛔ **A slash-star inside a companion LINE comment silently disables every backtick macro after
   it.** The macro preprocessor runs before the lexer and tracks block comments on its own, so
   `*Title/*Subtitle` in this reader's header opened a block it never saw closed, and the
@@ -487,6 +504,24 @@ the Wwise event, so the film plays silent and the screen reader is the only voic
   nowhere to go points at ITSELF — `KeyGraph::Move` treats `dest == node` as a wall, which is how a
   card's top and bottom stop without wrapping. Cards are ragged (a Reaper has one utility slot
   where a Grenadier has three), so Left/Right clamps to the neighbour's last control.
+- ⛔ **Position on a squad card is the SLOT's place in the squad.** The card context carries
+  "N of M" (`Vocab::Position(slot, cards)`), and the controls under it stamp none: the default
+  stamped each control's place among the card's own controls, so every soldier read "1 of 6" or
+  "1 of 5". An empty or locked card's single node reuses the heading words so the announcer's
+  duplicate rule folds them into one reading.
+- ⚠ The soldier PICKER that Select Unit opens is the personnel sheet (`UIPersonnel_SquadSelect`),
+  not a squad card: its status cell is the row's own status then mental state ("AVAILABLE Ready")
+  and the next cell the location ("ARMORY"). Those are the game's two stacked texts and its
+  location column, spoken in column order; no game string exists to reword them, so they stand.
+- ⛔ **The loadout's two lists number their rows from 0, so the row key carries the list.** One key
+  per index meant opening the locker (A) and closing it (B) never changed the focused identity and
+  the swap went unspoken. Row ids are `loadout/row/eq/N` and `loadout/row/lk/N`, and a swap clears
+  the cursor in `BuildArmoryLoadout` so the reconcile lands on the START node, the game's own
+  selected row of the list now in play, read in full.
+- The Engineering Bay with staff slots keeps the container's default STAFF title beside an engineer
+  count that only an icon explains ("STAFF: 8"). `X2AccessFacilityReader` emits `kind=crewlabel`
+  with `UIFacility_Storage.m_strEngineers`, the word the game uses for the same number when there
+  are no slots, and the room's crew line uses it.
 - The loadout screen exists for verbs a keyboard cannot reach at all: strip items, weapons and gear
   are dispatched from mouse handlers and controller trigger codes, and unequip is the row's X
   button.

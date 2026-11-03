@@ -195,8 +195,17 @@ public:
     /// Drop the cache so the next Get re-asks, whatever the key says.
     void Invalidate() { mWarm = false; }
 
+    /// Bumped by every InvalidateAll (Detach calls it), so a holder of words kept OUTSIDE the
+    /// cache can tell "a screen went away since I last looked" without a pointer compare.
+    static unsigned& Epoch()
+    {
+        static unsigned epoch = 0;
+        return epoch;
+    }
+
     static void InvalidateAll()
     {
+        Epoch()++;
         for (WireCache* cache : All())
             cache->Invalidate();
     }

@@ -32,6 +32,9 @@ class X2AccessMissionReader extends Object
 // Written by the entry point; read by native immediately after the ProcessEvent returns.
 var string NativeResult;
 
+// The locked sentence held for PushHeader to emit right after the blade record. Value type only.
+var string PendingLocked;
+
 // The wire format: records joined by REC_SEP, fields within a record by FLD_SEP, each field
 // key=value. PRINTABLE separators, matching every other companion reader's.
 const REC_SEP = "~|~";
@@ -57,10 +60,17 @@ function DescribeMissionBlade()
 	local UIMission Screen;
 
 	NativeResult = "";
+	PendingLocked = "";
 
 	Screen = UIMission(`SCREENSTACK.GetCurrentScreen());
 	if (Screen == none)
 		return;
+
+	// A locked blade says so FIRST, so it is the first line the player lands on; PushHeader
+	// emits it straight after the blade record. The game draws the same pair after the mission
+	// info (UIMission_AlienFacility.BuildMissionPanel), far below where a blind reader starts,
+	// and the locked button is the only way out.
+	PendingLocked = LockedLine(Screen);
 
 	switch (Screen.Class.Name)
 	{
@@ -185,10 +195,6 @@ private function DescribeAlienFacility(UIMission_AlienFacility Screen)
 	PushPair(Screen.m_strMissionObjective, Screen.GetObjectiveString());
 	PushLine(Screen.GetMissionDescString());
 	PushValuePair(Screen.m_strReward, Screen.GetMission().GetRewardAmountString());
-	if (!Screen.CanTakeMission())
-	{
-		PushPair(Screen.m_strLocked, Screen.m_strLockedHelp);
-	}
 }
 
 private function DescribeGoldenPath(UIMission_GoldenPath Screen)
@@ -199,15 +205,6 @@ private function DescribeGoldenPath(UIMission_GoldenPath Screen)
 	PushPair(Screen.GetObjectiveHeader(), Screen.GetObjectiveString());
 	PushLine(Screen.GetMissionDescString());
 	PushValuePair(Screen.m_strReward, Screen.GetMission().GetRewardAmountString());
-	if (!Screen.CanTakeMission())
-	{
-		// The game's own branch: the final mission is gated on the Avatar Project autopsy
-		// chain and says so with different words.
-		if (Screen.IsFinalMission())
-			PushPair(Screen.m_strAvatarLocked, Screen.m_strAvatarLockedHelp);
-		else
-			PushPair(Screen.m_strLocked, Screen.m_strLockedHelp);
-	}
 }
 
 private function DescribeGPIntelOptions(UIMission_GPIntelOptions Screen)
@@ -236,11 +233,6 @@ private function DescribeGPIntelOptions(UIMission_GPIntelOptions Screen)
 	}
 	PushPair(Screen.IntelAvailableLabel, string(Screen.GetAvailableIntel()));
 	PushPair(Screen.IntelTotalLabel, string(Screen.GetTotalIntelCost()));
-
-	if (!Screen.CanTakeMission())
-	{
-		PushPair(Screen.m_strLocked, Screen.m_strLockedHelp);
-	}
 }
 
 // ResOps / RescueSoldier / LostAndAbandoned share one Flash blade (XPACK_Alert_MissionBlades)
@@ -276,10 +268,6 @@ private function DescribeChosenStronghold(UIMission_ChosenStronghold Screen)
 	PushLine(Screen.GetOpName());
 	PushPair(Screen.m_strMissionObjective, Screen.GetObjectiveString());
 	PushLine(Screen.GetMissionDescString());
-	if (!Screen.CanTakeMission())
-	{
-		PushPair(Screen.m_strLocked, Screen.m_strLockedHelp);
-	}
 }
 
 private function DescribeChosenAvengerAssault(UIMission_ChosenAvengerAssault Screen)
@@ -299,10 +287,63 @@ private function DescribeGeneric(UIMission Screen)
 	PushLine(Screen.GetMissionDescString());
 	PushValuePair(Screen.m_strMissionDifficulty, Screen.GetDifficultyString());
 	PushValuePair(Screen.m_strReward, Screen.GetRewardString());
+}
+
+// The locked blade's sentence, from the screen's own CanTakeMission and its own strings. The
+// final Golden Path mission has different words (the Avatar autopsy chain); the generic branch
+// has no help string of its own, so only the heading is spoken there. Empty when not locked.
+private function string LockedLine(UIMission Screen)
+{
+	local string Line;
+
 	if (!Screen.CanTakeMission())
 	{
-		PushLine(Screen.m_strLocked);
+		Line = "";
+		switch (Screen.Class.Name)
+		{
+		case 'UIMission_AlienFacility':
+			class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strLocked);
+			class'X2AccessHelper'.static.AppendComma(Line, UIMission_AlienFacility(Screen).m_strLockedHelp);
+			break;
+		case 'UIMission_GoldenPath':
+			if (UIMission_GoldenPath(Screen).IsFinalMission())
+			{
+				class'X2AccessHelper'.static.AppendComma(Line, UIMission_GoldenPath(Screen).m_strAvatarLocked);
+				class'X2AccessHelper'.static.AppendComma(Line, UIMission_GoldenPath(Screen).m_strAvatarLockedHelp);
+			}
+			else
+			{
+				class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strLocked);
+				class'X2AccessHelper'.static.AppendComma(Line, UIMission_GoldenPath(Screen).m_strLockedHelp);
+			}
+			break;
+		case 'UIMission_GPIntelOptions':
+			class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strLocked);
+			class'X2AccessHelper'.static.AppendComma(Line, UIMission_GPIntelOptions(Screen).m_strLockedHelp);
+			break;
+		case 'UIMission_ChosenStronghold':
+			class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strLocked);
+			class'X2AccessHelper'.static.AppendComma(Line, UIMission_ChosenStronghold(Screen).m_strLockedHelp);
+			break;
+		case 'UIMission_Retaliation':
+		case 'UIMission_Council':
+		case 'UIMission_SupplyRaid':
+		case 'UIMission_LandedUFO':
+		case 'UIMission_GOps':
+		case 'UIMission_ResOps':
+		case 'UIMission_RescueSoldier':
+		case 'UIMission_LostAndAbandoned':
+		case 'UIMission_ChosenAmbush':
+		case 'UIMission_ChosenAvengerAssault':
+			// These classes never drew a locked panel; their text stays as before.
+			break;
+		default:
+			Line = Screen.m_strLocked;
+			break;
+		}
+		return Line;
 	}
+	return "";
 }
 
 // ---------------------------------------------------------------------------------------
@@ -508,6 +549,10 @@ private function PushHeader(string ClassName, string Title, string Region)
 	Rec $= FLD_SEP $ "title=" $ Title;
 	Rec $= FLD_SEP $ "region=" $ Region;
 	Push(Rec);
+
+	// The locked sentence, first among the lines (DescribeMissionBlade).
+	PushLine(PendingLocked);
+	PendingLocked = "";
 }
 
 // Blank lines are dropped here rather than at the recipe (the popup reader's rule): a localized
