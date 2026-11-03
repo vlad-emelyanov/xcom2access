@@ -523,6 +523,9 @@ struct CommodityView {
     /// meaning: its rows' bIsBad is CanEquipImplant saying no (a weaker implant of the same stat,
     /// or a psi implant on a non-psi soldier), not the price. The word changes with it.
     bool implants = false;
+    /// A UIInventory_LootRecovered, the post-mission receipt. Its rows buy nothing and its own
+    /// OnUnrealCommand closes the screen, so the recipe offers the nav help's Continue instead.
+    bool loot = false;
 };
 
 /// The commodity screen, when one is the CURRENT screen (topmost non-null stack entry, matching
