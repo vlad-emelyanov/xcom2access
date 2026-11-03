@@ -544,6 +544,40 @@ database and post-mission loot. (`UIBlackMarket_Sell` is NOT in the family despi
   Send the selected row through `UIList.OnChildMouseEvent(FXS_L_MOUSE_UP)` once, preserving
   `OnItemClicked` wrappers, eligibility and confirmation. A handled Enter does not prove an
   action ran. Source trace: `../armory-recon.md` §3; live validation remains in `../next-steps.md`.
+- ⛔ **The post-mission loot receipt has no row action, and a row that called itself a button was a
+  lie.** Live (controller, English): *"Archon Corpse, button"*, A and RB silent, only B advanced.
+  `UIInventory_LootRecovered` closes on ANY accept and its rows buy nothing, so the recipe now
+  makes the rows TEXT (`TextType`, no action, every recovered item with its count even when it is
+  one — the list IS the receipt) and adds a `continue` stop holding the nav help's Continue under
+  the game's own `m_strGenericContinue`. Enter on a row finds no action, so the Enter-jump rule
+  (`KeyGraph::MoveToFirstActivatable`) lands on Continue; RB and Tab reach it as the next stop; a
+  second Enter presses it. The action is `InvokeScreenVerb(CloseScreen)` — the very delegate
+  `UpdateNavHelp` hands the Continue button — not a synthetic Enter, so it does not depend on how
+  the screen's accept handler reads presses and releases per input mode. The section dividers
+  (`UIInventory_HeaderListItem`) are written straight to Flash and remain unspoken. Not yet heard
+  live; the old A-silent cause was not isolated offline.
+- **Build Items rows lead with what decides** (audit Tier 2 item 19): name, cost, then the time
+  or the game's own *Instant* word, then the *Built* count under the screen's own `m_strBuiltLabel`
+  (only when the row draws a count), then why it is red — the cost items the game drew red plus
+  `CommodityShortfall`, and the requirements still unmet, which `CanBuildItem` folds into the same
+  red. Every string is re-derived from the row's `ItemTemplate` in `AppendRowDetail`; the full
+  card stays its own stop.
+- ⛔ **A press confirms itself, for the whole family, at the recipe.** The screens disagree about
+  what a purchase does (Build Items stays open and refreshes, research closes, the market asks),
+  but all of them take resources. `RememberCommodityRow` stores the scaled cost's resource names and
+  the headquarters' holdings BEFORE the activation, `DescribeCommodityOutcome` reads them AFTER, and
+  a drop is the proof: *Built: X* (instant), *Added to the build queue: X* (`GetPointsToComplete`
+  above zero, the branch `ManufactureItem` takes) or *Done: X* elsewhere, then *N Supplies left*
+  under the game's own item names. The headquarters is asked rather than the resource strip,
+  which repaints a frame later, and the memory sits on the CDO because the screen may be gone. A
+  press that spent nothing says nothing unless the row was red or grey, when the row's reasons are
+  spoken instead (the game's own refusal is a sound); the updated row is echoed only after a
+  success.
+- **Disabled and red rows say why** on the whole picker family: a greyed row adds the requirement
+  still unmet (`GetStrategyReqString` / `GetTechReqString`, the game's text) or
+  `CommodityPurchased` when `IsItemPurchased`; a red one adds the red cost items.
+  Remaining gaps: free purchases cannot be proven by resources, so they confirm nothing; the
+  loot dividers; none of it heard live.
 - **Three stops**, in the screen's own order: the category strip (Build Items only — the clearest
   small case of *reachable but unspeakable*, since Left/Right already switch tabs while
   `CreateTabButton` calls `DisableNavigation()` on every button and `SetCategory` puts the new name
