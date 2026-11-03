@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -233,10 +234,18 @@ void DropPending(const char* why)
     std::string first;
     {
         std::lock_guard<std::mutex> lock(sMutex);
-        dropped = sPending.size();
-        if (!sPending.empty())
-            first = sPending.front().text;
-        sPending.clear();
+        // Only the finished fight's own STATE-derived combat lines go. An Alert (a final kill, the
+        // victory), a Focus or Aid read (a recipe's first line on the summary) and anything the
+        // game itself displayed (a flyover) stay queued and are spoken.
+        for (auto it = sPending.begin(); it != sPending.end();) {
+            if (it->channel == Channel::Combat && it->source == Source::State) {
+                if (first.empty())
+                    first = it->text;
+                ++dropped;
+                it = sPending.erase(it);
+            } else
+                ++it;
+        }
     }
 
     std::string held;
@@ -248,7 +257,10 @@ void DropPending(const char* why)
             size_t next = held.find(kEntrySep, pos);
             std::string entry = (next == std::string::npos) ? held.substr(pos)
                                                             : held.substr(pos, next - pos);
-            if (!entry.empty()) {
+            if (entry.size() > 1 && entry[0] == 'D') {
+                // The companion's overflow count (lines it had already refused): counted, no text.
+                dropped += static_cast<size_t>(atoi(entry.c_str() + 1));
+            } else if (!entry.empty()) {
                 if (first.empty())
                     first = entry.substr(1); // past the channel marker
                 ++dropped;

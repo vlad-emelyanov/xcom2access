@@ -118,9 +118,40 @@ function DrainNarration()
 // here must not silence the same ability's later damage handler.
 function ClearNarration()
 {
-	NativeResult = default.PendingText;
-	default.PendingText = "";
-	default.PendingCount = 0;
+	local array<string> Entries;
+	local string Kept;
+	local int i, KeptCount;
+
+	// Alert entries survive (a final kill or the victory line must not be lost); everything else
+	// is thrown away and handed back so native can log it. The overflow count rides along as a
+	// "D" entry, so both sides report one number.
+	NativeResult = "";
+	ParseStringIntoArray(default.PendingText, Entries, ENTRY_SEP, true);
+	for (i = 0; i < Entries.Length; i++)
+	{
+		if (Left(Entries[i], 1) == CHANNEL_ALERT)
+		{
+			if (Kept != "")
+				Kept = Kept $ ENTRY_SEP;
+			Kept = Kept $ Entries[i];
+			KeptCount++;
+		}
+		else
+		{
+			if (NativeResult != "")
+				NativeResult = NativeResult $ ENTRY_SEP;
+			NativeResult = NativeResult $ Entries[i];
+		}
+	}
+	if (default.DroppedCount > 0)
+	{
+		if (NativeResult != "")
+			NativeResult = NativeResult $ ENTRY_SEP;
+		NativeResult = NativeResult $ "D" $ string(default.DroppedCount);
+	}
+
+	default.PendingText = Kept;
+	default.PendingCount = KeptCount;
 	default.DroppedCount = 0;
 	class'X2AccessTacticalEvents'.static.ForgetAbilityRoots();
 }

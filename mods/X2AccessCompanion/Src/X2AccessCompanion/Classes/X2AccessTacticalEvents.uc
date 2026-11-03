@@ -50,6 +50,12 @@ class X2AccessTacticalEvents extends X2EventListener config(Game);
 // also forbids an initialiser: it starts empty each launch, and an empty set claims the first key.
 var config string NarratedDamageUnits;
 
+// The notice texts the transient poll has spoken lately: "stamp~:~text" entries joined by "~|~",
+// newest last, bounded by NOTICE_MEMO_MAX. A toast lives only about five seconds, while a melee or
+// cinematic block runs 10 to 14, so by block complete the toast is gone from the screen and only
+// this memo still says it was spoken (see NarrateDeath).
+var config string RecentNotices;
+
 // The spawn memo: ObjectIDs (pipe-wrapped like the damage set) of units the REINFORCEMENT line has
 // already named, so the reveal that follows the drop does not name them a second time. Cleared on
 // every turn handover — the drop and its reveal are one event chain inside one turn, and a memo
@@ -99,6 +105,9 @@ var config string NarratedAbilityRoots;
 
 // Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
 var config int MaxSeenHistoryIndex;
+
+const NOTICE_MEMO_MAX = 8;         // spoken notice texts remembered
+const NOTICE_ECHO_SECONDS = 20.0;  // how long a spoken notice still counts as said
 
 const DAMAGE_MEMO_MAX = 480; // longest damage memo kept, in characters
 
@@ -791,6 +800,8 @@ static function bool ClaimDamageNarration(int HistoryIndex, int UnitID)
 	if (Len(default.NarratedDamageUnits) > DAMAGE_MEMO_MAX)
 	{
 		At = InStr(Mid(default.NarratedDamageUnits, 1), "|");
+		Key = Left(default.NarratedDamageUnits, At + 2);
+		`log("X2Access: damage memo full - evicting oldest claim" @ Key, , 'X2Access');
 		default.NarratedDamageUnits = Mid(default.NarratedDamageUnits, At + 2);
 		if (Left(default.NarratedDamageUnits, 1) != "|")
 			default.NarratedDamageUnits = "|" $ default.NarratedDamageUnits;
@@ -968,7 +979,8 @@ static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Conte
 	{
 		FullNameText = class'X2AccessVocab'.static.FillS(
 			class'XComPresentationLayer'.default.m_strUnitDied, Unit.GetFullName());
-		if (NoticeShowing(DeathText) || NoticeShowing(FullNameText))
+		if (NoticeShowing(DeathText) || NoticeShowing(FullNameText)
+			|| NoticeRecentlySpoken(DeathText) || NoticeRecentlySpoken(FullNameText))
 		{
 			`log("X2Access: death line left to the game notice for unit" @ Unit.ObjectID, , 'X2Access');
 			if (!Unit.IsFriendlyToLocalPlayer())
@@ -986,6 +998,55 @@ static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Conte
 		class'X2AccessNarrator'.static.Combat(DeathText);
 		NarrateLootAvailable(Unit, GameState, bCheckCurrentLoot);
 	}
+}
+
+// The transient poll calls this for every notice text it speaks. Newest last, oldest dropped.
+static function RecordNoticeSpoken(string Text)
+{
+	local array<string> Entries;
+	local string Rebuilt;
+	local int i;
+
+	if (Text == "")
+		return;
+
+	ParseStringIntoArray(default.RecentNotices, Entries, "~|~", true);
+	Entries.AddItem(string(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds) $ "~:~" $ Text);
+	while (Entries.Length > NOTICE_MEMO_MAX)
+		Entries.Remove(0, 1);
+
+	for (i = 0; i < Entries.Length; i++)
+	{
+		if (Rebuilt != "")
+			Rebuilt = Rebuilt $ "~|~";
+		Rebuilt = Rebuilt $ Entries[i];
+	}
+	default.RecentNotices = Rebuilt;
+}
+
+// Was exactly this text spoken from a game notice within NOTICE_ECHO_SECONDS? A stamp from the
+// future belongs to an earlier level (real time restarts with each one) and counts for nothing.
+static function bool NoticeRecentlySpoken(string Text)
+{
+	local array<string> Entries;
+	local float Now, Stamp;
+	local int i, At;
+
+	if (Text == "" || default.RecentNotices == "")
+		return false;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	ParseStringIntoArray(default.RecentNotices, Entries, "~|~", true);
+	for (i = 0; i < Entries.Length; i++)
+	{
+		At = InStr(Entries[i], "~:~");
+		if (At < 0)
+			continue;
+		Stamp = float(Left(Entries[i], At));
+		if (Now >= Stamp && Now - Stamp <= NOTICE_ECHO_SECONDS && Mid(Entries[i], At + 3) == Text)
+			return true;
+	}
+	return false;
 }
 
 // Is the game itself showing exactly this text as a toast or banner right now? UIEventNotices retains
