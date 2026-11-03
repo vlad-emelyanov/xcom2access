@@ -1968,6 +1968,27 @@ bool IsTopmostScreen(void* screen)
     return IsTopStackScreenRaw(screen);
 }
 
+void StackSnapshot(const char* const* classNames, int count, void** found, void** top)
+{
+    for (int i = 0; i < count; i++)
+        found[i] = nullptr;
+    *top = nullptr;
+    void* screens[kMaxStackScreens] = {};
+    const int n = WalkStackRaw(screens, kMaxStackScreens);
+    for (int s = 0; s < n; s++) {
+        void* screen = screens[s];
+        if (!screen || !StackEntryLiveRaw(screen))
+            continue;
+        const bool guard = ObjectClassNamedRaw(screen, "UIMouseGuard", ClassMatch::Derived);
+        if (!*top && !guard)
+            *top = screen;
+        for (int i = 0; i < count; i++) {
+            if (!found[i] && ObjectClassNamedRaw(screen, classNames[i], ClassMatch::Derived))
+                found[i] = screen;
+        }
+    }
+}
+
 bool IsScreenOnStack(void* screen)
 {
     if (!screen)

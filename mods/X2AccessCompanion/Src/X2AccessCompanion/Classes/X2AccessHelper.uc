@@ -73,10 +73,16 @@ static function AppendComma(out string Result, string Part)
 // line; otherwise the two are joined as sentences.
 static function string JoinNameAndDescription(string Name, string Description)
 {
-	local string Result;
+	local string Result, Next;
 
+	// The prefix must end on a word boundary: "The Lost" opens "The Lost are..." but not
+	// "The Lostwithiel...".
 	if (Name != "" && Len(Description) >= Len(Name) && Left(Description, Len(Name)) ~= Name)
-		return Description;
+	{
+		Next = Mid(Description, Len(Name), 1);
+		if (Next == "" || InStr(" .,:;!?-", Next) != INDEX_NONE)
+			return Description;
+	}
 
 	Result = Name;
 	AppendPart(Result, Description);

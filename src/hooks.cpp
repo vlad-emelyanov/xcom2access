@@ -212,13 +212,18 @@ static void RegisterEventHandlers() {
         // narrative screen's row description ahead of its title; "Main menu. NEW GAME" ahead of
         // the recipe's own "Main menu"), and then the recipe's title and landing as well. The
         // recipe is the one voice for these screens. The listener still runs for its side effects.
+        // The main-menu listener also serves the DEVELOPER shell (UIShell, launched without
+        // -review), which no recipe covers; it is muted only while the UIFinalShell recipe's
+        // screen exists.
         static const char* const kRecipeCovered[]
-            = {"UIScreenListener_Difficulty", "UIScreenListener_MainMenu",
-                "UIScreenListener_NarrativeContent", "UIScreenListener_SoundtrackPicker"};
+            = {"UIScreenListener_Difficulty", "UIScreenListener_NarrativeContent",
+                "UIScreenListener_SoundtrackPicker"};
         for (const char* covered : kRecipeCovered) {
             if (GameUI::IsScreenKindOf(obj, covered))
                 return;
         }
+        if (GameUI::IsScreenKindOf(obj, "UIScreenListener_MainMenu") && GameUI::FindMainMenuShell())
+            return;
 
         std::string text = UE3Reflect::ReadStringProperty(obj, "AccessibilityData");
         if (!text.empty()) {

@@ -4192,6 +4192,9 @@ const std::vector<WireRecord>& FetchPromotionWords(const GameUI::PromotionView& 
         for (const GameUI::PromotionCell& cell : row.cells)
             signature = signature * 31 + (cell.visible ? 1 : 0);
     }
+    // The soldier is part of the key: CycleToSoldier rebuilds the same screen over the same row
+    // widgets, so the pointers and flags alone can match another soldier's tree.
+    signature = signature * 31 + view.unitId;
     return FetchWordsKeyedOnRows(gPromotionWords, view.screen, view.rows, signature);
 }
 

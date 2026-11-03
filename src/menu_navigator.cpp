@@ -267,36 +267,50 @@ std::string GeoscapeTitle()
 }
 
 struct ArrivalWatch {
-    void* (*Find)();
+    const char* className;
     std::string (*Title)();
     bool afterAvenger; // the Geoscape: coming back from the Avenger is an arrival too
     void* seen;        // the last instance announced
     bool armed;        // the screen has been away (not topmost) since the last announcement
 };
 ArrivalWatch gArrivals[] = {
-    {GameUI::FindAfterAction, AfterActionTitle, false, nullptr, true},
-    {GameUI::FindStrategyMapScreen, GeoscapeTitle, true, nullptr, true},
-    {GameUI::FindSoldierIntroCinematic, CinematicTitle, false, nullptr, true},
-    {GameUI::FindPhotobooth, PhotoboothTitle, false, nullptr, true},
+    {"UIAfterAction", AfterActionTitle, false, nullptr, true},
+    {"UIStrategyMap", GeoscapeTitle, true, nullptr, true},
+    {"UISoldierIntroCinematic", CinematicTitle, false, nullptr, true},
+    {"UIArmory_Photobooth", PhotoboothTitle, false, nullptr, true},
 };
+constexpr int kArrivalCount = sizeof(gArrivals) / sizeof(gArrivals[0]);
 bool gSawAvenger = false;
 
 void WatchArrivals()
 {
     if (Avenger::IsGridActive())
         gSawAvenger = true;
-    for (ArrivalWatch& w : gArrivals) {
-        void* screen = w.Find();
-        const bool top = screen && GameUI::IsTopmostScreen(screen);
-        if (!top) {
+
+    // One walk for all four. Identity comes from where the class sits on the stack at all: a
+    // screen a popup merely COVERS is still the same instance, so its title is not owed again
+    // when the popup closes; only an instance that has left the stack forgets itself.
+    const char* names[kArrivalCount];
+    void* found[kArrivalCount];
+    void* top = nullptr;
+    for (int i = 0; i < kArrivalCount; i++)
+        names[i] = gArrivals[i].className;
+    GameUI::StackSnapshot(names, kArrivalCount, found, &top);
+
+    for (int i = 0; i < kArrivalCount; i++) {
+        ArrivalWatch& w = gArrivals[i];
+        void* screen = found[i];
+        if (!screen) {
+            // Gone for good: a freed address may be handed to the next one, so the memory of this
+            // instance must not outlive it.
+            if (gTitleSpokenFor && gTitleSpokenFor == w.seen)
+                gTitleSpokenFor = nullptr;
+            w.seen = nullptr;
             w.armed = true;
-            if (!screen) {
-                // Gone for good: a freed address may be handed to the next one, so the memory of
-                // this instance must not outlive it.
-                if (gTitleSpokenFor && gTitleSpokenFor == w.seen)
-                    gTitleSpokenFor = nullptr;
-                w.seen = nullptr;
-            }
+            continue;
+        }
+        if (screen != top) {
+            w.armed = true;
             continue;
         }
         if (!w.armed)
