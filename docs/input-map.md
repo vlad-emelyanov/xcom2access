@@ -156,13 +156,32 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | A | Enter | Enter | Backspace: tile cursor move to (press twice) | the game's (confirm) | the game's |
 | Y | Space | Space | the game's (overwatch) | the game's | the game's |
 | X | Backspace | Backspace | the game's (reload) | the game's | the game's |
-| RB / LB | Tab / Shift+Tab | Tab / Shift+Tab | the game's (soldier) | the game's (cycle target) | the game's |
-| RT | PageDown | PageDown | the game's (ability menu) | the game's (cancel) | the game's |
-| LT | PageUp | PageUp | tap: Tab, enter the HUD layer | tap: Delete, re-announce shot | tap: Tab, enter the layer |
+| RB / LB | Tab / Shift+Tab | Tab / Shift+Tab | the game's (soldier); LT held: see below | the game's (cycle target) | the game's |
+| RT | PageDown | PageDown | the game's (ability menu); LT held: see below | the game's (cancel) | the game's |
+| LT | tap: PageUp (on release) | tap: PageUp (on release) | tap: Tab, enter the HUD layer | tap: Delete, re-announce shot | tap: Tab, enter the layer |
 | B | the game's | Escape (leave the HUD layer) | the game's | the game's (cancel) | the game's |
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | |
 | LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | |
+| LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | |
+| LT + LB | | | `I` squad brief, or the tutorial message re-read | | |
+| LT + RT | | | `;` selected-soldier readout | | |
+| LT + Back | Shift+`/` (`?`, context help) | same | same | same | same |
+
+⛔ **LT is a chord modifier in every layer now.** In Menu and Hud LT was a plain PageUp press; it is a
+tap (TapRelease) like the other layers, so PageUp fires on RELEASE unless a chord (LT + Back) fired while
+it was held, or any other input the mod acted on while LT was down (a stick, the D-pad, A). A tap is also dropped if the layer changes while LT is held. Cost: PageUp lands on the release edge, not the press. LT never repeated in those layers
+(`repeats` off), so nothing else changes. The Menu layer is live under `UIFinalShell` in mouse mode, so a pad held by a mouse-mode player gets
+the PageUp-on-release and LT + Back help there, and that help is keyboard-worded because the mode is mouse. In Targeting there is no `LT+RB` free-aim chord: the keyboard has no
+key that ENTERS free aim (it is entered by choosing a cursor-targeted ability), so none was invented;
+`/` aims at the scanner selection once free aim is active, and has no pad route there yet.
+
+⛔ **RT's hide mask is chord-aware.** A trigger used to be hidden from the game in a layer whenever any
+entry mapped it. It is now split like the buttons: `rtNoLt` / `rtLt`. In World the only RT entry is the
+LT + RT chord, so RT is hidden only while LT is held as a modifier (raw trigger plus not
+`sPassedLeftTrigger`), and RT alone still opens the game's ability menu. RT pressed before LT was passed
+to the game and stays the game's until released (`sPassedRightTrigger`), so it is no chord. In Menu and
+Hud RT is PageDown in both states and is hidden always.
 
 ⛔ **Y is not Dark Events on the Geoscape, and does nothing there.** The game's own
 `UIStrategyMap.OnUnrealCommand` opens the board on `FXS_BUTTON_Y`, but the Menu layer hides Y from
@@ -173,7 +192,9 @@ stop on a pad (`docs/surfaces/strategy.md`, the clock). In the tactical HUD laye
 retry as Left/Right when the move finds nothing (controller mode only; the stops are rows), and A
 on End Turn leaves the layer (`docs/surfaces/tactical.md`).
 
-Start, Back, L3 and R3 are the game's in every layer. LT is hidden from the game in every layer but
+Start, L3 and R3 are the game's in every layer, and so is Back unless LT is held (LT + Back is help).
+
+LT is hidden from the game in every layer but
 None; a chord's button is hidden only while LT is held. An LT tap is a press and release with no
 chord between: if a chord fired while LT was held, the release does nothing. A stick is zeroed
 where the layer maps it, so the game never steers with a stick the mod also reads.
@@ -396,7 +417,13 @@ target hotkeys (`UITacticalHUD.uc:432`). The dev harness answers what a key answ
 
 ## Help pages: a claim is not finished until `?` says it
 
-`?` speaks context help from `src/help_pages.cpp`, one `Help*` page per press (words on `X2AccessVocab`, INT and RUS). ⛔ **A new tactical, Avenger or Geoscape claim, or a changed gate, must be added to its context's help page in the same change**, checked against this file: a key the help does not name is a key a blind player cannot learn from the game, and a page naming a key the context no longer has is worse than silence. Contexts, most specific first: multiline text entry, hacking, a non-ambient recipe (Geoscape or menu), free aim, targeting with a target list, a focused HUD layer, tactical world (the tutorial swaps one page), the Geoscape, the Avenger grid. A context is computed from the same published flags the claims gate on, never from engine memory. The pages name keyboard keys only; the pad has its own table above.
+`?` speaks context help from `src/help_pages.cpp`, one `Help*` page per press (words on `X2AccessVocab`, INT and RUS). ⛔ **A new tactical, Avenger or Geoscape claim, or a changed gate, must be added to its context's help page in the same change**, checked against this file: a key the help does not name is a key a blind player cannot learn from the game, and a page naming a key the context no longer has is worse than silence. Contexts, most specific first: multiline text entry, hacking, a non-ambient recipe (Geoscape or menu), free aim, targeting with a target list, a focused HUD layer, tactical world (the tutorial swaps one page), the Geoscape, the Avenger grid. A context is computed from the same published flags the claims gate on, never from engine memory. In controller mode (`KeyboardGate::ControllerMode()`, a published flag) each page is worded in pad inputs instead (`HelpPad*` words, one per keyboard page, same order and page count); mouse mode keeps the keyboard wording.
+
+Pad help pages, source of each game-native claim (SrcOrig `XComGame/Classes/`, read, not yet live-verified):
+- `HelpPadText1` deliberately names keyboard keys: text entry needs a keyboard, and the keyboard stays on in controller mode.
+- `HelpPadHack1`: D-pad / left stick left and right choose the card, `UIHackingScreen.OnUnrealCommand` (`FXS_DPAD_LEFT/RIGHT`, `FXS_VIRTUAL_LSTICK_LEFT/RIGHT`).
+- `HelpPadAvenger1`: D-pad / left stick move between rooms, `UIFacilityGrid.OnUnrealCommand` (`FXS_DPAD_*`, `FXS_VIRTUAL_LSTICK_*`).
+- `HelpPadFree1`: D-pad left / right turn the camera while a cursor-targeted ability is active, `UITacticalHUD_AbilityContainer.OnUnrealCommand` (`YawCamera`); A confirms and B cancels there too (`GetBackButtonInputCode` -> `TargetingMethod.Canceled`). That the LEFT STICK moves the aim point is unverified, game-native (no SrcOrig handler found; it rides the 3D cursor in the controller's input).
 
 ## The strategy layer
 

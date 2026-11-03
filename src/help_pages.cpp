@@ -3,6 +3,7 @@
 #include "free_aim.h"
 #include "geo_scanner.h"
 #include "hacking_screen.h"
+#include "keyboard_gate.h"
 #include "log.h"
 #include "menu_navigator.h"
 #include "narrator.h"
@@ -44,11 +45,20 @@ enum class Context : uint8_t {
 };
 
 struct Pages {
-    const Vocab::Word* words;
+    const Vocab::Word* words;    // keyboard-worded pages (mouse mode)
+    const Vocab::Word* padWords; // the same pages worded for the pad (controller mode)
     size_t count;
 };
 
-#define PAGES(arr) Pages{arr, sizeof(arr) / sizeof(arr[0])}
+// The pad pages mirror the keyboard pages one for one, so the page counter is shared.
+template <size_t N, size_t M>
+Pages MakePages(const Vocab::Word (&words)[N], const Vocab::Word (&padWords)[M])
+{
+    static_assert(N == M, "a pad page for every keyboard page");
+    return Pages{words, padWords, N};
+}
+
+#define PAGES(arr, padArr) MakePages(arr, padArr)
 
 const Vocab::Word kMultilineText[] = {Vocab::HelpText1};
 const Vocab::Word kHacking[] = {Vocab::HelpHack1};
@@ -66,10 +76,26 @@ const Vocab::Word kAvengerGrid[] = {Vocab::HelpAvenger1};
 const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2};
 // Unread has no page of its own: it speaks Vocab::NavHelpUnavailable directly.
 
-constexpr Pages kContexts[] = {
-    PAGES(kMultilineText), PAGES(kHacking), PAGES(kFreeAim), PAGES(kTargeting),
-    PAGES(kTacticalHud), PAGES(kTacticalWorld), PAGES(kTutorialWorld), PAGES(kGeoscape),
-    PAGES(kAvengerGrid), PAGES(kMenu),
+// Controller mode: the same pages, worded in pad inputs (docs/input-map.md, the controller table).
+const Vocab::Word kPadMultilineText[] = {Vocab::HelpPadText1};
+const Vocab::Word kPadHacking[] = {Vocab::HelpPadHack1};
+const Vocab::Word kPadFreeAim[] = {Vocab::HelpPadFree1, Vocab::HelpPadFree2};
+const Vocab::Word kPadTargeting[] = {Vocab::HelpPadTarget1};
+const Vocab::Word kPadTacticalHud[] = {Vocab::HelpPadHud1, Vocab::HelpPadHud2};
+const Vocab::Word kPadTacticalWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
+    Vocab::HelpPadWorld3, Vocab::HelpPadWorld4, Vocab::HelpPadWorld5};
+const Vocab::Word kPadTutorialWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
+    Vocab::HelpPadWorld3, Vocab::HelpPadTutorial4, Vocab::HelpPadWorld5};
+const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2};
+const Vocab::Word kPadAvengerGrid[] = {Vocab::HelpPadAvenger1};
+const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2};
+
+const Pages kContexts[] = {
+    PAGES(kMultilineText, kPadMultilineText), PAGES(kHacking, kPadHacking),
+    PAGES(kFreeAim, kPadFreeAim), PAGES(kTargeting, kPadTargeting),
+    PAGES(kTacticalHud, kPadTacticalHud), PAGES(kTacticalWorld, kPadTacticalWorld),
+    PAGES(kTutorialWorld, kPadTutorialWorld), PAGES(kGeoscape, kPadGeoscape),
+    PAGES(kAvengerGrid, kPadAvengerGrid), PAGES(kMenu, kPadMenu),
 };
 constexpr size_t kPagedContextCount = sizeof(kContexts) / sizeof(kContexts[0]);
 static_assert(kPagedContextCount == static_cast<size_t>(Context::Unread),
@@ -130,7 +156,9 @@ void Speak()
     sLastMs = now;
     sHave = true;
 
-    std::string text = pages.words[sPage];
+    // The saved input mode picks the wording: KeyboardGate's published flag, never an engine read.
+    const bool pad = KeyboardGate::ControllerMode();
+    std::string text = (pad ? pages.padWords : pages.words)[sPage];
     if (text.empty()) {
         // Vocab::Lookup already logged the missing key; nothing compiled in to fall back on.
         LOG_WARN("HelpPages: context %d page %zu has no text", static_cast<int>(context), sPage);
