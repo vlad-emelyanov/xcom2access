@@ -57,6 +57,7 @@ var int PlantedMissionID;
 // commits. Stateless beyond the tile — no timeout; stepping the cursor clears it.
 var bool bMovePending;
 var TTile PendingMoveTile;
+var int PendingMoveUnitID;
 
 // The floor LEVEL the player last heard (or our own code last set), CursorFloorPoll's change
 // detector. -1 until the first observation. The game's m_iRequestedFloor is the truth; this
@@ -385,7 +386,8 @@ function CursorMoveTo()
 		}
 	}
 
-	if (!bMovePending || !SameTile(PendingMoveTile, Dest))
+	if (!bMovePending || !SameTile(PendingMoveTile, Dest)
+		|| PendingMoveUnitID != UnitState.ObjectID)
 	{
 		// First press: preview. The path is the one the pathing pawn already built for this
 		// cursor position, exactly what the game would run.
@@ -394,6 +396,7 @@ function CursorMoveTo()
 		AppendPart(NativeResult, Desc);
 		bMovePending = true;
 		PendingMoveTile = Dest;
+		PendingMoveUnitID = UnitState.ObjectID;
 		return;
 	}
 
