@@ -348,9 +348,32 @@ TEST(SupplyGlyphWithEmptyWordIsBareDigits)
     CHECK_EQ("-12", SpeakSupplyGlyph("-\xC2\xA7" "12", ""));
 }
 
+TEST(SupplyGlyphThousandsSeparators)
+{
+    CHECK_EQ("1,200 supplies", SpeakSupplyGlyph("\xC2\xA7" "1,200", "supplies"));
+    CHECK_EQ("1.200 supplies.", SpeakSupplyGlyph("\xC2\xA7" "1.200.", "supplies"));
+}
+
+TEST(SupplyGlyphSignAfterGlyph)
+{
+    CHECK_EQ("-12 supplies", SpeakSupplyGlyph("\xC2\xA7" "-12", "supplies"));
+    CHECK_EQ("+5 supplies", SpeakSupplyGlyph("\xC2\xA7" "+5", "supplies"));
+}
+
+TEST(SupplyGlyphSpaceBeforeDigits)
+{
+    CHECK_EQ("50 supplies", SpeakSupplyGlyph("\xC2\xA7 50", "supplies"));
+}
+
+TEST(SupplyGlyphAloneLeavesNoDoubleSpace)
+{
+    CHECK_EQ("a b", SpeakSupplyGlyph("a \xC2\xA7 b", "supplies"));
+    CHECK_EQ("a", SpeakSupplyGlyph("a\xC2\xA7", "supplies"));
+}
+
 TEST(SupplyGlyphLeavesOtherTextAlone)
 {
     CHECK_EQ("no sign here", SpeakSupplyGlyph("no sign here", "supplies"));
     CHECK_EQ("\xD0\x9F" "x", SpeakSupplyGlyph("\xD0\x9F" "x", "supplies"));
-    CHECK_EQ("a  b", SpeakSupplyGlyph("a \xC2\xA7 b", "supplies"));
+    CHECK_EQ("a b", SpeakSupplyGlyph("a \xC2\xA7 b", "supplies"));
 }

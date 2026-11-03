@@ -774,7 +774,7 @@ static function string BuildDamageLine(XComGameState_Unit Unit, XComGameStateCon
 	// A unit stops being visible the moment it dies, so IsNarratable is false for exactly the hit
 	// that killed it and the damage line vanished from every killing shot. The same parity rule as
 	// NarrateDeath: what the squad's own attack did is shown to the player whatever is still in sight.
-	if (!IsNarratable(Unit) && !KilledBySquad(Unit, Context))
+	if (!IsNarratable(Unit) && !(Unit.IsDead() && KilledBySquad(Unit, Context)))
 		return "";
 
 	// DamageResults accumulates across the whole mission, so "the last entry" is not necessarily

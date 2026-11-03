@@ -205,6 +205,8 @@ ResourceStripView ReadResourceStrip()
             break;
         }
     }
+    if (!suppliesWord.empty())
+        X2Access::Graph::SetSupplyWord(suppliesWord);
     for (ResourceEntry& e : v.entries) {
         const bool isSupplies = !suppliesWord.empty() && e.label == suppliesWord;
         e.value = X2Access::Graph::SpeakSupplyGlyph(e.value, isSupplies ? std::string() : suppliesWord);

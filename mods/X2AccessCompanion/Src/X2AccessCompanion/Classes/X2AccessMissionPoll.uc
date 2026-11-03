@@ -382,13 +382,15 @@ static function bool HoldFirstTurnSelection(XComGameState_Unit UnitState)
 {
 	local XComGameState_Player PlayerState;
 	local X2TacticalGameRuleset Rules;
-	local float Now;
+	local float Now, Started;
+
+	// Taken and cleared up front, so every early return false leaves no stale timestamp; only a
+	// continuing hold writes it back.
+	Started = default.FirstTurnHoldStart;
+	default.FirstTurnHoldStart = 0;
 
 	if (UnitState == none || UnitState.NumAllActionPoints() > 0)
-	{
-		default.FirstTurnHoldStart = 0;
 		return false;
-	}
 
 	PlayerState = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(UnitState.ControllingPlayer.ObjectID));
 	if (PlayerState == none || PlayerState.PlayerTurnCount > 1)
@@ -400,14 +402,15 @@ static function bool HoldFirstTurnSelection(XComGameState_Unit UnitState)
 		return false;
 
 	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
-	if (default.FirstTurnHoldStart == 0)
-		default.FirstTurnHoldStart = Now;
-	else if (Now - default.FirstTurnHoldStart > FIRST_TURN_HOLD_LIMIT)
+	if (Started == 0)
+		Started = Now;
+	else if (Now - Started > FIRST_TURN_HOLD_LIMIT)
 	{
 		`log("X2Access: first-turn selection hold expired; speaking with no action points", , 'X2Access');
 		return false;
 	}
 
+	default.FirstTurnHoldStart = Started;
 	return true;
 }
 

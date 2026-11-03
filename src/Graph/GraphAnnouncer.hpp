@@ -54,6 +54,12 @@ void AppendPhrase(std::string& sb, const std::string& part, std::string_view sep
 /// label already IS the word, so it is not said twice. A sign with no digits after it is dropped.
 std::string SpeakSupplyGlyph(const std::string& text, const std::string& word);
 
+/// The supplies noun LeafText uses for every glyph in node text. Published by the host from the
+/// game thread (the resource strip read) and never read from engine memory here; empty means bare
+/// digits.
+void SetSupplyWord(const std::string& word);
+const std::string& SupplyWord();
+
 /// Composes the spoken line for a focus change by diffing the old and new focus PATHS — each
 /// node's ancestor chain (GraphNode::Parent) plus the node itself, compared by identity. Newly-
 /// entered levels read outermost-first, then the landing control: "Difficulty settings, list,
