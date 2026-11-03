@@ -2812,7 +2812,8 @@ std::unique_ptr<GraphRender> BuildPopup()
             alertButtons.push_back(cancel);
             // The capture would have taken the same caption as a message line (it was not a
             // known button then); the button says it now.
-            lines.erase(std::remove(lines.begin(), lines.end(), cancel), lines.end());
+            if (!lines.empty() && lines.back() == cancel)
+                lines.pop_back();
         }
     }
 

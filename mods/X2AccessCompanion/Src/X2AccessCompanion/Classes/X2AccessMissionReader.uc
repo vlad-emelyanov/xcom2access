@@ -499,7 +499,7 @@ private function string GOpsCardText(UIMission_GOps Screen, int Idx, string Regi
 {
 	local XComGameState_MissionSite Mission;
 	local GeneratedMissionData MissionData;
-	local string Line;
+	local string Line, Difficulty;
 
 	if (RegionLabel == "" || Screen == none || Idx >= Screen.arrMissions.Length)
 		return RegionLabel;
@@ -514,10 +514,11 @@ private function string GOpsCardText(UIMission_GOps Screen, int Idx, string Regi
 	MissionData = class'UIUtilities_Strategy'.static.GetXComHQ().GetGeneratedMissionData(Mission.ObjectID);
 	class'X2AccessHelper'.static.AppendComma(Line, MissionData.BattleOpName);
 	class'X2AccessHelper'.static.AppendComma(Line, Mission.GetMissionObjectiveText());
-	if (Mission.GetMissionDifficultyLabel() != "")
+	Difficulty = Caps(Mission.GetMissionDifficultyLabel(true));
+	if (Difficulty != "")
 	{
 		class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strMissionDifficulty);
-		class'X2AccessHelper'.static.AppendComma(Line, Caps(Mission.GetMissionDifficultyLabel()));
+		class'X2AccessHelper'.static.AppendComma(Line, Difficulty);
 	}
 	if (Mission.GetRewardAmountString() != "")
 	{
@@ -528,6 +529,7 @@ private function string GOpsCardText(UIMission_GOps Screen, int Idx, string Regi
 	{
 		class'X2AccessHelper'.static.AppendComma(Line, Screen.m_strDarkEventLabel);
 		class'X2AccessHelper'.static.AppendComma(Line, Mission.GetDarkEvent().GetDisplayName());
+		class'X2AccessHelper'.static.AppendComma(Line, Mission.GetDarkEvent().GetPreMissionText());
 	}
 	return Line;
 }

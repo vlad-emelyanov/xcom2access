@@ -184,7 +184,6 @@ private function string AlertCancelLabel(UIAlert Alert)
 	case 'eAlert_ResourceCacheComplete':
 	case 'eAlert_HelpResHQGoods':
 	case 'eAlert_CovertActions':
-	case 'eAlert_LostAndAbandoned':
 	case 'eAlert_ResistanceOp':
 	case 'eAlert_RescueSoldier':
 	case 'eAlert_StrategyCardReceived':
