@@ -340,8 +340,9 @@ path-API survey, the field maps, screen lifetime — is `docs/engine-notes.md`.*
   instance" latches onto a corpse that passes every readiness test. Screen scans FILTER by the
   usability predicate (which must reject `bIsRemoved`), never pick by position; the durable fix is
   walking `UIScreenStack.Screens` (0x6C, index 0 = the top). GObjects scanning survives only for
-  screens the stack does not manage (`UIDialogueBox` is never pushed) and while the stack is being
-  rebuilt, and the first fallback per class is logged.
+  screens the stack does not manage and while the stack is being rebuilt. (`UIDialogueBox` IS
+  pushed: `AddDialog` pushes it once per class, so a dialog over a screen hides that screen from
+  a top-of-stack check), and the first fallback per class is logged.
 - **Topmost is not the same as reachable — and "gated" is not one question but two.** Exactly
   three things take the WHOLE UI away: the stack's `IsInputBlocked` and `ScreensVisible` flags and
   a full-screen movie (`XComEngine.IsAnyMoviePlaying`). `MenuNavigator::OnTick` detaches and

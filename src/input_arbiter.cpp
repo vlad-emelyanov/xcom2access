@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <array>
+#include <atomic>
 #include <mutex>
 #include <vector>
 
@@ -163,6 +164,9 @@ int FindClaim(uint8_t vk, uint8_t mods)
 // Liveness proof for the self-healing check below: bumped on every message we receive.
 uint64_t sProcMessages = 0;
 
+// Mouse button presses seen, recorded only (see MouseButtonDownCount).
+std::atomic<uint32_t> sMouseButtonDowns{0};
+
 LRESULT CALLBACK ArbiterProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     sProcMessages++;
@@ -283,6 +287,13 @@ LRESULT CALLBACK ArbiterProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         NotifyChar(static_cast<wchar_t>(wParam));
         break;
 
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN:
+        // Recorded only; the click goes on to the game untouched.
+        sMouseButtonDowns.fetch_add(1, std::memory_order_relaxed);
+        break;
+
     case WM_KILLFOCUS:
         // Releases will go to another window; drop the latches so a future unclaimed press
         // doesn't have its key-up eaten.
@@ -346,6 +357,11 @@ void RegisterClaim(Claim claim)
              claim.vk, claim.mods, claim.description ? claim.description : "",
              claim.passThrough ? " [pass-through]" : "");
     sClaims.push_back(std::move(claim));
+}
+
+uint32_t MouseButtonDownCount()
+{
+    return sMouseButtonDowns.load(std::memory_order_relaxed);
 }
 
 void RegisterObserver(Observer observer)

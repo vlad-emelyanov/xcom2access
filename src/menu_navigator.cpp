@@ -283,6 +283,35 @@ ArrivalWatch gArrivals[] = {
 constexpr int kArrivalCount = sizeof(gArrivals) / sizeof(gArrivals[0]);
 bool gSawAvenger = false;
 
+// A replaced Geoscape whose flight has not started YET. The flight's own UI state lands a poll or
+// more after the new instance reaches the top (the POI alert's FLY BACK TO <HQ> closed, the
+// replacement map came up still in its normal state, and "Geoscape" was spoken ahead of "Avenger
+// departing"), so the title is held for the whole grace: a flight inside it drops the title, and
+// otherwise it is spoken when the grace runs out. The tray recipe does not attach while the hold
+// stands (OnTick's probe waits), so the title still leads the landing and the recipe's own attach
+// skips the name. Comparison token only, never dereferenced.
+void* gDeferredGeoTitle = nullptr;
+uint64_t gDeferredGeoTitleMs = 0;
+constexpr uint64_t kFlightGraceMs = 1000;
+
+bool GeoscapeInFlight()
+{
+    const GameUI::GeoscapeGate g = GameUI::ReadGeoscapeGate();
+    if (!g.map)
+        return false;
+    const GameUI::GeoClock c = GameUI::ReadGeoClock(g.map);
+    return c.valid && c.flight;
+}
+
+void SpeakArrivalTitle(void* screen, const std::string& title)
+{
+    if (title.empty())
+        return;
+    TTS::Speak(title);
+    gTitleSpokenFor = screen;
+    LOG_INFO("MenuNavigator: arrival title for %p: %s", screen, title.c_str());
+}
+
 void WatchArrivals()
 {
     if (Avenger::IsGridActive())
@@ -297,6 +326,23 @@ void WatchArrivals()
     for (int i = 0; i < kArrivalCount; i++)
         names[i] = gArrivals[i].className;
     GameUI::StackSnapshot(names, kArrivalCount, found, &top);
+
+    if (gDeferredGeoTitle) {
+        void* map = nullptr;
+        for (int i = 0; i < kArrivalCount; i++)
+            if (gArrivals[i].Title == GeoscapeTitle)
+                map = found[i];
+        if (map != gDeferredGeoTitle || map != top) {
+            // Gone or covered before the grace ran out: whatever replaced it speaks for itself.
+            gDeferredGeoTitle = nullptr;
+        } else if (GeoscapeInFlight()) {
+            LOG_INFO("MenuNavigator: replaced geoscape %p began a flight - not an arrival", map);
+            gDeferredGeoTitle = nullptr;
+        } else if (GetTickCount64() - gDeferredGeoTitleMs >= kFlightGraceMs) {
+            gDeferredGeoTitle = nullptr;
+            SpeakArrivalTitle(map, GeoscapeTitle());
+        }
+    }
 
     for (int i = 0; i < kArrivalCount; i++) {
         ArrivalWatch& w = gArrivals[i];
@@ -328,31 +374,28 @@ void WatchArrivals()
         // grid was the current screen since the last announcement.
         // Suppressed ONLY while the map is in flight (its clock state, read from the current map);
         // in every other case a replaced instance is announced as before.
-        bool inFlight = false;
-        if (fresh && w.afterAvenger && w.seen && !returned) {
-            const GameUI::GeoscapeGate g = GameUI::ReadGeoscapeGate();
-            if (g.map) {
-                const GameUI::GeoClock c = GameUI::ReadGeoClock(g.map);
-                inFlight = c.valid && c.flight;
-            }
-        }
-        const bool replaced = inFlight;
+        // A replaced instance not yet in flight may be a flight a poll from starting, so its
+        // title waits out the grace above instead of being spoken now.
+        const bool replacedInPlace = fresh && w.afterAvenger && w.seen && !returned;
+        const bool inFlight = replacedInPlace && GeoscapeInFlight();
         w.seen = screen;
         if (w.afterAvenger)
             gSawAvenger = false;
-        if (replaced) {
+        if (inFlight) {
             LOG_INFO("MenuNavigator: %s instance replaced in place (%p) - not an arrival",
+                w.className, screen);
+            continue;
+        }
+        if (replacedInPlace) {
+            gDeferredGeoTitle = screen;
+            gDeferredGeoTitleMs = GetTickCount64();
+            LOG_INFO("MenuNavigator: %s instance replaced in place (%p) - title held for a flight",
                 w.className, screen);
             continue;
         }
         if (!fresh && !returned)
             continue;
-        const std::string title = w.Title();
-        if (title.empty())
-            continue;
-        TTS::Speak(title);
-        gTitleSpokenFor = screen;
-        LOG_INFO("MenuNavigator: arrival title for %p: %s", screen, title.c_str());
+        SpeakArrivalTitle(screen, w.Title());
     }
 }
 
@@ -912,6 +955,9 @@ void OnArrow(GraphDir dir)
 {
     if (!gGraph)
         return;
+    // Any tray input hands A back to the tray, moved or not: an arrow at the edge is still the
+    // player turning to the tray, and A must always have a way back to it.
+    GeoScanner::DisarmRing();
     // Spec §7.2 evaluation order: a focused adjustable control adjusts on Left/Right before
     // any navigation (settings sliders, spinners, dropdowns).
     if (dir == GraphDir::Left || dir == GraphDir::Right) {
@@ -968,6 +1014,7 @@ void OnEdgeJump(GraphDir dir)
 {
     if (!gGraph)
         return;
+    GeoScanner::DisarmRing(); // a tray input, moved or not
     MoveResult r = gGraph->MoveToEdge(dir);
     if (r.Moved) {
         WriteBackFocus(r.To);
@@ -981,6 +1028,7 @@ void OnStop(int dir)
 {
     if (!gGraph)
         return;
+    GeoScanner::DisarmRing(); // a tray input, moved or not
     MoveResult r = gGraph->MoveStop(dir, /*wrap*/ true);
     if (r.Moved) {
         WriteBackFocus(r.To);
@@ -1324,6 +1372,14 @@ void OnTick()
         }
 
         if (!gAttached) {
+            // A held Geoscape title (WatchArrivals, earlier this tick, has already dropped it if
+            // the map is gone or covered): attach nothing until it is spoken or dropped, so the
+            // title cannot land after the tray's landing line. Bounded by kFlightGraceMs.
+            if (gDeferredGeoTitle) {
+                gPending = nullptr;
+                gSettle = 0;
+                return;
+            }
             const Recipe* found = nullptr;
             void* screen = nullptr;
             for (const Recipe* recipe : kRecipes) {

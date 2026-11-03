@@ -7,6 +7,7 @@
 #include "recipes/recipes.h"
 
 #include "game_ui.h"
+#include "keyboard_gate.h"
 #include "log.h"
 #include "objective_reader.h"
 #include "tts.h"
@@ -2833,6 +2834,17 @@ bool AddAvengerObjectiveStops(GraphBuilder& b)
 // The row of buttons along the bottom: the hologlobe (digit 1) and the category buttons
 // (digits 2-6). Walked with Left/Right, as they are drawn. Each node teaches its digit, because
 // that digit is the game's own keyboard path and works from the grid and inside rooms.
+//
+// ⛔ Keyboard and mouse only. The digits are FXS_KEY_1..6, keys a pad does not have, and the pad's
+// own routes (Y for the hologlobe through the nav help, the bumpers then A for a room in
+// UIAvengerShortcuts.OnUnrealCommand) are spent on Space and Tab while one of our layers holds
+// the pad. So in controller mode the hint is dropped rather than reworded; A on the node is the
+// pad's way in. Asked at announce time, because the player can switch modes under the render.
+std::string ShortcutHint(const std::string& digit)
+{
+    return KeyboardGate::ControllerMode() ? std::string() : std::string(Vocab::AbilityHotkey(digit));
+}
+
 bool AddShortcutStop(GraphBuilder& b)
 {
     const GameUI::ShortcutBarView bar = GameUI::ReadShortcutBar();
@@ -2850,8 +2862,8 @@ bool AddShortcutStop(GraphBuilder& b)
             bar.geoscapeLabel.empty() ? std::string(Vocab::GeoscapeButtonFallback())
                                       : bar.geoscapeLabel));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-        vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::AbilityHotkey("1")));
-        vt.Announcements.back().Kind = AnnouncementKinds::Value;
+        vt.Announcements.emplace_back([]() { return ShortcutHint("1"); }, /*live*/ false,
+            AnnouncementKinds::Value);
         vt.OnActivate = []() {
             // Re-read at activation: the handler runs from the input drain, a frame or more
             // after this render. HotlinkToGeoscape refuses by itself when the bridge is
@@ -2874,8 +2886,8 @@ bool AddShortcutStop(GraphBuilder& b)
         vt.Announcements.emplace_back(NodeAnnouncement::Static(c.label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
         vt.Announcements.emplace_back(
-            NodeAnnouncement::Static(Vocab::AbilityHotkey(std::to_string(c.index + 2))));
-        vt.Announcements.back().Kind = AnnouncementKinds::Value;
+            [digit = std::to_string(c.index + 2)]() { return ShortcutHint(digit); },
+            /*live*/ false, AnnouncementKinds::Value);
         if (c.alert) {
             // bAlert is FacilityState.NeedsAttention() — the "!" badge on the button.
             vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Attention));
