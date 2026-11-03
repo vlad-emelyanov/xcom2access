@@ -201,11 +201,25 @@ function CursorFloorPoll()
 	local XCom3DCursor Cursor;
 	local XComWorldData WorldData;
 	local TTile Target;
+	local int Control;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
 		return;
 	if (Cursor.m_iRequestedFloor == LastSpokenFloor)
+		return;
+	// The game re-floors the camera under the AI's visualization (measured: "Floor 0 of 2" spoken
+	// mid enemy turn with no key pressed). Nothing the player did, so nothing to say and nothing to
+	// re-land: adopt the level silently. Our own moves adopt LastSpokenFloor themselves, so this gate
+	// costs a player-caused readout nothing. In the XCom unit-actions phase with the visualizer only
+	// busy, return WITHOUT adopting so the change is spoken once it goes idle.
+	Control = PlayerControl();
+	if (Control == 0)
+	{
+		LastSpokenFloor = Cursor.m_iRequestedFloor;
+		return;
+	}
+	if (Control == 1)
 		return;
 	if (LastSpokenFloor < 0 || !bPlanted || PlantedMissionID != CurrentMissionID())
 	{
@@ -221,6 +235,25 @@ function CursorFloorPoll()
 	SetCursorTile(Cursor, WorldData, Target);
 	AppendPart(NativeResult, DescribeIndoor(WorldData, Target, false));
 	AppendPart(NativeResult, DescribeTile(Target, false));
+}
+
+// 0 = not an XCom unit-actions turn (nothing the player did), 1 = it is, but the visualizer is
+// busy (wait), 2 = the player is in control.
+private function int PlayerControl()
+{
+	local X2TacticalGameRuleset Rules;
+	local XComGameState_Player ActionPlayer;
+
+	Rules = `TACTICALRULES;
+	if (Rules == none || Rules.GetStateName() != 'TurnPhase_UnitActions')
+		return 0;
+	ActionPlayer = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(
+		Rules.GetCachedUnitActionPlayerRef().ObjectID));
+	if (ActionPlayer == none || ActionPlayer.GetTeam() != eTeam_XCom)
+		return 0;
+	if (class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return 1;
+	return 2;
 }
 
 // Recenter the cursor on the active unit and read its tile.

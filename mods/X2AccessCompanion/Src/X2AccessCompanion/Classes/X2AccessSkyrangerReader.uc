@@ -56,7 +56,9 @@ function DescribeSkyrangerArrives()
 
 	NativeResult = "";
 
-	Screen = UISkyrangerArrives(`SCREENSTACK.GetCurrentScreen());
+	// Found anywhere on the stack: the screen stays up under the mission briefing that follows
+	// it, where the current screen is no longer this one.
+	Screen = UISkyrangerArrives(`SCREENSTACK.GetFirstInstanceOf(class'UISkyrangerArrives'));
 	if (Screen == none)
 		return;
 
