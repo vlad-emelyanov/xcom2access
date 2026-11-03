@@ -453,6 +453,17 @@ inline constexpr Word CommodityOwned{"CommodityOwned"};
 /// off the colour (the `short` field) and this trails them as a line of their own, after the
 /// full cost. The row's bIsBad says the item is unaffordable; this says why.
 inline constexpr Word CommodityShortfall{"CommodityShortfall"};
+/// What a commodity purchase did, spoken after the press because the screen only changes numbers.
+/// Built and Queued are the Build Items pair (ManufactureItem builds an instant item at once and
+/// queues the rest); Done is every other screen of the family, whose confirm verb differs per
+/// screen and has no past tense of the game's own. Left trails the resources the cost touched.
+/// Each of the first three takes the item name.
+inline constexpr Word CommodityBuilt{"CommodityBuilt"};
+inline constexpr Word CommodityQueued{"CommodityQueued"};
+inline constexpr Word CommodityDone{"CommodityDone"};
+inline constexpr Word CommodityLeft{"CommodityLeft"};
+/// The disabled reason of a row IsItemPurchased greys: the game draws it grey and says no word.
+inline constexpr Word CommodityPurchased{"CommodityPurchased"};
 /// The PCS picker's bIsBad (UIInventory_Implants.CanEquipImplant): the same red as the price
 /// tint elsewhere in the family, meaning a weaker implant of a stat already boosted, or a psi
 /// implant on a soldier who is not a psi operative. The game states neither in words.
