@@ -101,6 +101,7 @@ function PollTargeting()
 	local StateObjectReference TargetRef;
 	local int TargetIndex;
 	local string Result;
+	local bool bEnteringAim;
 
 	NativeResult = "";
 	NativeState = "";
@@ -164,9 +165,10 @@ function PollTargeting()
 	// decision next to the data is what stops a regenerated SDK from silently breaking it.
 	if (CursorMethod(HUD) != none)
 	{
+		bEnteringAim = !bWasFreeAim;
 		bWasFreeAim = true;
 		NativeState = "freeaim";
-		NativeResult = PollFreeAim(HUD, Action, AbilityState);
+		NativeResult = PollFreeAim(HUD, Action, AbilityState, bEnteringAim);
 		return;
 	}
 
@@ -245,6 +247,31 @@ function AnnounceShot()
 	LastAbilityID = Action.AbilityObjectRef.ObjectID;
 	LastTargetID = TargetRef.ObjectID;
 	NativeResult = Result;
+}
+
+// The current target's line, asked by native after a target-cycle press (a bumper) that the poll
+// answered with nothing: the change was not seen, or the ring has one target and the press moved
+// nowhere. Either way the press is answered with the target the reticle is on. Empty in free aim,
+// where there is no target list, and while the shot HUD is down.
+function AnnounceTarget()
+{
+	local UITacticalHUD HUD;
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+	local StateObjectReference TargetRef;
+	local int TargetIndex;
+
+	NativeResult = "";
+
+	HUD = GetTacticalHUD();
+	if (HUD == none || !HUD.m_isMenuRaised || CursorMethod(HUD) != none)
+		return;
+	if (!ResolveShot(HUD, Action, AbilityState, TargetRef, TargetIndex))
+		return;
+
+	LastAbilityID = Action.AbilityObjectRef.ObjectID;
+	LastTargetID = TargetRef.ObjectID;
+	NativeResult = DescribeTarget(HUD, Action, AbilityState, TargetRef, TargetIndex, false);
 }
 
 // The full to-hit breakdown on demand (H) — every ShotModifierInfo the shot wings would list,
@@ -378,6 +405,20 @@ private function bool ResolveShot(UITacticalHUD HUD, out AvailableAction Action,
 		TargetIndex = Max(Method.GetTargetIndex(), 0);
 	if (TargetIndex < Action.AvailableTargets.Length)
 		TargetRef = Action.AvailableTargets[TargetIndex].PrimaryTarget;
+
+	// The RETICLE's target, read off the method's OWN list. The method indexes the copy of the
+	// action it was initialised with, and the bar's copy (GetSelectedAction) is rebuilt by the
+	// HUD's own refreshes, so the two lists need not agree in order: an index read against the
+	// bar's copy could keep naming the first target while the bumpers walked the method's list,
+	// and a standard shot's target change spoke nothing (live 2026-11-03). Index, target and count
+	// all come from that one list, so "N of M" can never name a position past its own end.
+	if (Method != none && Method.Action.AbilityObjectRef.ObjectID == Action.AbilityObjectRef.ObjectID
+		&& Method.Action.AvailableTargets.Length > 0)
+	{
+		Action.AvailableTargets = Method.Action.AvailableTargets;
+		TargetIndex = Clamp(Method.GetTargetIndex(), 0, Action.AvailableTargets.Length - 1);
+		TargetRef = Action.AvailableTargets[TargetIndex].PrimaryTarget;
+	}
 
 	return true;
 }
@@ -1581,13 +1622,53 @@ function FreeAimSettle(int Commit)
 
 // The free-aim half of PollTargeting. Announces a newly raised cursor ability, then stays quiet
 // unless the ability would not actually land where the player aimed it.
+//
+// bEntering: this poll is the first in free aim since the shot HUD was raised or the aim dropped.
+// With a controller the FIRST A on a grenade only selects it (the shot panel, already spoken by
+// the target-list branch under the same ability ID) and the SECOND A starts the aim
+// (AbilityRequiresTargetingActivation), so the ability-changed test alone left that press silent
+// (live 2026-11-03). Entering speaks the ability and where the game put the aim point.
 private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
-	XComGameState_Ability AbilityState)
+	XComGameState_Ability AbilityState, bool bEntering)
 {
 	local X2TargetingMethod Method;
-	local TTile Landing, Home;
+	local TTile Landing, Home, Tile;
 	local XComGameState_Unit Shooter;
+	local XCom3DCursor Cursor;
+	local XComWorldData WorldData;
+	local UITacticalHUD AimHUD;
+	local XComGameState_Ability AimAbility;
+	local vector Pos;
 	local string Result;
+
+	if (Action.AbilityObjectRef.ObjectID == LastAbilityID && bEntering)
+	{
+		LastTargetID = 0;
+		ResetAim();
+		// Mouse and keyboard: selecting a cursor ability raises the aim at once, so the same ID
+		// here can only be a poll that caught the HUD a frame before the method came up, and the
+		// target-list branch has just spoken the ability; saying it again doubled the line. Stay
+		// quiet, as before. Controller: the left stick drives the game's own cursor, and its tile
+		// is the first aim point, adopted the way FreeAimSettle adopts a settled one.
+		if (HUD.Movie != none && HUD.Movie.IsMouseActive())
+			return "";
+		Result = DescribeAbility(HUD, Action, AbilityState);
+		if (!GetAimContext(AimHUD, Method, AimAbility, Shooter, Cursor, WorldData))
+			return Result;
+		Pos = Cursor.GetCursorFeetLocation();
+		Tile = WorldData.GetTileCoordinatesFromPosition(Pos);
+		bAimPlanted = true;
+		AimAbilityID = AimAbility.ObjectID;
+		AimX = Tile.X;
+		AimY = Tile.Y;
+		AimZ = Tile.Z;
+		SeenX = Tile.X;
+		SeenY = Tile.Y;
+		SeenZ = Tile.Z;
+		AppendPart(Result, class'X2AccessVocab'.default.Aiming
+			@ DescribeAim(AimAbility, Shooter, Method, Tile, false));
+		return Result;
+	}
 
 	if (Action.AbilityObjectRef.ObjectID != LastAbilityID)
 	{
@@ -1646,8 +1727,14 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	LastLandX = Landing.X;
 	LastLandY = Landing.Y;
 	Home = Shooter.TileLocation;
-	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands,
-		class'X2AccessTileReader'.static.OffsetWords(Home, Landing));
+	// A throw that comes down on the shooter's own column has no offset to name, and the template
+	// with an empty part read "Blocked, lands " (live 2026-11-03): that case has its own line.
+	if (Landing.X == Home.X && Landing.Y == Home.Y)
+		return class'X2AccessVocab'.default.BlockedLandsOwnTile;
+	Result = class'X2AccessTileReader'.static.OffsetWords(Home, Landing);
+	if (Result == "")
+		return "";
+	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands, Result);
 }
 
 // The live targeting method, but only when it is one that resolves its aim point from the 3D

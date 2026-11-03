@@ -445,7 +445,8 @@ var localized string Hacked;
 var localized string HasLoot;
 
 var localized string Loot;
-var localized string LootAvailable;
+var localized string LootAvailableExpires;
+var localized string AutoLootNote;
 var localized string LootFrom;
 var localized string PsiLoot;
 var localized string LootExpires;
@@ -526,6 +527,7 @@ var localized string TargetHealth;
 var localized string TargetShield;
 var localized string TargetArmor;
 var localized string BlockedLands;
+var localized string BlockedLandsOwnTile;
 var localized string AbilityAtTarget;
 var localized string DamageDealt;
 var localized string ShieldAbsorbs;
@@ -783,6 +785,22 @@ var localized string CountVisible;
 var localized string TilesAcross_One;
 var localized string TilesAcross_Few;
 var localized string TilesAcross_Many;
+// The noise indicator (X2Action_NoiseIndicator): the arrow a concealed squad is shown toward
+// unseen movement. Direction words are the Geo* compass set; the distance only while the arrow is
+// shorter than its cap, because past it the drawn length says nothing more.
+var localized string NoiseHeard;
+var localized string NoiseHeardNear;
+var localized string NoiseFromNorth;
+var localized string NoiseFromSouth;
+var localized string NoiseFromEast;
+var localized string NoiseFromWest;
+var localized string NoiseFromNortheast;
+var localized string NoiseFromNorthwest;
+var localized string NoiseFromSoutheast;
+var localized string NoiseFromSouthwest;
+var localized string NoiseTiles_One;
+var localized string NoiseTiles_Few;
+var localized string NoiseTiles_Many;
 var localized string TilesWide_One;
 var localized string TilesWide_Few;
 var localized string TilesWide_Many;

@@ -202,6 +202,15 @@ private function PollEventNotices()
 			class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Label, " ");
 		class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Value, " ");
 
+		// The auto-loot toast, "(1) Viper Corpse dropped." (XComGameState_Unit.VisualizeAutoLoot,
+		// XComPresentationLayer.m_strAutoLoot), reads to a blind player as something lying on the
+		// ground to fetch; it is the item going straight into the mission's haul, with nothing
+		// to pick up. A sighted player tells the two apart by the yellow loot ring a real drop
+		// draws and this does not, so the toast says so (live 2026-11-03).
+		if (MatchesTemplate(Notices.Notices[i].DisplayString,
+			class'XComPresentationLayer'.default.m_strAutoLoot))
+			class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessVocab'.default.AutoLootNote);
+
 		Current.AddItem(Line);
 		if (LastNotices.Find(Line) == INDEX_NONE)
 		{
@@ -214,6 +223,54 @@ private function PollEventNotices()
 	}
 
 	LastNotices = Current;
+}
+
+// Does Text read as Template with its XGParam tags filled in? Every literal stretch between the
+// tags must appear in order, the first at the start and the last at the end. A template with no
+// literal text at all matches nothing.
+private function bool MatchesTemplate(string Text, string Template)
+{
+	local array<string> Parts;
+	local string Rest, Piece;
+	local int At, EndAt, i, Pos;
+
+	if (Text == "" || Template == "")
+		return false;
+
+	Rest = Template;
+	while (Rest != "")
+	{
+		At = InStr(Rest, "<");
+		if (At == INDEX_NONE)
+		{
+			Parts.AddItem(Rest);
+			break;
+		}
+		Parts.AddItem(Left(Rest, At));
+		EndAt = InStr(Mid(Rest, At), ">");
+		if (EndAt == INDEX_NONE)
+			return false;
+		Rest = Mid(Rest, At + EndAt + 1);
+		if (Rest == "")
+			Parts.AddItem("");
+	}
+
+	Pos = 0;
+	for (i = 0; i < Parts.Length; i++)
+	{
+		Piece = Parts[i];
+		if (Piece == "")
+			continue;
+		At = InStr(Mid(Text, Pos), Piece);
+		if (At == INDEX_NONE)
+			return false;
+		if (i == 0 && At != 0)
+			return false;
+		Pos += At + Len(Piece);
+		if (i == Parts.Length - 1 && Pos != Len(Text))
+			return false;
+	}
+	return Pos > 0;
 }
 
 // Does Hay contain Needle as whole word(s), ignoring case? A neighbour that is a letter or digit
