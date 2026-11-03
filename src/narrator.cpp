@@ -8,6 +8,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -224,13 +225,57 @@ void OnTick()
     Flush();
 }
 
-void DropPending()
+void DropPending(const char* why)
 {
+    // Loud by rule: a discarded line reads to a blind player as "nothing happened". Count what is
+    // thrown away on BOTH sides of the bridge and name the first line, so a lost action line shows
+    // up in the log with its text. The companion hands back what it was holding.
+    size_t dropped = 0;
+    std::string first;
     {
         std::lock_guard<std::mutex> lock(sMutex);
-        sPending.clear();
+        // Only the finished fight's own STATE-derived combat lines go. An Alert (a final kill, the
+        // victory), a Focus or Aid read (a recipe's first line on the summary) and anything the
+        // game itself displayed (a flyover) stay queued and are spoken.
+        for (auto it = sPending.begin(); it != sPending.end();) {
+            if (it->channel == Channel::Combat && it->source == Source::State) {
+                if (first.empty())
+                    first = it->text;
+                ++dropped;
+                it = sPending.erase(it);
+            } else
+                ++it;
+        }
     }
-    (void)GameUI::CallCompanion(kNarratorClass, "ClearNarration", nullptr, nullptr);
+
+    std::string held;
+    (void)GameUI::CallCompanion(kNarratorClass, "ClearNarration", nullptr, &held);
+    if (!held.empty()) {
+        const size_t sepLen = strlen(kEntrySep);
+        size_t pos = 0;
+        while (true) {
+            size_t next = held.find(kEntrySep, pos);
+            std::string entry = (next == std::string::npos) ? held.substr(pos)
+                                                            : held.substr(pos, next - pos);
+            if (entry.size() > 1 && entry[0] == 'D') {
+                // The companion's overflow count (lines it had already refused): counted, no text.
+                dropped += static_cast<size_t>(atoi(entry.c_str() + 1));
+            } else if (!entry.empty()) {
+                if (first.empty())
+                    first = entry.substr(1); // past the channel marker
+                ++dropped;
+            }
+            if (next == std::string::npos)
+                break;
+            pos = next + sepLen;
+        }
+    }
+
+    if (dropped)
+        LOG_WARN("Narrator: dropped %zu unspoken line(s) on %s, first \"%s\"", dropped,
+            why ? why : "a context change", first.c_str());
+    else
+        LOG_INFO("Narrator: nothing pending to drop on %s", why ? why : "a context change");
 }
 
 std::vector<Line> History(size_t maxLines)

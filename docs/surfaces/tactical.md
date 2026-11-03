@@ -1323,6 +1323,21 @@ the listener set does not work if any one of them is undone.
     keeps it compatible with the narrator's no-text-dedup rule, since two ADVENT Troopers differ by
     ObjectID where their words do not. The replay narrator needs no such guard: it visits each unit
     of a frame once by construction.
+  - **Damage rides BOTH windows; death rides Completed; the memo is a bounded SET.** A melee or
+    cinematic block runs 10-14 s (live 2026-11-03: Slash at 01:08:40, its damage at 01:08:55), so
+    damage only at Completed read as "no damage" and came after the game's own kill toast. The
+    Started pass speaks it behind the action line (`NarrateDamageOnce` names the ability first when
+    needed); the Completed pass is the fallback, silenced by the `(state, unit)` claim, which is why
+    the claim is a set and not one slot. `OnUnitDied` claims `(state, -unit)`, speaks any unspoken
+    damage first, then the kill: action, damage, killed. A kill the game ALSO shows (toast for an
+    enemy, banner for a soldier, found in `UIEventNotices.Notices`) is left to the transient poll
+    rather than spoken twice. The ability memo and the damage memo are dropped with the lines they
+    stand for (`ClearNarration` -> `ForgetAbilityRoots`).
+  - **`Narrator::DropPending` is for the fight being OVER, never for the shot HUD lowering.** The HUD
+    goes unusable within ~16-180 ms of a player's shot, exactly when its action line waits for the
+    100 ms drain; dropping on that edge destroyed about one action line in three. It now runs on the
+    mission session ending (`missionActive` falling) and on the mission/Chosen summary appearing, and
+    logs the count and the first line it discards.
   - Two more details that needed the game's own source: only abilities that actually roll get a
     result word (`X2AbilityToHitCalc_DeadEye` always hits, so the word would be noise), and it is the game's own
     localized `m_aAbilityHitResultStrings`; and the interrupt pass is skipped, because

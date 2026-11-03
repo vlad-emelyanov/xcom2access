@@ -182,6 +182,13 @@ private function PollEventNotices()
 		if (Line == "")
 			continue;
 
+		// The status banners also draw a CAPTION ("Unconscious") above a sentence that says the same
+		// word ("Lisa Hughes is unconscious."), and speaking both read the status twice. The game's
+		// own sentence wins; the caption stays whenever the sentence does not contain it, so a
+		// caption that adds a fact is never lost.
+		if (Notices.Notices[i].Value != "" && ContainsWord(Notices.Notices[i].Value, Line))
+			Line = "";
+
 		// A banner carries a subtitle and a value the plain notice does not — "REINFORCEMENTS"
 		// with its count, say — and dropping them would lose the number, which is the part that
 		// decides what a player does next.
@@ -197,10 +204,57 @@ private function PollEventNotices()
 
 		Current.AddItem(Line);
 		if (LastNotices.Find(Line) == INDEX_NONE)
+		{
 			Push(Line);
+			// Remember the game's own words that were just spoken, so the kill narration can tell
+			// they were said even after the toast has expired (NarrateDeath).
+			class'X2AccessTacticalEvents'.static.RecordNoticeSpoken(Notices.Notices[i].DisplayString);
+			class'X2AccessTacticalEvents'.static.RecordNoticeSpoken(Notices.Notices[i].Value);
+		}
 	}
 
 	LastNotices = Current;
+}
+
+// Does Hay contain Needle as whole word(s), ignoring case? A neighbour that is a letter or digit
+// means a longer word ("Stun" inside "Stunned"), which is not the same word. Every other character
+// (space, punctuation, either end) is a boundary, which also holds for Cyrillic text.
+private function bool ContainsWord(string Hay, string Needle)
+{
+	local string H, N, Before, After;
+	local int At, Offset;
+
+	if (Hay == "" || Needle == "")
+		return false;
+
+	H = Caps(Hay);
+	N = Caps(Needle);
+	Offset = 0;
+	while (Offset < Len(H))
+	{
+		At = InStr(Mid(H, Offset), N);
+		if (At == INDEX_NONE)
+			return false;
+		At += Offset;
+
+		Before = "";
+		if (At > 0)
+			Before = Mid(H, At - 1, 1);
+		After = Mid(H, At + Len(N), 1);
+		if (!IsWordChar(Before) && !IsWordChar(After))
+			return true;
+
+		Offset = At + 1;
+	}
+	return false;
+}
+
+private function bool IsWordChar(string Ch)
+{
+	if (Ch == "")
+		return false;
+	// Anything that is not a space or common punctuation counts as part of a word.
+	return InStr(" .,:;!?-()[]/\"'", Ch) == INDEX_NONE;
 }
 
 // ---------------------------------------------------------------------------------------

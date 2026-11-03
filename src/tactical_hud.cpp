@@ -205,13 +205,25 @@ void OnTick()
         FreeAim::SetActive(false);
     }
 
-    // Leaving tactical — mission over, a modal taking the layer, a recipe attaching — retires
-    // whatever combat narration is still queued on both sides of the bridge. Lines about a
-    // finished fight spoken over the mission summary would be worse than losing them.
-    static bool sWasUsable = false;
-    if (sWasUsable && !usable)
-        Narrator::DropPending();
-    sWasUsable = usable;
+    // Retire the combat narration still queued on both sides of the bridge when the FIGHT is over,
+    // so lines about it are not spoken over the mission summary. ⛔ NOT on the usable edge: the shot
+    // HUD makes the layer briefly unusable within ~16-180 ms of a player's shot going off, which is
+    // exactly when that shot's action line sits in the queue waiting for its 100 ms drain, and
+    // dropping there destroyed about one action line in three. The real context changes are the
+    // mission session ending (the HUD leaving the stack: missionActive falls) and the mission or
+    // Chosen summary appearing over the HUD (it stays on the stack under the summary, so the first
+    // edge alone would come late). Pauses, dialogues and reveals drop nothing; their lines are
+    // still true and simply wait their turn.
+    static bool sWasMissionActive = false;
+    static bool sSummaryUp = false;
+    const bool summaryUp = missionActive
+        && (GameUI::FindMissionSummary() != nullptr || GameUI::FindChosenSummary() != nullptr);
+    if (sWasMissionActive && !missionActive)
+        Narrator::DropPending("mission end");
+    else if (summaryUp && !sSummaryUp)
+        Narrator::DropPending("mission summary");
+    sWasMissionActive = missionActive;
+    sSummaryUp = summaryUp;
 }
 
 } // namespace TacticalHUD

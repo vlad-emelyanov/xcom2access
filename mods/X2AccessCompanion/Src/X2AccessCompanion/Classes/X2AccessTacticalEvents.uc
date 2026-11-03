@@ -38,21 +38,23 @@
 // a string of ints precisely so it never has to hold a unit or a game state.
 class X2AccessTacticalEvents extends X2EventListener config(Game);
 
-// The damage memo. NarratedDamageFrame is the HistoryIndex the claimed set belongs to — unique per
-// game state and assigned long before visualization runs — and NarratedDamageUnits holds the
-// ObjectIDs already spoken for it, each wrapped in pipes so a search for |3| cannot match |37|.
-// Read only through ClaimDamageNarration, which is where the reasoning lives.
+// The damage and death memo: "frame:unit|" per (game state, unit) already spoken for, after one
+// leading pipe, the frame being the HistoryIndex (unique per game state and assigned long before
+// visualization runs); a death is claimed under the NEGATED unit id so it cannot meet the unit's
+// damage claim. A SET, bounded by DAMAGE_MEMO_MAX and dropping the oldest, because the same state
+// is now delivered in TWO windows (block start and block complete) with other states' events in
+// between, which a one-slot memo would forget and so speak twice. Read only through
+// ClaimDamageNarration.
 //
-// Both are `config` for the reason CLAUDE.md records — `default.X = ...` does not compile
-// otherwise — and that ALSO costs them a defaultproperties initialiser: the compiler refuses one
-// on a config property ("Import failed for 'NarratedDamageFrame': property is config") and
-// leaves the value at zero, silently. So NarratedDamageFrame starts at 0, not at a sentinel, and
-// the first damage of a session may well share its frame number. That is harmless, but only
-// because of the OTHER var: the claimed set starts EMPTY, so the first line is claimed and spoken
-// whether or not the frame comparison happened to reset it. The empty set is the safety here;
-// the frame number never was.
-var config int NarratedDamageFrame;
+// config for the reason CLAUDE.md records (default.X = ... does not compile otherwise), which
+// also forbids an initialiser: it starts empty each launch, and an empty set claims the first key.
 var config string NarratedDamageUnits;
+
+// The notice texts the transient poll has spoken lately: "stamp~:~text" entries joined by "~|~",
+// newest last, bounded by NOTICE_MEMO_MAX. A toast lives only about five seconds, while a melee or
+// cinematic block runs 10 to 14, so by block complete the toast is gone from the screen and only
+// this memo still says it was spoken (see NarrateDeath).
+var config string RecentNotices;
 
 // The spawn memo: ObjectIDs (pipe-wrapped like the damage set) of units the REINFORCEMENT line has
 // already named, so the reveal that follows the drop does not name them a second time. Cleared on
@@ -103,6 +105,11 @@ var config string NarratedAbilityRoots;
 
 // Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
 var config int MaxSeenHistoryIndex;
+
+const NOTICE_MEMO_MAX = 8;         // spoken notice texts remembered
+const NOTICE_ECHO_SECONDS = 20.0;  // how long a spoken notice still counts as said
+
+const DAMAGE_MEMO_MAX = 480; // longest damage memo kept, in characters
 
 const BANNER_LOCAL = 0;       // the XCom turn: the game draws NO banner for it
 const BANNER_ALIEN = 1;
@@ -159,6 +166,14 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	// interrupted) may never get its own block-start window, and the shot then went unspoken while
 	// its damage line was heard. The memo makes the second pass silent whenever the first one spoke.
 	Template.AddCHEvent('AbilityActivated', OnAbilityActivatedLate, ELD_OnVisualizationBlockCompleted, 60);
+	// Damage rides BOTH windows. The block can run 10+ seconds on a melee or cinematic shot (the
+	// camera waits for the swing), and the Completed window alone spoke the number long after the
+	// attack and after the game's own kill toast, so a Slash read as having done nothing and a
+	// kill read before its damage. The Started pass speaks it right behind the action line (the
+	// handler names the ability first when it has not been, so cause still precedes consequence);
+	// the Completed pass is the fallback for a state that never gets a start window, and the
+	// (state, unit) claim makes the second pass silent whenever the first one spoke.
+	Template.AddCHEvent('UnitTakeEffectDamage', OnUnitTakeEffectDamage, ELD_OnVisualizationBlockStarted, 55);
 	Template.AddCHEvent('UnitTakeEffectDamage', OnUnitTakeEffectDamage, ELD_OnVisualizationBlockCompleted, 55);
 	Template.AddCHEvent('UnitDied', OnUnitDied, ELD_OnVisualizationBlockCompleted, 50);
 
@@ -458,6 +473,7 @@ static function DetectHistoryRewind()
 		`log("X2Access: history rewound from" @ default.MaxSeenHistoryIndex @ "to" @ Current
 			@ "- clearing narrated ability roots" @ default.NarratedAbilityRoots, , 'X2Access');
 		default.NarratedAbilityRoots = "";
+		default.NarratedDamageUnits = "";
 		default.MaxSeenHistoryIndex = Current;
 	}
 	else
@@ -529,6 +545,12 @@ static function SpeakRelaxedCause(XComGameState GameState)
 
 	ClaimAbilityNarration(Root);
 	class'X2AccessNarrator'.static.Combat(Line $ ".");
+}
+
+// Forget every claim: the lines they stand for were discarded (X2AccessNarrator.ClearNarration).
+static function ForgetAbilityRoots()
+{
+	default.NarratedAbilityRoots = "";
 }
 
 static function bool WasAbilityNarrated(int Root)
@@ -698,31 +720,38 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 
 static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
-	local XComGameState_Unit Unit;
-	local string Line;
-
 	if (GameState == none)
 		return ELR_NoInterrupt;
 
-	Unit = XComGameState_Unit(EventData);
-	if (Unit == none)
-		return ELR_NoInterrupt;
+	NarrateDamageOnce(XComGameState_Unit(EventData), GameState);
 
-	// ⛔ ONE line per (unit, game state), and only REMEMBERED state can enforce that — which is the
-	// whole reason the memo exists. XComGameState_Unit.TakeDamage appends exactly one DamageResults
-	// entry and fires exactly one 'UnitTakeEffectDamage' (:5844, :5874), so a grenade that lands as
-	// three entries against one unit delivers three events. We take them on
-	// ELD_OnVisualizationBlockCompleted, by which point all three are queued against the SAME unit
-	// state object with its array already complete — so every argument this function receives is
-	// identical on all three passes, and BuildDamageLine, a pure function of (unit, context),
-	// re-sums the same totals into the same sentence three times. Nothing stateless can pick one of
-	// three indistinguishable calls: in particular a "was I handed the LAST entry?" test is true on
-	// all three and so selects none of them.
-	//
-	// Claiming BEFORE building is deliberate. The answer cannot differ between the passes, so a
-	// claim means "this pair is decided" whether that decision turned out to be a line or silence.
+	return ELR_NoInterrupt;
+}
+
+// ONE damage line per (unit, game state), and only REMEMBERED state can enforce that, which is the
+// whole reason the memo exists. XComGameState_Unit.TakeDamage appends exactly one DamageResults
+// entry and fires exactly one 'UnitTakeEffectDamage' (:5844, :5874), so a grenade that lands as
+// three entries against one unit delivers three events, and every window we listen in delivers the
+// whole set again. Every argument this function receives is identical on all of those passes, so
+// BuildDamageLine, a pure function of (unit, context), would re-sum the same totals into the same
+// sentence each time. Nothing stateless can pick one of N indistinguishable calls: in particular a
+// "was I handed the LAST entry?" test is true on all of them and so selects none.
+//
+// Claiming BEFORE building is deliberate. The answer cannot differ between the passes, so a claim
+// means "this pair is decided" whether that decision turned out to be a line or silence.
+//
+// Shared by the damage event and the death event: a death that is delivered first must still speak
+// the damage that caused it ahead of the kill, and the claim keeps the later delivery silent.
+static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameState)
+{
+	local string Line;
+
+	if (Unit == none || GameState == none)
+		return;
+
+	DetectHistoryRewind();
 	if (!ClaimDamageNarration(GameState.HistoryIndex, Unit.ObjectID))
-		return ELR_NoInterrupt;
+		return;
 
 	Line = BuildDamageLine(Unit, GameState.GetContext());
 	if (Line != "")
@@ -732,8 +761,6 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 			SpeakRelaxedCause(GameState);
 		class'X2AccessNarrator'.static.Combat(Line);
 	}
-
-	return ELR_NoInterrupt;
 }
 
 // True the first time this unit is claimed within this game state, false on every later pass.
@@ -743,41 +770,43 @@ static function EventListenerReturn OnUnitTakeEffectDamage(Object EventData, Obj
 // and they are told apart here because their ObjectIDs differ. The same unit hit again later in the
 // mission is a different game state and claims afresh.
 //
-// A SET per state rather than one last-claimed slot, because nothing promises the deferred queue
-// hands a state's events to us grouped by unit. A delivery order of A, B, A is enough to defeat a
-// single slot: B evicts A's claim, and A's second event then reads as a first one and speaks the
-// duplicate this function exists to stop. The set costs nothing to be right instead — it holds only
-// the units one game state damaged, a handful even for a big AoE, and is retired whole the moment
-// the frame changes.
+// A SET rather than one last-claimed slot, because nothing promises the deferred queue hands a
+// state's events to us grouped by unit or by window. A delivery order of A, B, A (or the same state
+// arriving at block start and again at block complete with other states between) is enough to defeat
+// a single slot: B evicts A's claim, and A's second event then reads as a first one and speaks the
+// duplicate this function exists to stop. The set is bounded (DAMAGE_MEMO_MAX, oldest dropped).
 //
-// Pipes on BOTH sides of every id, so the accumulated "|3||37|" cannot answer a search for "|7|":
-// each key both opens and closes with the delimiter, so a match can only ever land on a whole one.
+// Pipes on BOTH sides of every key, so the accumulated set cannot answer a search for a key it only
+// contains part of: each key both opens and closes with the delimiter.
 //
-// ⚠ KNOWN HOLE, written down because its failure mode is the SILENT one this project treats as
-// unreportable — a line dropped is indistinguishable from nothing having happened. This memo lives
-// on the CDO, so it lasts as long as the process, while HistoryIndex is restored WITH a save. Load
-// a mid-mission save and repeat the same action and the identical (frame, unit) pair comes round a
-// second time, already claimed, and its damage line is swallowed. The exposure is one frame wide —
-// the set is retired on the first index that differs — so it needs the reloaded action to be the
-// very next damage AND to reproduce the pre-load index, which save-scumming one shot does exactly.
-// Nothing derived from the game state can separate the two, because the replayed state IS the same
-// state; only a fact from outside it (level-session time, a load counter) could, and choosing which
-// wants a live run behind it rather than a guess here.
+// A mid-mission load restores HistoryIndex WITH the save while this memo lives on the CDO for the
+// whole process, so a reloaded action would meet its own old claim and lose its damage line; the
+// rewind check (DetectHistoryRewind, which clears this set too) runs ahead of every claim for that.
 static function bool ClaimDamageNarration(int HistoryIndex, int UnitID)
 {
 	local string Key;
+	local int At;
 
-	if (default.NarratedDamageFrame != HistoryIndex)
-	{
-		default.NarratedDamageFrame = HistoryIndex;
-		default.NarratedDamageUnits = "";
-	}
-
-	Key = "|" $ string(UnitID) $ "|";
+	// Pipes on both sides of every key, so the accumulated set cannot answer a search for a key it
+	// only contains part of; consecutive keys share the pipe between them.
+	Key = "|" $ string(HistoryIndex) $ ":" $ string(UnitID) $ "|";
 	if (InStr(default.NarratedDamageUnits, Key) != INDEX_NONE)
 		return false;
 
-	default.NarratedDamageUnits = default.NarratedDamageUnits $ Key;
+	if (default.NarratedDamageUnits == "")
+		default.NarratedDamageUnits = "|";
+	default.NarratedDamageUnits = default.NarratedDamageUnits $ Mid(Key, 1);
+
+	if (Len(default.NarratedDamageUnits) > DAMAGE_MEMO_MAX)
+	{
+		At = InStr(Mid(default.NarratedDamageUnits, 1), "|");
+		Key = Left(default.NarratedDamageUnits, At + 2);
+		`log("X2Access: damage memo full - evicting oldest claim" @ Key, , 'X2Access');
+		default.NarratedDamageUnits = Mid(default.NarratedDamageUnits, At + 2);
+		if (Left(default.NarratedDamageUnits, 1) != "|")
+			default.NarratedDamageUnits = "|" $ default.NarratedDamageUnits;
+	}
+
 	return true;
 }
 
@@ -867,15 +896,31 @@ static function EventListenerReturn OnShieldsExpended(Object EventData, Object E
 
 static function EventListenerReturn OnUnitDied(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
+	local XComGameState_Unit Unit;
+
 	if (GameState == none)
 		return ELR_NoInterrupt;
+
+	Unit = XComGameState_Unit(EventData);
+	if (Unit == none)
+		return ELR_NoInterrupt;
+
+	// One obituary per (state, unit), however many windows or deliveries bring the event. The death
+	// is claimed under the negated id, which can never meet the same unit's damage claim.
+	DetectHistoryRewind();
+	if (!ClaimDamageNarration(GameState.HistoryIndex, -Unit.ObjectID))
+		return ELR_NoInterrupt;
+
+	// Damage first: the order is action, damage, killed, and a death delivered ahead of its damage
+	// event must not reverse it. The damage claim makes the later delivery of the damage event silent.
+	NarrateDamageOnce(Unit, GameState);
 
 	// Cause before consequence: the third net for the action line, behind the block-start and
 	// block-complete passes. A kill whose action line was declined says the minimum instead of
 	// going straight to the obituary (SpeakRelaxedCause logs the reason loudly).
 	if (NarrateAbilityOnce(GameState, none) == 3)
 		SpeakRelaxedCause(GameState);
-	NarrateDeath(XComGameState_Unit(EventData), GameState.GetContext(), GameState, true);
+	NarrateDeath(Unit, GameState.GetContext(), GameState, true);
 
 	return ELR_NoInterrupt;
 }
@@ -904,6 +949,7 @@ static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Conte
 	XComGameState GameState, bool bCheckCurrentLoot)
 {
 	local bool bAnnounce;
+	local string DeathText, FullNameText;
 
 	if (Unit == none)
 		return;
@@ -919,17 +965,111 @@ static function NarrateDeath(XComGameState_Unit Unit, XComGameStateContext Conte
 	if (!bAnnounce)
 		return;
 
+	DeathText = class'X2AccessVocab'.static.FillS(
+		class'XComPresentationLayer'.default.m_strUnitDied, UnitName(Unit));
+
+	// The game puts these very words on screen itself: a toast for an enemy (UnitDeathVisualizationWorldMessage
+	// calls Presentation.Notify) and a banner for one of ours. A toast already up when the block
+	// completes is spoken by the transient poll within a quarter second, so saying it here as well is
+	// the doubled "Sectopod was killed!". Only the LIVE path asks: a replay shows no toast to wait for.
+	// The game expands the text with the full name, which carries no rank, so both spellings are tried.
+	// A toast that has not appeared yet cannot be seen; then this line speaks, and the kill is never
+	// lost to the wait.
+	if (bCheckCurrentLoot)
+	{
+		FullNameText = class'X2AccessVocab'.static.FillS(
+			class'XComPresentationLayer'.default.m_strUnitDied, Unit.GetFullName());
+		if (NoticeShowing(DeathText) || NoticeShowing(FullNameText)
+			|| NoticeRecentlySpoken(DeathText) || NoticeRecentlySpoken(FullNameText))
+		{
+			`log("X2Access: death line left to the game notice for unit" @ Unit.ObjectID, , 'X2Access');
+			if (!Unit.IsFriendlyToLocalPlayer())
+				NarrateLootAvailable(Unit, GameState, bCheckCurrentLoot);
+			return;
+		}
+	}
+
 	// Losing one of your own changes what you can do next, so it is an Alert; an enemy kill is
 	// Combat. Both queue in order behind the damage line that explains them.
 	if (Unit.IsFriendlyToLocalPlayer())
-		class'X2AccessNarrator'.static.Alert(class'X2AccessVocab'.static.FillS(
-			class'XComPresentationLayer'.default.m_strUnitDied, UnitName(Unit)));
+		class'X2AccessNarrator'.static.Alert(DeathText);
 	else
 	{
-		class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
-			class'XComPresentationLayer'.default.m_strUnitDied, UnitName(Unit)));
+		class'X2AccessNarrator'.static.Combat(DeathText);
 		NarrateLootAvailable(Unit, GameState, bCheckCurrentLoot);
 	}
+}
+
+// The transient poll calls this for every notice text it speaks. Newest last, oldest dropped.
+static function RecordNoticeSpoken(string Text)
+{
+	local array<string> Entries;
+	local string Rebuilt;
+	local int i;
+
+	if (Text == "")
+		return;
+
+	ParseStringIntoArray(default.RecentNotices, Entries, "~|~", true);
+	Entries.AddItem(string(class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds) $ "~:~" $ Text);
+	while (Entries.Length > NOTICE_MEMO_MAX)
+		Entries.Remove(0, 1);
+
+	for (i = 0; i < Entries.Length; i++)
+	{
+		if (Rebuilt != "")
+			Rebuilt = Rebuilt $ "~|~";
+		Rebuilt = Rebuilt $ Entries[i];
+	}
+	default.RecentNotices = Rebuilt;
+}
+
+// Was exactly this text spoken from a game notice within NOTICE_ECHO_SECONDS? A stamp from the
+// future belongs to an earlier level (real time restarts with each one) and counts for nothing.
+static function bool NoticeRecentlySpoken(string Text)
+{
+	local array<string> Entries;
+	local float Now, Stamp;
+	local int i, At;
+
+	if (Text == "" || default.RecentNotices == "")
+		return false;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	ParseStringIntoArray(default.RecentNotices, Entries, "~|~", true);
+	for (i = 0; i < Entries.Length; i++)
+	{
+		At = InStr(Entries[i], "~:~");
+		if (At < 0)
+			continue;
+		Stamp = float(Left(Entries[i], At));
+		if (Now >= Stamp && Now - Stamp <= NOTICE_ECHO_SECONDS && Mid(Entries[i], At + 3) == Text)
+			return true;
+	}
+	return false;
+}
+
+// Is the game itself showing exactly this text as a toast or banner right now? UIEventNotices retains
+// every notice it is displaying (the transient poll reads the same array): a toast keeps its words in
+// DisplayString, a banner in Value.
+static function bool NoticeShowing(string Text)
+{
+	local UIEventNotices Notices;
+	local int i;
+
+	if (Text == "")
+		return false;
+
+	Notices = UIEventNotices(`SCREENSTACK.GetFirstInstanceOf(class'UIEventNotices'));
+	if (Notices == none)
+		return false;
+
+	for (i = 0; i < Notices.Notices.Length; i++)
+	{
+		if (Notices.Notices[i].DisplayString == Text || Notices.Notices[i].Value == Text)
+			return true;
+	}
+	return false;
 }
 
 // The death state contains the drop only when the game created collectible items. Match the
@@ -1767,6 +1907,7 @@ static function ResetSightings()
 {
 	default.SightingMemo = "";
 	default.NarratedAbilityRoots = "";
+	default.NarratedDamageUnits = "";
 	default.MaxSeenHistoryIndex = 0;
 	default.ArrivedMemo = "";
 	default.NarratedRevealUnits = "";

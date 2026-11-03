@@ -75,8 +75,10 @@ void Say(Channel channel, const std::string& text, Source source = Source::State
 void OnTick();
 
 /// Throw away anything not yet spoken, on both sides of the bridge. For a hard context change
-/// (mission over, back to the shell) where finishing the previous burst would be wrong.
-void DropPending();
+/// (mission over, the summary on screen) where finishing the previous burst would be wrong. Never
+/// call it on a transient edge: a shot's action line is still queued when the shot HUD drops.
+/// Logs how many lines it discarded and the first one; `why` names the context for that log.
+void DropPending(const char* why = nullptr);
 
 /// Spoken-line scrollback, oldest first. `maxLines` 0 means everything held.
 std::vector<Line> History(size_t maxLines = 0);

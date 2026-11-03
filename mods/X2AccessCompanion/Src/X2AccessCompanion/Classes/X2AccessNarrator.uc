@@ -111,12 +111,47 @@ function DrainNarration()
 	default.PendingCount = 0;
 }
 
-// Throw away anything queued. Native calls this when the tactical layer goes away, so lines from
-// a finished mission cannot be spoken over the mission summary.
+// Throw away anything queued. Native calls this when the fight is over (the mission ending or its
+// summary appearing), so lines from a finished mission cannot be spoken over the summary. What was
+// thrown away goes back to native in NativeResult, so the discard can be logged loudly with the
+// first line lost. The ability claims go with the lines: a root whose action line was discarded
+// here must not silence the same ability's later damage handler.
 function ClearNarration()
 {
-	default.PendingText = "";
-	default.PendingCount = 0;
-	default.DroppedCount = 0;
+	local array<string> Entries;
+	local string Kept;
+	local int i, KeptCount;
+
+	// Alert entries survive (a final kill or the victory line must not be lost); everything else
+	// is thrown away and handed back so native can log it. The overflow count rides along as a
+	// "D" entry, so both sides report one number.
 	NativeResult = "";
+	ParseStringIntoArray(default.PendingText, Entries, ENTRY_SEP, true);
+	for (i = 0; i < Entries.Length; i++)
+	{
+		if (Left(Entries[i], 1) == CHANNEL_ALERT)
+		{
+			if (Kept != "")
+				Kept = Kept $ ENTRY_SEP;
+			Kept = Kept $ Entries[i];
+			KeptCount++;
+		}
+		else
+		{
+			if (NativeResult != "")
+				NativeResult = NativeResult $ ENTRY_SEP;
+			NativeResult = NativeResult $ Entries[i];
+		}
+	}
+	if (default.DroppedCount > 0)
+	{
+		if (NativeResult != "")
+			NativeResult = NativeResult $ ENTRY_SEP;
+		NativeResult = NativeResult $ "D" $ string(default.DroppedCount);
+	}
+
+	default.PendingText = Kept;
+	default.PendingCount = KeptCount;
+	default.DroppedCount = 0;
+	class'X2AccessTacticalEvents'.static.ForgetAbilityRoots();
 }
