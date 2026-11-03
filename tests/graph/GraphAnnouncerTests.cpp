@@ -334,3 +334,23 @@ TEST(SelfPunctuationOfTheIncomingPartIsNotConsulted)
     AppendPhrase(sb, "next");
     CHECK_EQ("Fireball, Ready. next", sb);
 }
+
+// The supplies glyph is the UTF-8 section sign; a screen reader says "section".
+TEST(SupplyGlyphBecomesDigitsAndWord)
+{
+    CHECK_EQ("(+445 supplies)", SpeakSupplyGlyph("(+\xC2\xA7" "445)", "supplies"));
+    CHECK_EQ("399 supplies", SpeakSupplyGlyph("\xC2\xA7" "399", "supplies"));
+}
+
+TEST(SupplyGlyphWithEmptyWordIsBareDigits)
+{
+    CHECK_EQ("399", SpeakSupplyGlyph("\xC2\xA7" "399", ""));
+    CHECK_EQ("-12", SpeakSupplyGlyph("-\xC2\xA7" "12", ""));
+}
+
+TEST(SupplyGlyphLeavesOtherTextAlone)
+{
+    CHECK_EQ("no sign here", SpeakSupplyGlyph("no sign here", "supplies"));
+    CHECK_EQ("\xD0\x9F" "x", SpeakSupplyGlyph("\xD0\x9F" "x", "supplies"));
+    CHECK_EQ("a  b", SpeakSupplyGlyph("a \xC2\xA7 b", "supplies"));
+}

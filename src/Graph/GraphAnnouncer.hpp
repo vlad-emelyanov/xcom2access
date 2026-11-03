@@ -47,6 +47,13 @@ bool EndsPhrase(std::string_view text);
 /// cannot just append a period themselves.
 void AppendPhrase(std::string& sb, const std::string& part, std::string_view separator = ", ");
 
+/// The game draws its supplies currency as the section sign (UTF-8 C2 A7) glued to the digits
+/// ("(+\xC2\xA7" "445)"), which is a glyph on screen and the word "section" to a screen reader.
+/// Each sign-plus-digits run becomes the digits followed by `word` (the game's own localized
+/// supplies noun). An empty `word` yields the bare digits - the caller passes empty when the line's
+/// label already IS the word, so it is not said twice. A sign with no digits after it is dropped.
+std::string SpeakSupplyGlyph(const std::string& text, const std::string& word);
+
 /// Composes the spoken line for a focus change by diffing the old and new focus PATHS — each
 /// node's ancestor chain (GraphNode::Parent) plus the node itself, compared by identity. Newly-
 /// entered levels read outermost-first, then the landing control: "Difficulty settings, list,

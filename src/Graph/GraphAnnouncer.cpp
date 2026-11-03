@@ -203,4 +203,28 @@ std::string GraphAnnouncer::FirstPartText(const GraphNode* node)
     return first.Text ? first.Text() : std::string();
 }
 
+std::string SpeakSupplyGlyph(const std::string& text, const std::string& word)
+{
+    static const char kSign[] = "\xC2\xA7";
+    std::string out;
+    out.reserve(text.size() + word.size());
+    size_t i = 0;
+    while (i < text.size()) {
+        if (i + 1 < text.size() && text[i] == kSign[0] && text[i + 1] == kSign[1]) {
+            i += 2;
+            const size_t start = i;
+            while (i < text.size() && text[i] >= '0' && text[i] <= '9')
+                i++;
+            out.append(text, start, i - start);
+            if (i > start && !word.empty()) {
+                out += ' ';
+                out += word;
+            }
+            continue;
+        }
+        out += text[i++];
+    }
+    return out;
+}
+
 } // namespace X2Access::Graph

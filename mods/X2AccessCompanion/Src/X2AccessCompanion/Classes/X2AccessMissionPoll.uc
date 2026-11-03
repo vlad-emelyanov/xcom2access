@@ -66,11 +66,16 @@ var config bool bBriefWanted;
 // the pending state is also capped by the clock (TURN_BRIEF_REAL_LIMIT seconds).
 var config float TurnBriefStartTime;
 
+// Real time when the first-turn selection readout first had to wait for the opening deal; 0 while
+// it is not waiting. See HoldFirstTurnSelection.
+var config float FirstTurnHoldStart;
+
 const MEMO_SEP = "~|~";
 const MEMO_EQ = "~=~";
 const BRIEF_WAIT_LIMIT = 30;
 const TURN_BRIEF_WAIT_LIMIT = 50;
 const TURN_BRIEF_REAL_LIMIT = 60.0;
+const FIRST_TURN_HOLD_LIMIT = 8.0;
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -164,6 +169,7 @@ static function EndSession()
 	default.bTurnBriefPending = false;
 	default.bBriefWanted = false;
 	default.TurnBriefWaits = 0;
+	default.FirstTurnHoldStart = 0;
 	class'X2AccessTacticalEvents'.static.ResetTurnBanner();
 	class'X2AccessTacticalEvents'.static.ResetSpawnNarration();
 	class'X2AccessTacticalEvents'.static.ResetSightings();
@@ -364,6 +370,45 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 static function bool TurnBriefPending()
 {
 	return default.bTurnBriefPending;
+}
+
+// The mission's FIRST turn arms no brief (ArmTurnBrief skips it), so TurnBriefPending is false while
+// the opening selection is read, and the selected soldier then has no action points yet: the readout
+// said No actions left. Hold the selection line until the rules are in the unit-actions phase with
+// the visualizer idle, which is after the opening deal, or until FIRST_TURN_HOLD_LIMIT real seconds
+// have passed (a first turn on which nobody can act is then spoken as it is). Only a unit with no
+// points on its player's first turn is ever held, so every later selection is unaffected.
+static function bool HoldFirstTurnSelection(XComGameState_Unit UnitState)
+{
+	local XComGameState_Player PlayerState;
+	local X2TacticalGameRuleset Rules;
+	local float Now;
+
+	if (UnitState == none || UnitState.NumAllActionPoints() > 0)
+	{
+		default.FirstTurnHoldStart = 0;
+		return false;
+	}
+
+	PlayerState = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(UnitState.ControllingPlayer.ObjectID));
+	if (PlayerState == none || PlayerState.PlayerTurnCount > 1)
+		return false;
+
+	Rules = `TACTICALRULES;
+	if (Rules != none && Rules.GetStateName() == 'TurnPhase_UnitActions'
+		&& !class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+		return false;
+
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (default.FirstTurnHoldStart == 0)
+		default.FirstTurnHoldStart = Now;
+	else if (Now - default.FirstTurnHoldStart > FIRST_TURN_HOLD_LIMIT)
+	{
+		`log("X2Access: first-turn selection hold expired; speaking with no action points", , 'X2Access');
+		return false;
+	}
+
+	return true;
 }
 
 // The I key asks for the squad picture while the turn's points are not dealt yet. Records the wish

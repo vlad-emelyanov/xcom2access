@@ -193,6 +193,23 @@ ResourceStripView ReadResourceStrip()
         v.entries.push_back(std::move(entry));
     }
 
+    // The supplies glyph (UTF-8 C2 A7, the section sign) is how the game draws the currency, and a
+    // screen reader says "section". The word comes from the strip itself: the entry whose value
+    // opens with the glyph is the SUPPLIES entry, whose label is GetResourceDisplayName's localized
+    // noun (Caps()d by the game). That entry already says its own word, so it gets the bare number;
+    // every other entry (INCOME's "(+glyph445)") gets the number and the noun.
+    std::string suppliesWord;
+    for (const ResourceEntry& e : v.entries) {
+        if (e.value.compare(0, 2, "\xC2\xA7") == 0) {
+            suppliesWord = e.label;
+            break;
+        }
+    }
+    for (ResourceEntry& e : v.entries) {
+        const bool isSupplies = !suppliesWord.empty() && e.label == suppliesWord;
+        e.value = X2Access::Graph::SpeakSupplyGlyph(e.value, isSupplies ? std::string() : suppliesWord);
+    }
+
     // Log on change, never per read — this runs from every recipe's Build() and from the hotkey,
     // so several times a second. The container pointer is COMPARED and never dereferenced.
     static void* sLastContainer = nullptr;
