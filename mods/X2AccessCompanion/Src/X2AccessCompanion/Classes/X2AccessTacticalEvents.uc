@@ -102,7 +102,7 @@ var config int LastTurnBanner;
 var config string NarratedAbilityRoots;
 
 // Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
-var int MaxSeenHistoryIndex;
+var config int MaxSeenHistoryIndex;
 
 const BANNER_LOCAL = 0;       // the XCom turn: the game draws NO banner for it
 const BANNER_ALIEN = 1;
@@ -471,6 +471,8 @@ static function SpeakRelaxedCause(XComGameState GameState)
 	local X2AbilityTemplate AbilityTemplate;
 	local string Line, AbilityName, TemplateName;
 	local int Root;
+	local string HostilityText, PassiveText, InputText;
+	local byte StatusByte;
 
 	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
 	if (AbilityContext == none)
@@ -484,14 +486,26 @@ static function SpeakRelaxedCause(XComGameState GameState)
 
 	Root = AbilityRoot(GameState, AbilityContext);
 
+	StatusByte = AbilityContext.InterruptionStatus;
+	HostilityText = "none";
+	PassiveText = "no";
+	InputText = "no";
+	if (AbilityTemplate != none)
+	{
+		HostilityText = string(int(AbilityTemplate.Hostility));
+		if (AbilityTemplate.bIsPassive)
+			PassiveText = "yes";
+	}
+	if (AbilityState != none && AbilityState.IsAbilityInputTriggered())
+		InputText = "yes";
+
 	`log("X2Access: damage with no action line; ability" @ TemplateName @ "root" @ Root
 		@ "state" @ GameState.HistoryIndex @ "interruptionIndex" @ AbilityContext.InterruptionHistoryIndex
-		@ "interruptionStatus" @ int(AbilityContext.InterruptionStatus)
-		@ "hostility" @ (AbilityTemplate != none ? string(int(AbilityTemplate.Hostility)) : "none")
-		@ "passive" @ ((AbilityTemplate != none && AbilityTemplate.bIsPassive) ? "yes" : "no")
-		@ "input" @ ((AbilityState != none && AbilityState.IsAbilityInputTriggered()) ? "yes" : "no")
-		@ "why: BuildAbilityLine declined (filter, no localized name, interrupt not resolved, or no narratable unit)",
-		, 'X2Access');
+		@ "interruptionStatus" @ StatusByte
+		@ "hostility" @ HostilityText
+		@ "passive" @ PassiveText
+		@ "input" @ InputText
+		@ "why: BuildAbilityLine declined (filter; no localized name; interrupt not resolved; or no narratable unit)", , 'X2Access');
 
 	// Passive abilities are logged above and never spoken.
 	if (AbilityTemplate == none || AbilityTemplate.bIsPassive)
