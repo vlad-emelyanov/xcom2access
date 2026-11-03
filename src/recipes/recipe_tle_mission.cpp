@@ -686,6 +686,10 @@ std::string ChallengeEventName()
 // is not a ladder or a challenge. Called from BuildTacticalHud (recipe_tactical.cpp).
 bool AddTLEHudStop(GraphBuilder& b)
 {
+    // Only when the screen draws it. The companion answers a score of 0 in a campaign too (the
+    // challenge manager exists there), which spoke "SCORE, 0" on a mission with no score HUD.
+    if (!GameUI::ScoreHudShowing())
+        return false;
     const std::vector<WireRecord> words = FetchCompanionRecords(kLadderReaderClass, "DescribeHudScore");
     const WireRecord* score = FindRecord(words, "score");
     if (!score)

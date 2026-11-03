@@ -123,6 +123,13 @@ const ControlType& AbilityType();
 // The activate handler every activatable node names as its action.
 void OnActivate();
 
+// Called from inside a node's OnActivate on an AMBIENT recipe (the tactical HUD layer): when the
+// action returns, the layer is left for the gameplay layer underneath and its focus is forgotten,
+// so the next entry starts at the first stop. For End Turn, which is the one action that
+// is dangerous to stay standing on: a second press of the pad's accept button would end the next
+// turn too. Deferred until the handler returns because the graph is mid-call while it runs.
+void RequestAmbientExit();
+
 // The Space action for a control backed by a game panel: speak its hover tooltip.
 std::function<void()> PanelTooltipAction(void* handle);
 std::function<void()> ListItemTooltipAction(void* handle);

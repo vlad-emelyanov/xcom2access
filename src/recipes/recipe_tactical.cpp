@@ -298,8 +298,14 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                         // The panel's own click path: selection first, then OnAccept — which
                         // owns the refusal sound. False means the call itself could not be
                         // made, and a pressed key must never be silent.
-                        if (!GameUI::ActivateMouseControl(gScreen, index))
+                        if (!GameUI::ActivateMouseControl(gScreen, index)) {
                             TTS::Speak(Vocab::Disabled);
+                            return;
+                        }
+                        // Slot 0 is m_optEndTurn (UITacticalHUD_MouseControls). Same rule as the
+                        // controller branch below: leave the layer and forget the focus.
+                        if (index == 0)
+                            RequestAmbientExit();
                     };
                 }
 
@@ -340,6 +346,9 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                     // refusal and a failed call are both spoken.
                     switch (GameUI::ActivatePadEndTurn(gScreen)) {
                     case GameUI::PadEndTurn::Done:
+                        // The turn is over: leave the HUD layer and forget this focus, or the
+                        // next accept press (the next turn, or a stray one) ends that turn too.
+                        RequestAmbientExit();
                         break;
                     case GameUI::PadEndTurn::Refused:
                     case GameUI::PadEndTurn::Failed:

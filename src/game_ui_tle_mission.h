@@ -25,6 +25,13 @@
 
 namespace GameUI {
 
+/// Is a score HUD up (UIChallengeModeHUD or its subclass UILadderModeHUD)? Both sit on the stack
+/// for the whole of a ladder or challenge mission and nowhere else. The companion's score read
+/// cannot tell the difference on its own: the challenge manager exists in a campaign too and
+/// answers a total of 0, so "SCORE, 0" was spoken on screens that draw no score at all. Game
+/// thread only.
+bool ScoreHudShowing();
+
 // ---- the scoring dialogs (UILadderModeScoringDialog, UIChallengeModeScoringDialog) ----
 //
 // The modal the game raises before the first turn of every ladder mission and every challenge:

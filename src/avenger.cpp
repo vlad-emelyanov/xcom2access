@@ -24,6 +24,7 @@ constexpr const char* kReaderClass = "X2AccessAvengerReader";
 // strategy session. It only runs while the ant farm is the current screen, so the geoscape, the
 // shell and every other screen pay one stack walk here and no outbound call at all.
 constexpr uint64_t kPollIntervalMs = 150;
+constexpr int kFirstPollSettle = 2; // polls skipped after the grid becomes current (see OnTick)
 
 // The claim's active predicate result, recomputed on the tick. The arbiter evaluates activeWhen
 // inside the window procedure, so it must stay a flag read — the screen-stack walk behind it
@@ -125,8 +126,17 @@ void OnTick()
     // strategy screen cost nothing. The falling edge gets ONE more call: the companion resets
     // its change detection when its own lookup returns none, and without that call it would
     // never see the screen go, so coming back to the same selected room would be silent.
+    //
+    // ⛔ The FIRST poll of a visit waits kFirstPollSettle polls. The companion's first sighting
+    // speaks the selected overlay as it stands, and coming back from the geoscape the overlay's
+    // title is not drawn again until the game has refreshed it: the first poll spoke the position
+    // alone ("top middle") with no room name. A short wait lets that refresh land before the
+    // one-shot read. UNVERIFIED live: if the title stays empty past it, the fix is in
+    // X2AccessAvengerReader.DescribeSelection (fall back to the facility's own name).
     static bool sWasActive = false;
-    if (active || sWasActive)
+    static int sActivePolls = 0;
+    sActivePolls = active ? sActivePolls + 1 : 0;
+    if ((active && sActivePolls > kFirstPollSettle) || (!active && sWasActive))
         Call("PollGrid", Narrator::Channel::Focus);
     sWasActive = active;
 }

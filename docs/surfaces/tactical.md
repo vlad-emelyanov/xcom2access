@@ -1022,6 +1022,18 @@ panels do.
   player's turn or a move running is decided inside, where `XGPlayer.EndTurn` calls
   `Visualizer_ReleaseControl` unconditionally and submits the skip turn only when the local player
   is the cached unit-action player; the return value is false either way and is not read.
+- ⛔ **End Turn leaves the HUD layer (both modes).** A layer left standing on End Turn turned the
+  pad's next accept press into a second End Turn. When the activation goes through (`Done`; the
+  mouse strip's slot 0, which is `m_optEndTurn`), the node calls `Recipes::RequestAmbientExit`, and
+  `Recipes::OnActivate` (menu_navigator.cpp), once the handler has returned, resets the graph state
+  and unfocuses the layer, speaking the exit word like Escape. Re-entering lands on the first stop,
+  never on End Turn. A refusal (tutorial) stays where it is. No native signal marks "a new player
+  turn began", so there is no second trigger; the exit on activation is the one guard.
+- **D-pad Up/Down in the HUD layer, controller mode.** The layer's stops are rows (abilities,
+  commands, targets): a row has Left/Right transitions and no Up/Down, so the vertical half of the
+  d-pad was a silent edge. `OnArrow` now retries an Up/Down that found nothing as Left/Right while an
+  ambient recipe is focused AND `KeyboardGate::ControllerMode()` holds, so the keyboard HUD layer of
+  mouse mode keeps its edge unchanged. The objectives stop is a column and still moves on Up/Down.
   **Left out, on purpose:** Evac. The pad path is `XComTacticalInput.Stick_R3`, a STATE function that
   gates on `SkyrangerButton.bIsVisible`, the tutorial and `ActivateAbilityByName(mask, FName)`,
   and the Highlander swaps the name for `CHHelpers.GetPlaceEvacZoneAbilityName()` (Issue 855). That
@@ -1247,7 +1259,11 @@ closed; **none has run**. The measurement and the per-screen decision table are
   narrated by `X2AccessLadderReader`'s listener on `ChallengeModeScoreChange` at
   `ELD_OnVisualizationBlockCompleted` — the HUD's own registration window, so the words follow
   the banner — in the HUD's own labels; the score and, in a challenge, the countdown are one
-  TRAILING stop of the HUD graph (`AddTLEHudStop`), added only on those missions.
+  TRAILING stop of the HUD graph (`AddTLEHudStop`), added only on those missions. ⛔ "Only on
+  those missions" is now enforced natively: the companion answers a score of 0 in a campaign too
+  (the challenge manager exists there), which spoke "SCORE, 0" on a screen that draws none, so the
+  stop is built only while `GameUI::ScoreHudShowing()` finds `UIChallengeModeHUD` (or its subclass
+  `UILadderModeHUD`) on the stack.
 - **Every other screen is a recipe**, each a modal the ruleset's post-mission loop pushes and
   pops in turn (mission summary → upgrade → squad review → medal progress or medal → end), so
   no two are ever stacked and their order among themselves is free. The squad review pushes the
