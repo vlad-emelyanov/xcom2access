@@ -238,6 +238,11 @@ std::unique_ptr<KeyGraph> gGraph;
 // screen it spoke for is remembered, and the recipe's own attach skips its name for that screen
 // (AnnounceEntry), so the title is heard once and the landing still follows it.
 void* gTitleSpokenFor = nullptr;
+// The Geoscape instance whose title the watcher spoke, kept for as long as that instance stays on
+// the stack. gTitleSpokenFor is consumed by the FIRST attach, and an alert attaching between the
+// title and the tray took it: the tray's attach after the alert closed said "Geoscape" a second
+// time for the same map. Comparison token only, never dereferenced.
+void* gGeoTitleSpokenMap = nullptr;
 
 std::string CinematicTitle()
 {
@@ -368,6 +373,7 @@ void WatchArrivals()
         } else if (GetTickCount64() - gDeferredGeoTitleMs >= gDeferredGeoGraceMs) {
             gDeferredGeoTitle = nullptr;
             SpeakArrivalTitle(map, GeoscapeTitle());
+            gGeoTitleSpokenMap = map;
         }
     }
 
@@ -379,6 +385,8 @@ void WatchArrivals()
             // instance must not outlive it.
             if (gTitleSpokenFor && gTitleSpokenFor == w.seen)
                 gTitleSpokenFor = nullptr;
+            if (w.afterAvenger)
+                gGeoTitleSpokenMap = nullptr;
             w.seen = nullptr;
             w.armed = true;
             continue;
@@ -638,7 +646,10 @@ std::optional<GraphState> TakeParkedFocus(const Recipe* recipe, void* screen)
 void Detach()
 {
     const char* name = gActive ? gActive->logName : "?";
-    if (gAttached && gActive == &kGeoscapeRecipe && gState.CurKey.IsValid())
+    // Tray ENTITY keys only ("geoscape/e<ObjectID>"): a slot key names a position, not a place,
+    // and the scan, action and HUD stops are not where an alert took the player from.
+    if (gAttached && gActive == &kGeoscapeRecipe
+        && gState.CurKey.StructuralKey.rfind("geoscape/e", 0) == 0)
         gGeoFocusKey = gState.CurKey.StructuralKey;
     ParkFocus();
     ClearGeoscapeHover();
@@ -682,7 +693,10 @@ void Detach()
 void AnnounceEntry(bool resumed = false, bool quiet = false)
 {
     // The arrival watcher may have said this screen's title already; once is the rule.
-    const bool titleSpoken = gTitleSpokenFor && gTitleSpokenFor == gScreen;
+    // For the Geoscape, once per map INSTANCE (gGeoTitleSpokenMap), since an alert's attach in
+    // between consumes gTitleSpokenFor.
+    const bool titleSpoken = (gTitleSpokenFor && gTitleSpokenFor == gScreen)
+        || (gActive == &kGeoscapeRecipe && gGeoTitleSpokenMap && gGeoTitleSpokenMap == gScreen);
     gTitleSpokenFor = nullptr;
     if (!resumed && !quiet && !titleSpoken)
         TTS::Speak(gActive->ScreenName());
@@ -1286,6 +1300,7 @@ void RequestAmbientExit()
 void NoteLoadStarted()
 {
     gLoadStartedMs = GetTickCount64();
+    gGeoFocusKey.clear(); // another save's ObjectIDs name other things
     LOG_INFO("MenuNavigator: load requested from the save list - shell menus attach quietly");
 }
 
@@ -1502,6 +1517,12 @@ void OnTick()
                 cinematic ? "on" : "off");
         }
         if (gated) {
+            // A world change (a quickload, a load from anywhere, a mission travel): the remembered
+            // Geoscape entity belongs to the world being left.
+            if (!gGeoFocusKey.empty() && GameUI::LoadScreenShowing()) {
+                LOG_INFO("MenuNavigator: world change - geoscape focus memory dropped");
+                gGeoFocusKey.clear();
+            }
             if (gAttached) {
                 // Only the main menu and the new-game difficulty page, and only while a load is
                 // under way: every other gate (a cinematic, a flight) re-attaches aloud.

@@ -107,7 +107,8 @@ nothing for any of it, the Avenger flying away included.
   `IsCurrentlyInFlight`, which `FlyTo` submits before `OnTakeOff` switches the UI); a pan is
   re-asked every 500 ms while it lasts.
 - ⛔ **A new map instance that comes up already in flight is a departure, not a baseline**, unless
-  one was announced (still under way, or spoken in the last 10 s). The game spawns a fresh
+  one was announced (still under way, or spoken in the last 10 s AND not landed since: a landing
+  inside the 10 s would otherwise swallow the next flight). The game spawns a fresh
   `UIStrategyMap` around a flight start, and an alert raised just after the Bridge covers it before
   any poll sees it: Black Market INVESTIGATE flew silently.
 - ⛔ **Every Geoscape arrival title waits out a grace** (1 s for a replaced instance, 600 ms for a
@@ -117,8 +118,12 @@ nothing for any of it, the Avenger flying away included.
   "Geoscape" / "Avenger departing" were heard. A BLANK stack walk is no evidence that a screen left:
   the arrival watch and the parked-focus prune both hold on one.
 - **The tray cursor survives map instances by structural key** (`gGeoFocusKey`, the pin's
-  ObjectID): a non-resumed Geoscape attach suggests it, so an alert or a blade no longer lands the
-  player on the first icon. The per-instance park could not cover it: it is lost whenever the game
+  ObjectID, tray entity keys only): a non-resumed Geoscape attach suggests it, so an alert or a
+  blade no longer lands the player on the first icon. Dropped on a load request, on any gate with
+  the loading overlay up, and at the main menu: another save's ObjectIDs name other things.
+- **The Geoscape title is said once per map INSTANCE** (`gGeoTitleSpokenMap`): an alert attaching
+  between the watcher's title and the tray consumed the one-shot skip, and the tray's attach after
+  the alert said "Geoscape" again. The per-instance park could not cover it: it is lost whenever the game
   spawns a new map, and (read from the code, not measured) a detach on a blank-walk poll refuses
   to park at all, since the map does not read as on the stack.
 - ⛔ **The geoscape object is found by class scan and dropped whenever the map instance changes.** A

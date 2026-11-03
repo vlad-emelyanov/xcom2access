@@ -119,9 +119,23 @@ bool gClockHeld = false;    // a screen covered the map since the last poll that
 // seconds, for a replacement with a poll's gap in it - says one was.
 bool gRealFlight = false;
 uint64_t gDepartureMs = 0;      // when the last departure was confirmed, 0 for never
+// When a valid poll first saw the map out of flight after that departure. The 10 s memory counts
+// only for a departure NEWER than this: depart, land inside 10 s, and a new flight from a blade
+// on a fresh map already in flight was otherwise taken as the old one and never spoken (with the
+// navigator then dropping the Geoscape title too). Kept separate from gDepartureMs, which the
+// navigator's one-second title window reads and a landing must not erase.
+uint64_t gLandedMs = 0;
 uint64_t gPanCheckMs = 0;       // last re-check of a UI flight the companion called a pan
 constexpr uint64_t kPanRecheckMs = 500;
 constexpr uint64_t kDepartureMemoryMs = 10000;
+
+// A valid poll saw the map out of flight: whatever was flying has landed (or was a pan).
+void NoteOutOfFlight(uint64_t now)
+{
+    gRealFlight = false;
+    if (gDepartureMs && gDepartureMs >= gLandedMs)
+        gLandedMs = now;
+}
 
 void ClockReset()
 {
@@ -247,8 +261,9 @@ void OnTick()
         // just after arriving from the Bridge: the alert covered the new map before any poll saw
         // it, and the first poll that did found it in flight, which the baseline swallowed. Such
         // an instance falls through to the edge test below with its flight not yet counted.
-        const bool announced
-            = gRealFlight || (gDepartureMs && now - gDepartureMs < kDepartureMemoryMs);
+        const bool announced = gRealFlight
+            || (gDepartureMs && gDepartureMs > gLandedMs
+                && now - gDepartureMs < kDepartureMemoryMs);
         gClockMap = gate.map;
         gClockScanning = clock.scanning;
         gClockFlight = clock.flight && announced;
@@ -257,7 +272,7 @@ void OnTick()
                  "announced flight %d",
             clock.timeScale, clock.scanning ? 1 : 0, clock.flight ? 1 : 0, announced ? 1 : 0);
         if (!clock.flight) {
-            gRealFlight = false;
+            NoteOutOfFlight(now);
             return;
         }
         if (announced) {
@@ -267,7 +282,7 @@ void OnTick()
     }
 
     if (!clock.flight)
-        gRealFlight = false;
+        NoteOutOfFlight(now);
 
     // A UI flight the companion called a camera pan: the game takes no input during it, but an
     // airship could still lift off before the UI leaves flight, so it is re-asked at a slow pace.
