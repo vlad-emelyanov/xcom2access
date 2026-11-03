@@ -33,6 +33,9 @@ var string NativeResult;
 var int LastAbilityID;
 var int LastTargetID;
 var bool bWasRaised;
+// Whether the last raised poll was in free aim. The first Back out of a thrown ability's aim drops
+// only the aim: the shot HUD stays up, so no cancel word follows, and the poll used to say nothing.
+var bool bWasFreeAim;
 // The history frame count when the shot HUD came up. A cancel leaves it unchanged by the time the
 // HUD lowers; a fired ability submits a frame first. That is how a cancel is told from a confirm.
 var int RaisedFrameCount;
@@ -105,6 +108,7 @@ function PollTargeting()
 		if (bWasRaised)
 		{
 			bWasRaised = false;
+			bWasFreeAim = false;
 			LastAbilityID = 0;
 			LastTargetID = 0;
 			ResetAim();
@@ -153,9 +157,19 @@ function PollTargeting()
 	// decision next to the data is what stops a regenerated SDK from silently breaking it.
 	if (CursorMethod(HUD) != none)
 	{
+		bWasFreeAim = true;
 		NativeState = "freeaim";
 		NativeResult = PollFreeAim(HUD, Action, AbilityState);
 		return;
+	}
+
+	// Free aim ended with the shot HUD still raised (the first Back drops the aim, the second lowers
+	// the HUD and earns the cancel word): re-announce the ability, so that press is not silent.
+	if (bWasFreeAim)
+	{
+		bWasFreeAim = false;
+		LastAbilityID = 0;
+		ResetAim();
 	}
 
 	if (Action.AbilityObjectRef.ObjectID != LastAbilityID)
@@ -176,6 +190,23 @@ function PollTargeting()
 	LastAbilityID = Action.AbilityObjectRef.ObjectID;
 	LastTargetID = TargetRef.ObjectID;
 	NativeResult = Result;
+}
+
+// One press of the controller's D-pad on the ability bar, while the shot HUD is raised with a target
+// list. Native hides the D-pad from the game in that layer (the game's own handling stepped two
+// abilities per press) and calls this once per press with the FXS_DPAD_* code. It goes through the
+// game's OWN press handler, the one UITacticalHUD.OnUnrealCommand calls on every press, so the
+// commander-ability skip, the row wrap and the activated-grenade guard all stay the game's. Says
+// nothing itself: the poll above speaks the new selection within one interval.
+function CycleAbility(int Cmd)
+{
+	local UITacticalHUD HUD;
+
+	NativeResult = "";
+	HUD = GetTacticalHUD();
+	if (HUD == none || !HUD.m_isMenuRaised || HUD.m_kAbilityHUD == none)
+		return;
+	HUD.m_kAbilityHUD.SetSelectionOnInputPress(Cmd);
 }
 
 // Re-announce the whole shot on demand (Delete), mirroring the tile cursor's re-announce key.
@@ -593,10 +624,10 @@ private function string DescribeTargetBlast(UITacticalHUD HUD, XComGameState_Abi
 	// otherwise be named twice.
 	Victims = UnitsInTiles(Tiles, TargetRef.ObjectID);
 	Contents = DescribeVictims(Victims, Shooter, Warning);
-	if (Contents == "")
-		Result = class'X2AccessVocab'.default.BlastEmpty;
-	else
+	if (Contents != "")
 		Result = class'X2AccessVocab'.default.BlastLabel @ Contents;
+	else if (Warning == "")
+		Result = class'X2AccessVocab'.default.BlastEmpty;
 	AppendPart(Result, Warning);
 
 	if (bVerbose)
@@ -1818,10 +1849,12 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	if (Template != none && Template.AbilityMultiTargetStyle != none)
 	{
 		Contents = BlastContents(AbilityState, Shooter, Tile, Warning);
-		if (Contents == "")
-			AppendPart(Result, class'X2AccessVocab'.default.BlastEmpty);
-		else
+		// "Blast: nothing" only when the warning clause has nobody either: a friend or a civilian in
+		// the ring is named there, and saying nothing was in it as well would contradict the warning.
+		if (Contents != "")
 			AppendPart(Result, class'X2AccessVocab'.default.BlastLabel @ Contents);
+		else if (Warning == "")
+			AppendPart(Result, class'X2AccessVocab'.default.BlastEmpty);
 		AppendPart(Result, Warning);
 	}
 
@@ -1930,14 +1963,21 @@ private function string DescribeVictims(const out array<StateObjectReference> Vi
 			VictimName = class'X2AccessVocab'.default.Yourself;
 		else
 			VictimName = class'X2AccessTacticalEvents'.static.UnitName(Victim);
-		AppendComma(Result, VictimName);
-
-		if (!Victim.IsAlive())
-			continue;
-		if (Victim.ObjectID == Shooter.ObjectID || Victim.GetTeam() == Shooter.GetTeam())
+		// ONE list per unit. A friend is named in the warning clause only and a civilian in theirs,
+		// so the line never says "Blast: yourself, X. WARNING: friendly fire, yourself, X in blast".
+		// What is left in Result is the rest: enemies, and anything already dead.
+		if (Victim.IsAlive() && (Victim.ObjectID == Shooter.ObjectID
+			|| Victim.GetTeam() == Shooter.GetTeam()))
+		{
 			AppendComma(Friends, VictimName);
-		else if (Victim.IsCivilian())
+			continue;
+		}
+		if (Victim.IsAlive() && Victim.IsCivilian())
+		{
 			AppendComma(Civilians, VictimName);
+			continue;
+		}
+		AppendComma(Result, VictimName);
 	}
 
 	if (Friends != "")

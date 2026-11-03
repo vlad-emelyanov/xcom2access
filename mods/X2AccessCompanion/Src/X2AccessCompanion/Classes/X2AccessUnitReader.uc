@@ -64,6 +64,11 @@ const FLD_SEP = "~:~";
 // 0 means "nothing announced yet", which is also the reset state.
 var int LastSelectedID;
 
+// How long a selection readout may wait behind an action still being shown, in real seconds, and
+// when the current wait began (0 = not waiting). See HoldForNarration.
+const SELECTION_HOLD_MAX = 4.0;
+var float SelectionHoldStart;
+
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
 // ---------------------------------------------------------------------------
@@ -123,9 +128,39 @@ function PollSelection()
 
 	if (UnitState.ObjectID == LastSelectedID)
 		return;
+
+	// The selection moves on as soon as a soldier's move leaves them nothing to do, while that move's
+	// own arrival line is still on its way: it is queued when the move's visualization block
+	// completes and spoken a drain later, behind whatever native has already queued this frame.
+	// Waiting here puts the arrival first, which is the order a sighted player sees them in.
+	if (HoldForNarration())
+		return;
+	SelectionHoldStart = 0;
 	LastSelectedID = UnitState.ObjectID;
 
 	NativeResult = DescribeSelection(UnitState);
+}
+
+// True while the new selection should wait for narration that belongs before it: lines the
+// companion has queued and native has not drained yet, or an action the visualizer is still
+// playing (the arrival of the move that ended the last soldier's turn is spoken when it completes).
+// The visualizer half gives up after SELECTION_HOLD_MAX so a stuck visualization cannot silence a
+// selection for good. Nothing is recorded while waiting, so the next poll asks again.
+private function bool HoldForNarration()
+{
+	local float Now;
+
+	if (class'X2AccessNarrator'.default.PendingCount > 0)
+		return true;
+	if (!class'XComGameStateVisualizationMgr'.static.VisualizerBusy())
+	{
+		SelectionHoldStart = 0;
+		return false;
+	}
+	Now = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
+	if (SelectionHoldStart == 0)
+		SelectionHoldStart = Now;
+	return Now - SelectionHoldStart < SELECTION_HOLD_MAX;
 }
 
 // The on-demand half (semicolon): the selected unit's whole stat block. Unlike the poll this
@@ -246,7 +281,9 @@ static function string BuildSquadBrief(bool bTurnStart)
 			continue;
 
 		ShortName = class'X2AccessHelper'.static.ShortName(UnitState);
-		if (UnitState.NumAllActionPoints() > 0)
+		// A soldier who is down keeps the points the game dealt, so the count alone called a bleeding
+		// out soldier Ready. Down is Done, and the status words below name why.
+		if (UnitState.NumAllActionPoints() > 0 && DownWords(UnitState) == "")
 		{
 			if (!bTurnStart)
 				class'X2AccessHelper'.static.AppendComma(Ready, class'X2AccessVocab'.static.FillS2(
@@ -256,8 +293,9 @@ static function string BuildSquadBrief(bool bTurnStart)
 		}
 
 		Status = "";
-		class'X2AccessHelper'.static.AppendComma(Status,
-			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
+		if (DownWords(UnitState) == "")
+			class'X2AccessHelper'.static.AppendComma(Status,
+				class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 		class'X2AccessHelper'.static.AppendComma(Status,
 			class'X2AccessObjectScanner'.static.StatusWords(UnitState, true));
 
@@ -555,12 +593,32 @@ private function string DescribeType(XComGameState_Unit UnitState)
 	return ClassTemplate.DisplayName;
 }
 
+// The game's own status word for a soldier who cannot act at all: bleeding out first, then
+// unconscious, the same two words and order StatusWords leads with. Empty for everyone else.
+// Static and public so the squad brief and this reader cannot disagree about who is down.
+static function string DownWords(XComGameState_Unit UnitState)
+{
+	if (UnitState == none)
+		return "";
+	if (UnitState.IsBleedingOut())
+		return class'X2StatusEffects'.default.BleedingOutFriendlyName;
+	if (UnitState.IsUnconscious())
+		return class'X2StatusEffects'.default.UnconsciousFriendlyName;
+	return "";
+}
+
 // The move pips, plus the overwatch icon beside them. NumAllActionPoints() is the count
 // RealizeMoves feeds Flash, not a re-derivation: it counts every action point TYPE, which is why
 // a Momentum or move-only point still reads as an action the player has.
 private function string DescribeActions(XComGameState_Unit UnitState)
 {
 	local string Result;
+
+	// A soldier who is down cannot act, whatever the points say: speak the game's status word, and
+	// no actions and no overwatch (the flag draws the critical-wound counter, not a pip row).
+	Result = DownWords(UnitState);
+	if (Result != "")
+		return Result;
 
 	Result = class'X2AccessHelper'.static.ActionPointWords(UnitState);
 

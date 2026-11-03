@@ -66,6 +66,13 @@ var int PendingMoveUnitID;
 // level is a CEILING the cursor lands under, never a floor it is pinned to (LandingTile).
 var int LastSpokenFloor;
 
+// CursorFloorPoll's record of the active soldier: who and where they stood at the last poll, and
+// whether they moved (or the selection changed) since the floor was last settled. A floor change
+// that follows the soldier's own move is the game re-flooring its camera around them, not the
+// player moving the cursor, so it is adopted silently (see CursorFloorPoll).
+var int PollUnitID, PollUnitX, PollUnitY, PollUnitZ;
+var bool bFloorFromUnit;
+
 // What the player last heard about buildings — DescribeIndoor's change detector, so "Inside
 // building" and "Outside" are spoken on the crossing and never on every step. 0 = nothing heard
 // yet (reset with every plant), 1 = outside, 2 = inside, 3 = on a roof. The building is
@@ -200,14 +207,33 @@ function CursorFloorPoll()
 	local XComTacticalController TC;
 	local XCom3DCursor Cursor;
 	local XComWorldData WorldData;
+	local XComGameState_Unit UnitState;
 	local TTile Target;
 	local int Control;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
 		return;
+
+	UnitState = ActiveUnitState();
+	if (UnitState != none && (UnitState.ObjectID != PollUnitID || UnitState.TileLocation.X != PollUnitX
+		|| UnitState.TileLocation.Y != PollUnitY || UnitState.TileLocation.Z != PollUnitZ))
+	{
+		PollUnitID = UnitState.ObjectID;
+		PollUnitX = UnitState.TileLocation.X;
+		PollUnitY = UnitState.TileLocation.Y;
+		PollUnitZ = UnitState.TileLocation.Z;
+		bFloorFromUnit = true;
+	}
+
 	if (Cursor.m_iRequestedFloor == LastSpokenFloor)
+	{
+		// Settled with nothing to say: the move did not change the floor, so nothing is owed. Only
+		// once the player is in control with the visualizer idle, because the re-floor can land late.
+		if (bFloorFromUnit && PlayerControl() == 2)
+			bFloorFromUnit = false;
 		return;
+	}
 	// The game re-floors the camera under the AI's visualization (measured: "Floor 0 of 2" spoken
 	// mid enemy turn with no key pressed). Nothing the player did, so nothing to say and nothing to
 	// re-land: adopt the level silently. Our own moves adopt LastSpokenFloor themselves, so this gate
@@ -216,6 +242,7 @@ function CursorFloorPoll()
 	Control = PlayerControl();
 	if (Control == 0)
 	{
+		bFloorFromUnit = false;
 		LastSpokenFloor = Cursor.m_iRequestedFloor;
 		return;
 	}
@@ -223,12 +250,23 @@ function CursorFloorPoll()
 		return;
 	if (LastSpokenFloor < 0 || !bPlanted || PlantedMissionID != CurrentMissionID())
 	{
+		bFloorFromUnit = false;
 		LastSpokenFloor = Cursor.m_iRequestedFloor;
 		return;
 	}
 
 	bMovePending = false;
 	Target = LandingTile(Cursor, WorldData, CurX, CurY, Cursor.m_iRequestedFloor);
+	if (bFloorFromUnit)
+	{
+		// The soldier moved or the selection changed, and the game re-floored around them. The
+		// player's own move already has its arrival line, and a cursor readout here said a stale
+		// tile ("Ally ... Out of range") right after it. Re-land under the new ceiling so the
+		// pathing clamp stays honest, and say nothing: the cursor is read when the player moves it.
+		bFloorFromUnit = false;
+		SetCursorTile(Cursor, WorldData, Target);
+		return;
+	}
 	NativeResult = FloorWord(Cursor) $ ".";
 	if (VerticalDrawn(WorldData, Target))
 		AppendPart(NativeResult, HeightWord(CurZ, Target.Z));
@@ -1565,13 +1603,16 @@ private static function string HeightWord(int FromZ, int ToZ)
 	return "";
 }
 
-// "Floor N of M" in the game's own numbering — m_iRequestedFloor is what the camera band, the
-// cutaway and the pathing clamp all key on, so the spoken number is the one every consumer
-// agrees about. Read AFTER SetCursorTile, which re-derives it from the landed tile.
+// "Floor N of M" — m_iRequestedFloor is what the camera band, the cutaway and the pathing clamp
+// all key on. Read AFTER SetCursorTile, which re-derives it from the landed tile.
+// ⛔ The engine counts bands from ZERO and GetMaxFloor is the highest INDEX, while a building's
+// own storeys (DescribeIndoor) count from ONE out of a count. Speaking the raw pair gave one
+// tile three answers, "floor 0 of 2" outside against "floor 2 of 3" inside it, so both words
+// are one-based out of a count: index plus one of highest index plus one.
 private function string FloorWord(XCom3DCursor Cursor)
 {
 	return class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.FloorOf,
-		Cursor.m_iRequestedFloor, Cursor.GetMaxFloor());
+		Cursor.m_iRequestedFloor + 1, Cursor.GetMaxFloor() + 1);
 }
 
 // Where the cursor stands relative to buildings — "Inside building, floor 2 of 3" on entering,

@@ -186,6 +186,18 @@ const Mapping kMap[] = {
     // Targeting: the game steers and confirms; LT adds the hit breakdown on Y.
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbTarget | kLbFree, kHeld, kPress, 'H', kNone, false},
 
+    // Targeting only (a target list, not free aim): the mod is the ONLY thing that cycles the
+    // ability bar. The plain D-pad is hidden from the game here and each press is one synthetic
+    // claim, F13 to F16 (keys nothing else binds, reachable by this table alone), which
+    // tactical_hud.cpp turns into one call to the game's own SetSelectionOnInputPress. Live, the
+    // game's own handling stepped TWO abilities per press and skipped entries. ⛔ These are NOT the
+    // arrows: the arrow claims belong to other layers, and an LT chord below must stay a no-op here.
+    // Plain only (LtFree), so the LT chords of the next block keep their own hide.
+    {"DUp", kBtn, XINPUT_GAMEPAD_DPAD_UP, kLbTarget, kFree, kPress, VK_F13, kNone, false},
+    {"DDown", kBtn, XINPUT_GAMEPAD_DPAD_DOWN, kLbTarget, kFree, kPress, VK_F14, kNone, false},
+    {"DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget, kFree, kPress, VK_F15, kNone, false},
+    {"DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget, kFree, kPress, VK_F16, kNone, false},
+
     // Free aim only (grenade, cone, line: the aim point is a POINT). The left stick and the plain
     // D-pad stay the game's: the stick moves the aim point and the D-pad turns the camera or cycles
     // abilities. The right stick does nothing in the game here, so it drives the object scanner as
