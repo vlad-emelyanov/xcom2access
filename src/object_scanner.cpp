@@ -86,6 +86,24 @@ void SimpleCall(const char* funcName)
     Call(funcName, zeros);
 }
 
+// Asked ahead of the go-to-marker verb: the selection may name a unit that has died since it was
+// announced. True when it did, and the refreshed reading was spoken instead of the jump; false when
+// the selection is live (its tile is then current) or the companion could not be asked, in which
+// case the verb runs and says its own refusal.
+bool RefreshedInstead()
+{
+    if (!GameUI::FindCompanionCDO(kScannerClass))
+        return false;
+    int64_t zeros[2] = {};
+    std::string result;
+    if (!GameUI::CallCompanion(kScannerClass, "RefreshSelection", zeros, &result))
+        return false;
+    if (result.empty())
+        return false;
+    Narrator::Say(Narrator::Channel::Aid, result);
+    return true;
+}
+
 // Once per press, no auto-repeat: same discipline as the tile cursor, and a held cycle key would
 // race through a short ring faster than the reader can speak any of it.
 std::function<void(const InputArbiter::KeyEvent&)> OnPress(std::function<void()> fn)
@@ -216,6 +234,8 @@ void Init()
             // While free-aiming, "go there" means AIM there: the selection is what the player
             // wants to throw at, and planting a walk cursor instead would answer a question they
             // did not ask. Everything else about the scanner is unchanged between the modes.
+            if (RefreshedInstead())
+                return;
             if (FreeAim::IsActive())
                 FreeAim::AimAtMarker();
             else

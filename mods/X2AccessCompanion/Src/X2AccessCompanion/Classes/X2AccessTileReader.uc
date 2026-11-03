@@ -82,6 +82,10 @@ var int LastIndoorFloor;
 var int LastIndoorFloorCount;
 var vector LastIndoorBuildingPos;
 
+// The target list the last cursor STEP spoke (soldier id, colon, names), so a step onto a tile with
+// the same targets stays quiet. Empty = nothing spoken, or the list was last empty.
+var string LastStepPreview;
+
 // Whether the tile the player last landed on was in the squad's sight — the change detector
 // behind the line-of-sight earcons (CueSight). 0 = nothing heard yet (reset with every plant),
 // 1 = in sight, 2 = out of sight. Edge-triggered like DescribeIndoor: the cue marks the CROSSING,
@@ -438,7 +442,7 @@ function CursorMoveTo()
 			Refusal = class'X2AccessVocab'.default.ReachOutOfRange;
 		else
 			Refusal = class'X2AccessVocab'.default.CannotStopThere;
-		Desc = OffsetWords(CursorTile, Dest);
+		Desc = OffsetWords(UnitState.TileLocation, Dest);   // from the SOLDIER, as every other offset and the path length are
 		if (Desc != "")
 			AppendPart(Refusal, class'X2AccessVocab'.static.FillS(
 				class'X2AccessVocab'.default.Nearest, Desc));
@@ -627,8 +631,10 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 	// The game's own Gameplay option "Show Target Preview" keeps the strip up on every hover
 	// instead of only while Alt is held; on, the strip rides every step here too. LAST, because
 	// it is the long clause and everything before it is what a step is for.
+	// A step says only who CAN be shot from here and only when that list changed; the explicit
+	// re-read (bVerbose) keeps the whole strip, greyed icons included.
 	if (!bNoStop && TargetPreviewAlwaysOn())
-		AppendPart(Result, DescribeTargetPreview(Tile, false));
+		AppendPart(Result, DescribeTargetPreview(Tile, false, !bVerbose));
 
 	if (Result == "")
 		Result = class'X2AccessVocab'.default.Clear;
@@ -747,7 +753,7 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 // Greyed icons — enemies on the strip now that could NOT be shot from Tile — are "not
 // targetable", because a sighted player sees them dim rather than gone. bSpeakEmpty: a pressed
 // key owes an answer; the per-step line stays silent at zero, as the rest of it does.
-private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty)
+private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, optional bool bStepLine)
 {
 	local XComPresentationLayer Pres;
 	local UITacticalHUD HUD;
@@ -760,7 +766,7 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty)
 	local GameRulesCache_VisibilityInfo Info, EmptyInfo;
 	local array<StateObjectReference> Targets, VisibleToPlayer;
 	local array<int> AffIDs, AffSquadsight, AffCover;
-	local string Result, Entry, Heading;
+	local string Result, Entry, Heading, Key;
 	local int i, j;
 
 	UnitState = ActiveUnitState();
@@ -835,6 +841,8 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty)
 			Entry = class'X2AccessTacticalReader'.static.DescribeNonUnitTarget(Targets[i]);
 
 		j = AffIDs.Find(Targets[i].ObjectID);
+		if (j == INDEX_NONE && bStepLine)
+			continue;
 		if (j == INDEX_NONE)
 			AppendComma(Entry, class'X2AccessVocab'.default.NotTargetable);
 		else
@@ -847,6 +855,24 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty)
 				AppendComma(Entry, class'X2AccessTacticalReader'.static.CoverWords(ECoverType(AffCover[j])));
 		}
 		AppendPart(Result, Entry);
+	}
+
+	if (bStepLine)
+	{
+		// Only on a change: the same list on the next tile is the strip staying as it was. Keyed by
+		// the soldier too, since the list is about what THEY could shoot. An empty list resets the
+		// memory, so the targets coming back are heard again.
+		Key = string(UnitState.ObjectID) $ ":" $ Result;
+		if (Result == "" || Key == LastStepPreview)
+		{
+			if (Result == "")
+				LastStepPreview = "";
+			return "";
+		}
+		LastStepPreview = Key;
+		Heading = class'X2AccessVocab'.default.TargetsHeading;
+		AppendPart(Heading, Result);
+		return Heading;
 	}
 
 	if (Result == "")
@@ -1722,7 +1748,7 @@ private function string DescribeIndoor(XComWorldData WorldData, TTile Tile, bool
 
 	bNewBuilding = Here >= 2 && (LastIndoorState != Here || BuildingPos != LastIndoorBuildingPos);
 	bChanged = Here != LastIndoorState || bNewBuilding
-		|| (Here == 2 && (FloorNum != LastIndoorFloor || Count != LastIndoorFloorCount));
+		|| (Here == 2 && FloorNum != LastIndoorFloor);
 	if (LastIndoorState == 0 && Here == 1 && !bForce)
 		bChanged = false;
 
@@ -1740,16 +1766,12 @@ private function string DescribeIndoor(XComWorldData WorldData, TTile Tile, bool
 				Result = class'X2AccessVocab'.default.InsideDropship;
 			else
 				Result = class'X2AccessVocab'.default.InsideBuilding;
-			if (Count > 0)
-				AppendComma(Result, class'X2AccessVocab'.static.Fill2(
-					class'X2AccessVocab'.default.BuildingFloorOf, FloorNum, Count));
-			else
-				AppendComma(Result, class'X2AccessVocab'.static.Fill1(
-					class'X2AccessVocab'.default.BuildingFloor, FloorNum));
+			// No "of N": the count came from Found.Floors, and Found is whichever floor volume
+			// the iteration met first for nested or overlapping volumes, so one spot read
+			// "floor 1 of 2" and then "floor 1 of 3". The count still decides the roof above.
+			AppendComma(Result, class'X2AccessVocab'.static.Fill1(
+				class'X2AccessVocab'.default.BuildingFloor, FloorNum));
 		}
-		else if (Count > 0)
-			Result = class'X2AccessVocab'.static.Fill2(
-				class'X2AccessVocab'.default.BuildingFloorChangedOf, FloorNum, Count);
 		else
 			Result = class'X2AccessVocab'.static.Fill1(
 				class'X2AccessVocab'.default.BuildingFloorChanged, FloorNum);
