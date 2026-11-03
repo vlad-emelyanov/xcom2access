@@ -1,6 +1,7 @@
 #include "menu_navigator.h"
 #include "game_ui.h"
 #include "input_arbiter.h"
+#include "keyboard_gate.h"
 #include "recipes/recipe_context.h"
 #include "recipes/recipes.h"
 #include "tactical_hud.h"
@@ -225,6 +226,18 @@ bool gCinematic = false;  // bCinematicMode as of the last poll — logged becau
 
 std::unique_ptr<KeyGraph> gGraph;
 
+// What the last GATE detach took away (the stack's input block or a movie, not a screen opening on
+// top): the recipe, the screen instance and when. Attach compares against it to tell a return
+// from an arrival. Comparison tokens only, never dereferenced.
+const Recipe* gGateDetachRecipe = nullptr;
+void* gGateDetachScreen = nullptr;
+uint64_t gGateDetachMs = 0;
+constexpr uint64_t kGateQuietMs = 60000;
+
+// Set by a node's handler (Recipes::RequestAmbientExit) and consumed by Recipes::OnActivate once
+// the handler has returned.
+bool gAmbientExitRequested = false;
+
 // The frame differ's memory (spec A4/§7.3): the identity last spoken.
 ControlId gLastSpoken;
 
@@ -421,14 +434,14 @@ void Detach()
 // A RESUMED attach — back on a screen whose focus was parked while something covered it — skips
 // the name: the player never left this screen in their own mind, and the control they come back
 // to (a slot now holding the soldier they just picked) is the news.
-void AnnounceEntry(bool resumed = false)
+void AnnounceEntry(bool resumed = false, bool quiet = false)
 {
-    if (!resumed)
+    if (!resumed && !quiet)
         TTS::Speak(gActive->ScreenName());
     GraphNode* landing = gGraph->CurrentNode();
     if (landing) {
         std::string line = GraphAnnouncer::ComposeFull(landing);
-        if (!line.empty())
+        if (!line.empty() && !quiet)
             TTS::Speak(line);
         gLastSpoken = landing->Id;
         RefreshLiveBaseline(landing);
@@ -471,8 +484,21 @@ void Attach()
     // An ambient attach is SILENT and unfocused: it happens the moment a mission's HUD settles,
     // mid-gameplay, and announcing a screen the player did not navigate to would be noise. The
     // player hears it when they ask for it (Tab → AnnounceEntry).
+    // ⛔ A re-attach to the screen a GATE just took away is not an arrival. Starting a load gates
+    // the UI (a movie, the stack's input block), the navigator detaches, and when the gate lifts
+    // with the same menu still up the attach read the screen's name and its landing a second time
+    // - the main menu and NEW GAME, once more, as loading began. The player never left the screen,
+    // so the cursor is restored and nothing is said. Bounded, so a long cutscene over a menu
+    // still announces the return.
+    const bool quiet = gGateDetachRecipe == gActive && gGateDetachScreen == gScreen
+        && GetTickCount64() - gGateDetachMs < kGateQuietMs;
+    gGateDetachRecipe = nullptr;
+    gGateDetachScreen = nullptr;
+    if (quiet)
+        LOG_INFO("MenuNavigator: re-attached to %s after a gate - not re-announced",
+            gActive->logName);
     if (gFocused)
-        AnnounceEntry(resumed);
+        AnnounceEntry(resumed, quiet);
 
     // ONE announcement per session about the companion, and this is its moment: the first
     // main-menu attach is after DLC enumeration (so the package is loaded or never will be)
@@ -752,6 +778,25 @@ void OnArrow(GraphDir dir)
         }
     }
     MoveResult r = gGraph->Move(dir);
+    // ⛔ The HUD layer's stops are rows (abilities, commands, targets), and a row has Left/Right
+    // transitions and no Up/Down, so the d-pad's vertical half was a silent edge there. On a
+    // controller the pad has no other use for it in this layer (RB / LB change stop), so an
+    // Up/Down that finds nothing steps the row the way Left/Right do. Controller mode only: the
+    // keyboard HUD layer in mouse mode keeps its silent edge, as it always has.
+    if (!r.Moved && gActive == &kTacticalHudRecipe && KeyboardGate::ControllerMode()
+        && (dir == GraphDir::Up || dir == GraphDir::Down)) {
+        // Only on a stop that is a single row: no node of it has a vertical transition.
+        bool singleRow = false;
+        if (const GraphNode* cur = gGraph->CurrentNode(); cur && gGraph->Current()) {
+            singleRow = true;
+            for (GraphNode* n : gGraph->Current()->Order)
+                if (n->StopKey == cur->StopKey
+                    && (n->GetTransition(GraphDir::Up) || n->GetTransition(GraphDir::Down)))
+                    singleRow = false;
+        }
+        if (singleRow)
+            r = gGraph->Move(dir == GraphDir::Down ? GraphDir::Right : GraphDir::Left);
+    }
     if (r.Moved) {
         WriteBackFocus(r.To);
         // The native scroll cue lives only in the game's own key handler — the path our
@@ -853,7 +898,19 @@ void OnActivate()
 {
     if (!gGraph)
         return;
-    if (gGraph->Activate()) {
+    gAmbientExitRequested = false;
+    const bool activated = gGraph->Activate();
+    if (gAmbientExitRequested) {
+        gAmbientExitRequested = false;
+        if (gActive && gActive->ambient && gFocused) {
+            // Forget the focus too: a layer re-entered on the control that was just pressed
+            // would put the next accept press on it (End Turn ended a second turn this way).
+            gState = GraphState{};
+            ExitAmbientFocus(/*silent*/ false);
+        }
+        return;
+    }
+    if (activated) {
         SpeakStateAfterChange();
         return;
     }
@@ -870,6 +927,11 @@ void OnActivate()
         GameUI::PlayNavSound();
         SpeakMove(r.From, r.To, r.TransitionLabel);
     }
+}
+
+void RequestAmbientExit()
+{
+    gAmbientExitRequested = true;
 }
 
 } // namespace Recipes
@@ -1077,8 +1139,17 @@ void OnTick()
                 cinematic ? "on" : "off");
         }
         if (gated) {
-            if (gAttached)
+            if (gAttached) {
+                // Only the main menu and the new-game difficulty page, and only while a load is
+                // under way: every other gate (a cinematic, a flight) re-attaches aloud.
+                if ((gActive == &kMainMenuRecipe || gActive == &kDifficultyRecipe)
+                    && GameUI::LoadScreenShowing()) {
+                    gGateDetachRecipe = gActive;
+                    gGateDetachScreen = gScreen;
+                    gGateDetachMs = now;
+                }
                 Detach();
+            }
             return;
         }
         // A cutscene that started UNDER an attached recipe takes its screen away exactly as a

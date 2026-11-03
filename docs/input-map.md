@@ -164,6 +164,15 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | |
 | LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | |
 
+⛔ **Y is not Dark Events on the Geoscape, and does nothing there.** The game's own
+`UIStrategyMap.OnUnrealCommand` opens the board on `FXS_BUTTON_Y`, but the Menu layer hides Y from
+the game and maps it to Space, a key the tray does not claim (a synthetic key reaches mod claims
+only). Dark Events is the HUD stop's button, reached by RB (Tab) from the tray. A scan, which the
+game starts with Enter or Space or A on the parked site, is the first node of the tray's `actions`
+stop on a pad (`docs/surfaces/strategy.md`, the clock). In the tactical HUD layer D-pad Up/Down
+retry as Left/Right when the move finds nothing (controller mode only; the stops are rows), and A
+on End Turn leaves the layer (`docs/surfaces/tactical.md`).
+
 Start, Back, L3 and R3 are the game's in every layer. LT is hidden from the game in every layer but
 None; a chord's button is hidden only while LT is held. An LT tap is a press and release with no
 chord between: if a chord fired while LT was held, the release does nothing. A stick is zeroed

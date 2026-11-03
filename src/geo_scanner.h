@@ -31,6 +31,13 @@ void Init();
 /// internally; off the geoscape it is one stack walk. Game thread only.
 void OnTick();
 
+/// The pad's route to a scan, called by the tray recipe's scan node (the key route is Space, which
+/// a pad press cannot reach: a synthetic key runs mod claims only). Asks the companion what the
+/// game's own key handler asks, `IsScanningAllowedAtCurrentLocation`; when it is not allowed,
+/// speaks the game's `m_strScanDisabled` text and does nothing; when it is, calls the screen's own
+/// `ToggleScan`, whose edge the clock watch then speaks. Game thread only.
+void ToggleScan();
+
 /// Is the ring live — the geoscape up and nothing over it? Shared with the menu navigator so the
 /// tray recipe and the ring stand down at the same instants rather than each deciding separately.
 bool IsActive();

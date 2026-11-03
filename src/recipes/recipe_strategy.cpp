@@ -8,6 +8,7 @@
 
 #include "doom_meter.h" // CountdownLine — the Avatar stop and the change watch share the words
 #include "game_ui.h"
+#include "geo_scanner.h"
 #include "log.h"
 #include "tts.h"
 #include "vocab.h"
@@ -2155,8 +2156,38 @@ void CallGeoAction(int regionId, int verb)
     gGeoActions.Invalidate();
 }
 
+// The scan node: the pad's way to start the clock. A key reaches ToggleScan as Space (or Enter, ours
+// here), and a pad press is a synthetic key that runs mod claims only, so without this node a pad
+// player has no route to a scan and time can never pass. It is a node rather than a mapped button
+// because the layer's own buttons are already spoken for (Y is Space, a key the tray does not
+// claim) and a node needs no new gate: the same list the Dark Events verb is on, available in both
+// modes, spoken by name.
+//
+// The label is the game's own nav-help verb (m_strScanSite, or m_strStopTime while the clock is
+// running), read at announce time because the clock changes it under the player. Activation is
+// GeoScanner::ToggleScan: the game's own gate (scanning allowed at the Avenger's location) and,
+// when it refuses, the game's own reason (m_strScanDisabled); otherwise the screen's own ToggleScan.
+void AddScanNode(GraphBuilder& b)
+{
+    NodeVtable vt;
+    vt.Type = &ButtonType();
+    vt.Announcements.emplace_back(
+        []() {
+            const GameUI::GeoClock clock = GameUI::ReadGeoClock(gScreen);
+            return clock.valid && clock.scanning ? Vocab::GeoscapeStopTimeVerb()
+                                                 : Vocab::GeoscapeScanVerb();
+        },
+        /*live*/ false, AnnouncementKinds::Label);
+    vt.OnActivate = []() { GeoScanner::ToggleScan(); };
+    b.AddItem(ControlId::Structural("geoscape/scan"), std::move(vt));
+}
+
 void BuildRegionActions(GraphBuilder& b, const GameUI::StrategyMapView& view)
 {
+    // The stop always exists now: the scan node is in it, ahead of the region buttons.
+    b.BeginStop("actions");
+    AddScanNode(b);
+
     std::vector<void*> key;
     key.reserve(view.icons.size() + 1);
     for (const GameUI::TrayIcon& icon : view.icons)
@@ -2181,7 +2212,6 @@ void BuildRegionActions(GraphBuilder& b, const GameUI::StrategyMapView& view)
             // Its own stop, and a context label because the buttons have no group name of their
             // own: on screen their grouping is spatial (each sits on its region's pin), which is
             // exactly the channel this layer cannot use.
-            b.BeginStop("actions");
             b.PushContext(Vocab::GeoscapeRegionActions);
             any = true;
         }
@@ -2327,6 +2357,9 @@ std::unique_ptr<GraphRender> BuildGeoscape()
         b.AddLabel(ControlId::Structural("geoscape/empty"), []() {
             return std::string(Vocab::GeoscapeTrayEmpty) + ". " + Vocab::GeoscapeLeaveHint;
         });
+        // Time must still be able to pass from an empty tray.
+        b.BeginStop("actions");
+        AddScanNode(b);
         BuildDoomStop(b, gScreen);
         AddResourceStop(b);
         return b.Build();
@@ -2565,7 +2598,8 @@ constexpr const char* kPopupReaderClass = "X2AccessPopupReader";
 //
 // LAYOUT, in the screen's own order: a heading stop (the title, the help line, then the two
 // countdowns when the screen draws them), ONE STOP PER CARD (title, then status, summary and
-// quote for an open card; cost, unlock caption and the reveal verb for a hidden one), then the
+// quote for an open card; ONE line of concealed title, cost and unlock caption plus the reveal
+// verb for a hidden one, so a landing speaks the price), then the
 // actions stop. No column headings are drawn, so this is cards, not a sheet.
 //
 // ⛔ A HIDDEN card reads only what UpdateDarkEventCardLocked is handed: the concealed title the
@@ -2636,10 +2670,16 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
         // stamp on a sentence ("status, 2 of 4") is noise (the mission blade's pattern).
         b.PushContext("", "", /*positions*/ false);
         int before = added;
-        addLine(base + "title", RecField(rec, "title"));
         if (state == "locked") {
-            addLine(base + "cost", RecField(rec, "cost"));
-            addLine(base + "unlock", RecField(rec, "unlock"));
+            // ONE node for the whole locked face. A stop speaks only the node it lands on, so with
+            // the cost and the unlock caption on nodes of their own a Tab landed on the concealed
+            // title alone - "Hidden Event" and nothing else - and the price sat a DDown away,
+            // unannounced. The concealed title, the reveal cost and (only when the reveal is
+            // affordable) the unlock caption are what the card draws, so they are one line; the
+            // reveal verb stays its own button below it.
+            addLine(base + "face",
+                JoinPhrases(JoinPhrases(RecField(rec, "title"), RecField(rec, "cost")),
+                    RecField(rec, "unlock")));
             if (RecField(rec, "canreveal") == "1") {
                 std::string label = RecField(rec, "reveal");
                 if (label.empty())
@@ -2657,6 +2697,7 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
                 added++;
             }
         } else {
+            addLine(base + "title", RecField(rec, "title"));
             addLine(base + "status", RecField(rec, "status"));
             addLine(base + "summary", RecField(rec, "summary"));
             addLine(base + "quote", JoinPhrases(RecField(rec, "quote"), RecField(rec, "author")));

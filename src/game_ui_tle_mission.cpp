@@ -129,6 +129,12 @@ std::string ReadStringElem(const void* obj, int32_t offset, int index)
 
 } // namespace
 
+bool ScoreHudShowing()
+{
+    // UILadderModeHUD extends UIChallengeModeHUD, so one tolerant walk finds either.
+    return FindStackScreenRaw("UIChallengeModeHUD", ClassMatch::Derived) != nullptr;
+}
+
 // ---- the scoring dialogs ----
 
 void* FindScoringDialog()
