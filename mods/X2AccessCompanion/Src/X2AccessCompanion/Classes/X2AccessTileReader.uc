@@ -1643,17 +1643,15 @@ private static function string HeightWord(int FromZ, int ToZ)
 	return "";
 }
 
-// "Floor N of M" — m_iRequestedFloor is what the camera band, the cutaway and the pathing clamp
+// "Floor N" — m_iRequestedFloor is what the camera band, the cutaway and the pathing clamp
 // all key on. Read AFTER SetCursorTile, which re-derives it from the landed tile.
-// ⛔ The engine counts bands from ZERO, so N is index plus one. The plot's band count (M) and a
-// building's own floor count (DescribeIndoor, which keeps its "floor X of Y") number different
-// things and disagree on raised ground, so the total should go: this word wants a plain
-// "Floor N" vocab entry, which does not exist yet. Until it does the existing word stays, with the
-// one-based pair, and the call site is this one line.
+// ⛔ The engine counts bands from ZERO, so N is index plus one. No "of M": the plot's band count
+// and a building's own floor count (DescribeIndoor) number different things and disagree on
+// raised ground, so a total here contradicted the indoor line on the same tile.
 private function string FloorWord(XCom3DCursor Cursor)
 {
-	return class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.FloorOf,
-		Cursor.m_iRequestedFloor + 1, Cursor.GetMaxFloor() + 1);
+	return class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.FloorLevel,
+		Cursor.m_iRequestedFloor + 1);
 }
 
 // Where the cursor stands relative to buildings — "Inside building, floor 2 of 3" on entering,

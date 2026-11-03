@@ -708,7 +708,7 @@ var localized string PathHazards;
 
 var localized string HeightUp;
 var localized string HeightDown;
-var localized string FloorOf;
+var localized string FloorLevel;
 
 var localized string Outside;
 var localized string OnRoof;
@@ -716,9 +716,7 @@ var localized string InsideUFO;
 var localized string InsideDropship;
 var localized string InsideBuilding;
 var localized string BuildingFloor;
-var localized string BuildingFloorOf;
 var localized string BuildingFloorChanged;
-var localized string BuildingFloorChangedOf;
 
 // ---------------------------------------------------------------------------
 // The object scanner

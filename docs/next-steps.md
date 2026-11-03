@@ -1141,7 +1141,7 @@ land tile against `GetTargetLocations`.
 The world-mode cursor's **ceiling model, live** (`docs/surfaces/tactical.md`, the floor-level
 rule) has not been heard yet. Gatecrasher with a soldier on a roof: step off the edge and expect
 `Down 4` then the ground tile, step back and expect `Up 4` onto the roof (the level stays where
-the soldier switch put it), `Ctrl+,` on open ground should speak `Floor N of M` and NOT move the
+the soldier switch put it), `Ctrl+,` on open ground should speak `Floor N` and NOT move the
 cursor, and a marker jump onto a roof from the ground should speak the new level and then be
 movable with Backspace. Shape-count the ring for `Up N`/`Down N` afterwards: stairs should show
 `N=1`, roofs `N=4`, and a distribution with nothing but one value is the audit rule from

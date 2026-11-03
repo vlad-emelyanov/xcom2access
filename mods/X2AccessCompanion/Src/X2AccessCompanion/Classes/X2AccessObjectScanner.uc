@@ -97,7 +97,7 @@ const KEY_HAZARD = -200;    // minus the hazard type index — see HazardWord
 // hundreds of thousands on a big grid.
 const KEY_CONNECTOR = -300000000;
 // The same scheme for cover spots, minus the LOWEST linear tile index in the cluster — which is
-// origin-independent, so the selection survives the scan window sliding with the cursor where a
+// origin-independent, so the selection survives the scan window sliding with the origin where a
 // key built from the nearest member would not. The 100-million gap below KEY_CONNECTOR is the
 // collision budget: the two ranges cannot meet until a map has 100 million tiles.
 const KEY_COVER = -400000000;
@@ -2191,7 +2191,7 @@ private function AddThresholdEdge(XComWorldData WorldData, TTile Origin, TTile T
 	// The tile you would WALK to is the nearer end of the edge — the same answer the frontier and
 	// cover rings give to the same question. The KEY above is deliberately NOT this tile: it is
 	// built from T, which is the lower-coordinate end by the +X/+Y sweep order and therefore
-	// origin-independent, so the selection survives the scan window sliding with the cursor.
+	// origin-independent, so the selection survives the scan window sliding with the origin.
 	M.Tile = (TileDistance(Origin, T) <= TileDistance(Origin, N)) ? T : N;
 	// Asked of the threshold's own actor, so a door the history never adopted still answers.
 	M.Detail = DoorStateWords(Interactive);
@@ -2374,9 +2374,10 @@ private function string SpanWords(int Span)
 // Shared plumbing
 // ---------------------------------------------------------------------------
 
-// Where distances and bearings are measured from. Same rule as RT's ScanFrom(): the planted tile
-// cursor if there is one this mission, else the active soldier — so browsing the ring and stepping
-// the cursor describe the same world from the same place.
+// Where distances and bearings are measured from. Outside free aim it is the ACTIVE SOLDIER, never
+// the planted tile cursor: the ring is how a player picks where to send the soldier, and a live
+// tester choosing move targets read "3 tiles north" as from the soldier when it was from wherever
+// the cursor was last left. The cursor's own readout already answers "what is around this tile".
 private function bool ScanOrigin(out TTile Origin)
 {
 	local XComGameState_Unit UnitState;
@@ -2384,31 +2385,14 @@ private function bool ScanOrigin(out TTile Origin)
 	// Free aim: the point the player is steering is the aim tile, and the walk cursor was left
 	// wherever it last was, which can be the very marker being read ("0 tiles" for a terminal the
 	// aim point was four tiles from). Before the first aim key the aim point is the shooter's own
-	// tile, so that is the origin until it is planted.
-	if (class'X2AccessTacticalReader'.default.bWasFreeAim)
+	// tile, which is the soldier origin below.
+	if (class'X2AccessTacticalReader'.default.bWasFreeAim
+		&& class'X2AccessTacticalReader'.default.bAimPlanted
+		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
 	{
-		if (class'X2AccessTacticalReader'.default.bAimPlanted
-			&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
-		{
-			Origin.X = class'X2AccessTacticalReader'.default.AimX;
-			Origin.Y = class'X2AccessTacticalReader'.default.AimY;
-			Origin.Z = class'X2AccessTacticalReader'.default.AimZ;
-			return true;
-		}
-		UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
-		if (UnitState != none)
-		{
-			Origin = UnitState.TileLocation;
-			return true;
-		}
-	}
-
-	if (class'X2AccessTileReader'.default.bPlanted
-		&& class'X2AccessTileReader'.default.PlantedMissionID == CurrentMissionID())
-	{
-		Origin.X = class'X2AccessTileReader'.default.CurX;
-		Origin.Y = class'X2AccessTileReader'.default.CurY;
-		Origin.Z = class'X2AccessTileReader'.default.CurZ;
+		Origin.X = class'X2AccessTacticalReader'.default.AimX;
+		Origin.Y = class'X2AccessTacticalReader'.default.AimY;
+		Origin.Z = class'X2AccessTacticalReader'.default.AimZ;
 		return true;
 	}
 
@@ -2471,15 +2455,6 @@ private function bool TileHasHazard(XComWorldData WorldData, int TypeIdx, TTile 
 	case 3: return WorldData.TileContainsAcid(Tile);
 	}
 	return false;
-}
-
-private function int CurrentMissionID()
-{
-	local XComGameState_BattleData BattleData;
-
-	BattleData = XComGameState_BattleData(
-		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
-	return (BattleData != none) ? BattleData.m_iMissionID : -1;
 }
 
 private function XComTutorialMgr TutorialMgr()

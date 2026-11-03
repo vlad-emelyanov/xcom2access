@@ -242,6 +242,11 @@ struct SaveSlot {
     bool acceptDisabled = false;
     std::string acceptLabel; // the row's own localized verb, read off the widget
     std::string deleteLabel; // empty when the game is not offering the delete verb here
+    // The DeleteButton's own text, read WHATEVER its visibility. Controller mode hides Delete on
+    // rows that have not been focused yet (UISaveLoadGameListItem.InitSaveLoadItem shows it only
+    // on the focused row), yet the pad's X deletes whichever real save is selected, so the pad
+    // hint cannot wait for a visible button.
+    std::string deleteWord;
 };
 
 struct SaveLoadView {

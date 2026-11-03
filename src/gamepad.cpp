@@ -309,6 +309,21 @@ std::atomic<bool> sPassedRStick{false};
 std::atomic<bool> sPassedLeftTrigger{false};
 std::atomic<bool> sPassedRightTrigger{false};
 
+// ⚠ A SPECULATIVE GUARD, not a measured fix. When our masking changes what the engine is handed
+// under an unchanged raw dwPacketNumber (Back pressed while LT was still travelling up through the
+// chord threshold: hidden for a poll, shown once our tick saw LT gone), the packet number is moved
+// too. It matters only if BOTH of two unmeasured things hold: the launch is one where the engine
+// reads XInput at all (it does not always, see the virtual-pad note below and docs/input-map.md),
+// and its pad loop skips a packet number it has already seen. Back is end turn, acted on at its
+// release, and one was lost live in tactical; this is the one path in the filter that could lose a
+// Back silently. To confirm: the dev `/pad` readout's "engine filter calls" (sFilterCalls) must be
+// rising for this to be reachable at all, and then a Back pressed while releasing LT either ends the
+// turn or does not. Harmless if the engine compares states instead. Per user index, written only by
+// the filter; the offset only grows, so a raw change can never cancel it out.
+std::atomic<uint64_t> sOutSignature[kSlots];
+std::atomic<DWORD> sOutRawPacket[kSlots];
+std::atomic<DWORD> sOutPacketOffset[kSlots];
+
 bool sSlotConnected[kSlots] = {};
 uint64_t sNextSlotScanMs = 0;
 bool sAnyPadLogged = false;
@@ -467,6 +482,7 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
     if (result != ERROR_SUCCESS || !state)
         return result;
     ApplyVirtualPad(state);
+    const DWORD rawPacket = state->dwPacketNumber;
 #ifdef X2ACCESS_DEVSERVER
     {
         const DWORD tid = GetCurrentThreadId();
@@ -516,6 +532,18 @@ DWORD WINAPI FilteredGetState(DWORD user, XINPUT_STATE* state)
     if (((chord ? h.rtLt : h.rtNoLt) && !sPassedRightTrigger.load(std::memory_order_acquire))
         || sLatchedRightTrigger.load(std::memory_order_acquire))
         state->Gamepad.bRightTrigger = 0;
+
+    if (user < static_cast<DWORD>(kSlots)) {
+        const uint64_t signature = static_cast<uint64_t>(state->Gamepad.wButtons)
+            | (static_cast<uint64_t>(state->Gamepad.bLeftTrigger) << 16)
+            | (static_cast<uint64_t>(state->Gamepad.bRightTrigger) << 24)
+            | (static_cast<uint64_t>(zeroL ? 1 : 0) << 32) | (static_cast<uint64_t>(zeroR ? 1 : 0) << 33);
+        const uint64_t prevSignature = sOutSignature[user].exchange(signature, std::memory_order_relaxed);
+        const DWORD prevRaw = sOutRawPacket[user].exchange(rawPacket, std::memory_order_relaxed);
+        if (signature != prevSignature && rawPacket == prevRaw)
+            sOutPacketOffset[user].fetch_add(1, std::memory_order_relaxed);
+        state->dwPacketNumber = rawPacket + sOutPacketOffset[user].load(std::memory_order_relaxed);
+    }
     return ERROR_SUCCESS;
 }
 
@@ -783,7 +811,8 @@ void ClearVirtualPad()
     sDevPacket.fetch_add(1, std::memory_order_relaxed);
 }
 
-// ⛔ The engine does not poll XInputGetState in this build (measured: docs/input-map.md, "Virtual
+// ⛔ The engine does not ALWAYS poll XInputGetState (measured: some launches never call the filter,
+// others call it about 35 times a second; docs/input-map.md, "The engine does not always poll the
 // pad"), so a virtual press the game must see is delivered where XInput's result ends up: the live
 // input object's own InputEvent, a press then a release, the same pair a pad hands it. Done when
 // the mod's layer does not itself act on the press: a mapped input is the mod's, and delivering it

@@ -201,9 +201,10 @@ focus.
   still list floor volumes of their own, with no cached building and zero band heights, and
   a walk that started from buildings could credit one of them instead of the merged
   `XComMegaBuildingVolume` the game credits. Spoken on the crossing only ("Inside building,
-  floor 2 of 3" / "Building floor 3 of 3" / "On roof" / "Outside"), forced on the verbose
-  re-read; the count is the building's own `Floors.Length`, a different number from the
-  plot-wide band count `FloorWord` speaks, hence the different phrasing.
+  floor 2" / "Building floor 3" / "On roof" / "Outside"), forced on the verbose
+  re-read. Neither this nor `FloorWord` ("Floor N", the camera band) speaks a total: the
+  building's own `Floors.Length` and the plot-wide band count number different things, and
+  a total on each contradicted the other on the same tile. The count still decides the roof.
   - **The roof is a band recognized by its HEIGHT.** A mega block's last `Floors` band is
     the space over its roof — measured live as 784..2976 over three 256-unit storeys — with
     nothing on its volumes to tell it from a storey, while a plain two-storey shop has no
@@ -503,11 +504,11 @@ sits.
   cover nearby on this floor").
 - ⛔ **NO CYCLE KEY MOVES THE CURSOR — that is `/`'s job alone**, and cover is where the
   temptation to break it is strongest, since a cover spot is somewhere you STAND. It must
-  not: `ScanOrigin()` returns the planted cursor tile when there is one, so a key that
-  planted implicitly would re-measure the next press from the tile it just landed on. The
-  ring would re-rank around its own last answer, the nearest entry would always be the
-  cell you are already on, and repeated presses would wander outward with no way back
-  instead of walking a stable list. RT refuses the same thing for the same reason
+  not: a key that planted implicitly would mean the cursor no longer marks where the
+  player left it. (`ScanOrigin()` measures from the active soldier outside free aim, and
+  from the aim tile inside it, never from the walk cursor: a tester choosing move targets
+  heard cursor-relative distances as soldier-relative ones. When it DID use the cursor, an
+  implicit plant also re-ranked the ring around its own last answer.) RT refuses the same thing for the same reason
   (`CycleCover`'s own comment: moving the cursor "would silently flip `ScanFrom` for every
   later scanner action"). Any future key that DOES plant needs a frozen anchor first, not
   an exception to this rule.
