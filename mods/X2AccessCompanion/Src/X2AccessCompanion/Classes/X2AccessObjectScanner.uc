@@ -122,7 +122,7 @@ const KEY_POSITION = -700000000;
 // kCatMarkers 0, kCatEnemies 1, kCatSquad 2, kCatCover 10, kCatExits 12 and kCatPositions 13 for
 // its six cycle keys; every other category is reached only through StepCategory, which is relative and
 // index-agnostic. So renumbering at 3..9 is free — as removing CAT_EVAC was — and renumbering any
-// of the mirrored five is a two-file change or a silent wrong-ring bug. Change both halves or
+// of the mirrored six is a two-file change or a silent wrong-ring bug. Change both halves or
 // neither.
 // ⚠ CAT_COVER sits at the END rather than beside the other keyed rings precisely to keep that
 // free range contiguous: a new category appended after it would take 11 and shift nothing — which
@@ -170,11 +170,25 @@ var int SelX, SelY, SelZ;
 var bool bSelValid;
 
 // The Positions ring's cache (AddPositions). Value types only, the CDO rule. Valid while the same
-// soldier stands on the same tile and the history has not moved, so cycling the ring and the
+// soldier stands on the same tile in the same mission and the history has not moved, so cycling the ring and the
 // RefreshSelection ahead of the slash key cost no second scoring pass.
-var int PosCacheUnitID, PosCacheHistory;
+var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID;
 var TTile PosCacheTile;
 var array<AccessMarker> PosCache;
+
+// The CYCLE ORDER, frozen per category while the player steps through it: "|key|key|" in the order
+// the cycle started with, the origin context it was taken in, and the real time of the last step.
+// Every ring is sorted nearest the scan origin, and in free aim the origin is the aim point, which
+// moves as the player aims at what they heard: re-sorting on every step turned a six-enemy ring
+// into two enemies swapping "2 of 6" (live 2026-11-03). So a cycle keeps the order it started with
+// while the set of keys is unchanged, the context is the same and the steps keep coming; any of
+// those changing re-sorts nearest-first from wherever the origin is then. Value-typed (CDO rule).
+var string FrozenOrder[16];
+var string FrozenContext[16];
+var float FrozenTime[16];
+
+// Real seconds without a step after which a cycle is over and the next press re-sorts.
+const ORDER_HOLD_SECONDS = 12.0;
 
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
@@ -314,6 +328,7 @@ private function string AnnounceCategory(int Category, TTile Origin, int Delta, 
 	BuildCategory(Category, Origin, Entries);
 	if (Entries.Length == 0)
 		return "";
+	ApplyCycleOrder(Category, Origin, Entries);
 
 	Idx = IndexOfKey(Entries, SelKeyByCategory[Category]);
 	if (Idx == INDEX_NONE)
@@ -979,6 +994,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 	local XComGameState_Unit ObjUnit;
 	local XComGameState_Destructible ObjDest;
 	local XComGameState_InteractiveObject ObjInteract;
+	local XComGameState_BaseObject Owner;
 	local XComTacticalMissionManager MissionMgr;
 	local string MissionType;
 	local AccessMarker M;
@@ -1002,7 +1018,16 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 		if (Info.MissionType != "" && MissionType != "" && Info.MissionType != MissionType)
 			continue;
 
-		ObjUnit = XComGameState_Unit(Info.FindComponentObject(class'XComGameState_Unit', true));
+		// The OWNER, by its own ObjectID, and nothing else. FindComponentObject with FullHierarchy
+		// searches every relative of the component, so an objective whose owner was not of the
+		// class asked for handed back some OTHER object in the hierarchy: every marker on a
+		// Protect Device mission read "Objective: Open/Close Door" while the list said "Protect
+		// Data Interceptor Device" (live 2026-11-03). The owner is the thing the game flags.
+		Owner = History.GetGameStateForObjectID(Info.OwningObjectId);
+		if (Owner == none)
+			continue;
+
+		ObjUnit = XComGameState_Unit(Owner);
 		if (ObjUnit != none)
 		{
 			ObjUnit = XComGameState_Unit(History.GetGameStateForObjectID(ObjUnit.ObjectID));
@@ -1020,8 +1045,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 
 		// InteractiveObject extends Destructible, so ask for the more specific one first — it is
 		// what carries "already used up" and the friendly name.
-		ObjInteract = XComGameState_InteractiveObject(
-			Info.FindComponentObject(class'XComGameState_InteractiveObject', true));
+		ObjInteract = XComGameState_InteractiveObject(Owner);
 		if (ObjInteract != none)
 		{
 			// The Skyranger pickup, the ADVENT transport and the mission-end sweep all land here:
@@ -1051,8 +1075,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 			continue;
 		}
 
-		ObjDest = XComGameState_Destructible(
-			Info.FindComponentObject(class'XComGameState_Destructible', true));
+		ObjDest = XComGameState_Destructible(Owner);
 		if (ObjDest != none)
 		{
 			// Same exit as above: a plain destructible objective announces its destruction only
@@ -1429,7 +1452,9 @@ private function AddInteractables(TTile Origin, out array<AccessMarker> Entries)
 		if (Obj.MaxInteractionCount >= 0 && Obj.InteractionCount >= Obj.MaxInteractionCount)
 			continue;
 
-		if (Obj.FindComponentObject(class'XComGameState_ObjectiveInfo') != none)
+		// Its OWN component only (FullHierarchy false): the whole-hierarchy search reached an
+		// objective on a relative and dropped a plain door from this ring as if it were one.
+		if (Obj.FindComponentObject(class'XComGameState_ObjectiveInfo', false) != none)
 			continue;
 
 		// Statics LATCH: an object stays in the ring once seen, exactly as its silhouette stays
@@ -2350,8 +2375,9 @@ static function string DoorStateOf(XComGameState_InteractiveObject Obj)
 //   * ORDER is best first, not nearest first, so entries go in by AddItem and never through
 //     InsertByDistance. Dist is still set, for the spoken distance. Keys are distinct tiles, so
 //     the one-key-one-entry guard has nothing to catch.
-//   * The CANDIDATES are about the selected soldier, measured from their tile, even while the scan
-//     origin is the aim point; the spoken distance and bearing are from Origin like every ring.
+//   * Everything is about the selected soldier and MEASURED FROM THEIR TILE, the spoken distance
+//     and bearing included, even while the scan origin is the free-aim point (FormatMarker
+//     overrides the origin for this category). Origin is unused here on purpose.
 //   * It is CACHED, because it is the one ring whose build runs visibility traces.
 // The remembered selection is cleared only when the soldier or their tile changed, so the first
 // press after a move lands on the new best entry, while a history change alone keeps the key and a
@@ -2364,6 +2390,7 @@ static function string DoorStateOf(XComGameState_InteractiveObject Obj)
 // squad can see; the RANKING is ours and is labelled an aid.
 private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 {
+	local XComGameState_BattleData BattleData;
 	local XComGameState_Unit UnitState;
 	local XGUnit Unit;
 	local XComWorldData WorldData;
@@ -2372,7 +2399,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 	local array<string> Labels, Details;
 	local AccessMarker M;
 	local TTile ObjectiveTile, UnitTile;
-	local int i, HistoryIndex;
+	local int i, HistoryIndex, MissionID;
 	local bool bSameSpot;
 
 	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
@@ -2380,7 +2407,12 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 		return;
 	UnitTile = UnitState.TileLocation;
 	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
-	bSameSpot = UnitState.ObjectID == PosCacheUnitID
+	// The mission is part of the key: a new mission restarts the history, and the same ObjectID on
+	// the same tile at the same index must not hand back the last mission's list.
+	BattleData = XComGameState_BattleData(
+		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
+	MissionID = (BattleData != none) ? BattleData.m_iMissionID : -1;
+	bSameSpot = UnitState.ObjectID == PosCacheUnitID && MissionID == PosCacheMissionID
 		&& class'X2AccessTileReader'.static.SameTile(UnitTile, PosCacheTile);
 
 	if (!bSameSpot || HistoryIndex != PosCacheHistory)
@@ -2389,6 +2421,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 			SelKeyByCategory[CAT_POSITIONS] = 0;
 		PosCache.Length = 0;
 		PosCacheUnitID = UnitState.ObjectID;
+		PosCacheMissionID = MissionID;
 		PosCacheTile = UnitTile;
 		PosCacheHistory = HistoryIndex;
 
@@ -2418,7 +2451,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 	for (i = 0; i < PosCache.Length; i++)
 	{
 		M = PosCache[i];
-		M.Dist = TileDistance(Origin, M.Tile);
+		M.Dist = TileDistance(UnitTile, M.Tile);
 		Entries.AddItem(M);
 	}
 }
@@ -2443,7 +2476,17 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 	local XComWorldData WorldData;
 	local FOWTileStatus FOW;
 	local byte GameplayFlags;
+	local XComGameState_Unit UnitState;
 	local string Result;
+
+	// A position is somewhere the SOLDIER walks to, so it is measured from the soldier even while
+	// the scan origin is the free-aim point (AddPositions sets Dist the same way).
+	if (Category == CAT_POSITIONS)
+	{
+		UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+		if (UnitState != none)
+			Origin = UnitState.TileLocation;
+	}
 
 	Result = M.Label;
 	AppendComma(Result, M.Detail);
@@ -2502,6 +2545,72 @@ private function string SpanWords(int Span)
 // Shared plumbing
 // ---------------------------------------------------------------------------
 
+// Is the free-aim point the scan origin right now? (see ScanOrigin)
+private function bool AimIsOrigin()
+{
+	return class'X2AccessTacticalReader'.default.bWasFreeAim
+		&& class'X2AccessTacticalReader'.default.bAimPlanted
+		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID;
+}
+
+// Keep a cycle in the order it started with (see FrozenOrder). Entries arrive nearest-first from
+// the present origin; they leave in the frozen order when the cycle is still running, and the
+// present order becomes the frozen one otherwise.
+private function ApplyCycleOrder(int Category, TTile Origin, out array<AccessMarker> Entries)
+{
+	local array<AccessMarker> Ordered;
+	local array<string> Parts;
+	local WorldInfo WI;
+	local string Context, Keys;
+	local float Now;
+	local int i, Idx;
+	local bool bSame;
+
+	if (Category < 0 || Category >= NUM_CATEGORIES)
+		return;
+
+	// The aim point moves under a free-aim cycle, so the context there is the aim itself; the
+	// soldier origin is a fixed tile, and a different one (another soldier, a move) is a new cycle.
+	if (AimIsOrigin())
+		Context = "aim" $ string(class'X2AccessTacticalReader'.default.AimAbilityID);
+	else
+		Context = "at" $ string(Origin.X) $ "." $ string(Origin.Y) $ "." $ string(Origin.Z);
+
+	Keys = "|";
+	for (i = 0; i < Entries.Length; i++)
+		Keys $= string(Entries[i].Key) $ "|";
+
+	WI = class'WorldInfo'.static.GetWorldInfo();
+	Now = (WI != none) ? WI.RealTimeSeconds : 0.0;
+
+	bSame = FrozenOrder[Category] != "" && FrozenContext[Category] == Context
+		&& Now >= FrozenTime[Category] && Now - FrozenTime[Category] <= ORDER_HOLD_SECONDS
+		&& Len(FrozenOrder[Category]) == Len(Keys);
+	for (i = 0; bSame && i < Entries.Length; i++)
+	{
+		if (InStr(FrozenOrder[Category], "|" $ string(Entries[i].Key) $ "|") == INDEX_NONE)
+			bSame = false;
+	}
+
+	FrozenTime[Category] = Now;
+	if (!bSame)
+	{
+		FrozenOrder[Category] = Keys;
+		FrozenContext[Category] = Context;
+		return;
+	}
+
+	ParseStringIntoArray(FrozenOrder[Category], Parts, "|", true);
+	for (i = 0; i < Parts.Length; i++)
+	{
+		Idx = IndexOfKey(Entries, int(Parts[i]));
+		if (Idx != INDEX_NONE)
+			Ordered.AddItem(Entries[Idx]);
+	}
+	if (Ordered.Length == Entries.Length)
+		Entries = Ordered;
+}
+
 // Where distances and bearings are measured from. Outside free aim it is the ACTIVE SOLDIER, never
 // the planted tile cursor: the ring is how a player picks where to send the soldier, and a live
 // tester choosing move targets read "3 tiles north" as from the soldier when it was from wherever
@@ -2514,9 +2623,7 @@ private function bool ScanOrigin(out TTile Origin)
 	// wherever it last was, which can be the very marker being read ("0 tiles" for a terminal the
 	// aim point was four tiles from). Before the first aim key the aim point is the shooter's own
 	// tile, which is the soldier origin below.
-	if (class'X2AccessTacticalReader'.default.bWasFreeAim
-		&& class'X2AccessTacticalReader'.default.bAimPlanted
-		&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
+	if (AimIsOrigin())
 	{
 		Origin.X = class'X2AccessTacticalReader'.default.AimX;
 		Origin.Y = class'X2AccessTacticalReader'.default.AimY;

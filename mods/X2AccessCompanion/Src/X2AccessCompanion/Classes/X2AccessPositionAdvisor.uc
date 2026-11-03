@@ -22,7 +22,7 @@
 // is only tested on a tile the squad sees now.
 //
 // COST. Two stages, both bounded. Stage one prices every reachable tile cheaply (no traces) and
-// keeps the best SCORE_MAX. Stage two runs the visibility queries and the concealment test on
+// keeps the best SCORE_MAX (80). Stage two runs the visibility queries and the concealment test on
 // those alone. A reach list longer than REACH_MAX is cut and the cut is SPOKEN on the first entry
 // and logged (the loud-cap rule).
 //
@@ -48,7 +48,7 @@ struct PosCandidate
 };
 
 const REACH_MAX = 4000;   // reachable tiles priced in stage one; past this the cut is spoken
-const SCORE_MAX = 160;    // candidates that get the visibility queries in stage two
+const SCORE_MAX = 80;     // candidates that get the visibility queries in stage two
 const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
@@ -70,12 +70,13 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 	local XComGameState_LootDrop Drop;
 	local X2CharacterTemplate Template;
 	local array<TTile> AllTiles, EnemyTiles, SquadTiles;
-	local array<int> EnemyIDs, EnemyCanCover, LootTurns;
+	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns;
+	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
 	local array<PosCandidate> Pool, Ranked;
 	local PosCandidate C;
 	local TTile T, Origin, CacheOrigin, LootTile;
-	local float MaxCost;
+	local float MaxCost, Radius;
 	local string FirstDetail;
 	local int i, j, Total, Considered;
 	local bool bTruncated, bOwnInPool, bFar;
@@ -116,6 +117,12 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 			EnemyTiles.AddItem(T);
 			EnemyPos.AddItem(WorldData.GetPositionFromTileCoordinates(T));
 			EnemyCanCover.AddItem(Other.CanTakeCover() ? 1 : 0);
+			// The enemy's own sight radius, in the units the AI squares it in (XGAIBehavior:7179,
+			// without the AI's 3 m buffer): a threat must be able to SEE the tile, not merely
+			// have a line to it. Squadsight lifts the radius, as it does for us.
+			Radius = Other.GetVisibilityRadius();
+			EnemySightSq.AddItem(Square(`METERSTOUNITS(Radius)));
+			EnemySquadsight.AddItem(Other.HasSquadsight() ? 1 : 0);
 			continue;
 		}
 		if (Other.GetTeam() != eTeam_XCom || !Other.IsAlive() || Other.bRemovedFromPlay)
@@ -175,7 +182,8 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 	for (i = 0; i < Pool.Length; i++)
 	{
 		C = Pool[i];
-		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover);
+		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
+			EnemySquadsight);
 		InsertBounded(Ranked, C, Pool.Length + 1, true);
 	}
 
@@ -243,16 +251,18 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	if (FOW == eFOWTileStatus_NeverSeen)
 		return false;
 
+	// The AI's PassesTileCheck refusal, the soldier's own tile included: staying in fire or acid is
+	// never the recommendation. Only on a tile the squad sees now: a fire burning in remembered fog
+	// is not something the player can know about.
+	if (FOW == eFOWTileStatus_Seen && class'XComPath'.static.TileContainsHazard(UnitState, T))
+		return false;
+
 	if (!bOwn)
 	{
 		// The game's own could-a-unit-stand-here pair (XGAIBehavior:3439), as the cover ring uses.
 		if (!WorldData.IsFloorTileAndValidDestination(T, UnitState))
 			return false;
 		if (!WorldData.CanUnitsEnterTile(T))
-			return false;
-		// The AI's PassesTileCheck refusal. Only on a tile the squad sees now: a fire burning in
-		// remembered fog is not something the player can know about.
-		if (FOW == eFOWTileStatus_Seen && class'XComPath'.static.TileContainsHazard(UnitState, T))
 			return false;
 		C.Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(T);
 		if (C.Cost < 0)
@@ -342,15 +352,15 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 
 private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate C,
 	out array<int> EnemyIDs, out array<TTile> EnemyTiles, out array<vector> EnemyPos,
-	out array<int> EnemyCanCover)
+	out array<int> EnemyCanCover, out array<float> EnemySightSq, out array<int> EnemySquadsight)
 {
 	local X2GameRulesetVisibilityManager VisibilityMgr;
 	local GameRulesCache_VisibilityInfo Info, EmptyInfo;
 	local TTile T;
 	local vector ShooterPos, TilePos;
 	local float Angle;
-	local int j, Threats, Flankers, Worst, CoverType, Shots, FlankShots, Kind;
-	local bool bEnemies, bSquadsight, bHigh, bBreaks;
+	local int j, Threats, Flankers, Worst, CoverType, Shots, FlankShots, Kind, ActionPoints;
+	local bool bEnemies, bSquadsight, bHigh, bBreaks, bCanShoot;
 	local string Label, Detail;
 
 	VisibilityMgr = `TACTICALRULES.VisibilityMgr;
@@ -360,6 +370,15 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	TilePos = C.Pos;
 	Worst = CT_Standing;
 
+	// Will the soldier still have an action to shoot with after getting there? Staying put needs
+	// one action, a single move two, and a dash spends them all. The words still say what the game
+	// previews from the tile; only the RANK stops crediting shots that cannot be taken this turn.
+	ActionPoints = UnitState.NumActionPoints();
+	if (C.bOwnTile)
+		bCanShoot = ActionPoints >= 1;
+	else
+		bCanShoot = !C.bDash && ActionPoints >= 2;
+
 	for (j = 0; j < EnemyIDs.Length && VisibilityMgr != none; j++)
 	{
 		Info = EmptyInfo;
@@ -368,16 +387,22 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 			continue;
 		if (!Info.bClearLOS)
 			continue;
-
-		// A threat: an enemy in view with a line to the tile. Our cover against it is what the AI
-		// computes for a tile it is weighing (XGAIBehavior.FillTileScoreData, the remote branch).
-		Threats++;
+		// A THREAT is an enemy with that line AND the range to see the tile: inside its own sight
+		// radius unless it has squadsight, the AI's test for an enemy that could see a tile
+		// (XGAIBehavior.FillTileScoreData, :2213). Our own distance between the two tile centres,
+		// so the meaning of DefaultTargetDist is not assumed. Our cover against a threat is what
+		// the AI computes for a tile it is weighing (the same function, the remote branch).
 		ShooterPos = EnemyPos[j];
-		CoverType = class'XComWorldData'.static.GetCoverTypeForTarget(ShooterPos, TilePos, Angle);
-		if (CoverType < Worst)
-			Worst = CoverType;
-		if (CoverType == CT_None)
-			Flankers++;
+		if (EnemySquadsight[j] != 0 || VSizeSq(TilePos - ShooterPos) <= EnemySightSq[j])
+		{
+			Threats++;
+			CoverType = class'XComWorldData'.static.GetCoverTypeForTarget(ShooterPos, TilePos,
+				Angle);
+			if (CoverType < Worst)
+				Worst = CoverType;
+			if (CoverType == CT_None)
+				Flankers++;
+		}
 
 		// A shot: inside the soldier's sight radius, or on a clear line through squadsight. The
 		// same two flags the target preview reads off the same query.
@@ -404,7 +429,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	else
 		C.Score += C.Edge * 10;
 
-	if (bEnemies)
+	if (bEnemies && bCanShoot)
 		C.Score += 12 * Min(Shots, 3) + 8 * Min(FlankShots, 2) + (bHigh ? 10 : 0);
 
 	// The red detection overlay, through the tile cursor's own oracle. Silent unless concealed.

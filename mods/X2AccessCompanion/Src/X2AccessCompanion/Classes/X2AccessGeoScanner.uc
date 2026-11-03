@@ -803,6 +803,9 @@ function DescribeClock()
 		XComHQ.IsScanningAllowedAtCurrentLocation() ? "1" : "0");
 	class'X2AccessWire'.static.AddField(Rec, "here", EntityName(Here));
 	class'X2AccessWire'.static.AddField(Rec, "dest", EntityName(Dest));
+	// The pin the Avenger is parked at, by the ObjectID the tray keys on. OnXComLeaveSite empties it
+	// for a flight and OnXComEnterSite sets it on landing, so native tells a landing by its change.
+	class'X2AccessWire'.static.AddField(Rec, "hereid", string(XComHQ.CurrentLocation.ObjectID));
 
 	bFlying = XComHQ.IsCurrentlyInFlight();
 	if (!bFlying)

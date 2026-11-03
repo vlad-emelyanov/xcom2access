@@ -47,6 +47,15 @@ bool EndsPhrase(std::string_view text);
 /// cannot just append a period themselves.
 void AppendPhrase(std::string& sb, const std::string& part, std::string_view separator = ", ");
 
+/// Does a LINE BREAK the game drew between `before` (the line above, cleaned) and `after` (the
+/// text below it) end a phrase, so the two take AppendPhrase's separator — or does it only wrap
+/// one sentence, so a plain space is right? A boundary when `before` ends itself
+/// (kPhraseTerminators), when `before` is all capitals (a heading: "MODULAR CONSTRUCTION" over
+/// "Facility ..."), or when `after` starts with a capital letter or a digit ("... Duration" over
+/// "Mike Martin"). Otherwise a wrap: "until the" over "left icon" stays one sentence. Capitals are
+/// ASCII and Cyrillic; any other script reads as a wrap, which is the old behaviour.
+bool LineBreakIsPhraseBoundary(std::string_view before, std::string_view after);
+
 /// The game draws its supplies currency as the section sign (UTF-8 C2 A7) glued to the digits
 /// ("(+\xC2\xA7" "445)"), which is a glyph on screen and the word "section" to a screen reader.
 /// Each sign-plus-digits run becomes the digits followed by `word` (the game's own localized

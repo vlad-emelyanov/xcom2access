@@ -153,8 +153,16 @@ const Mapping kMap[] = {
     {"A", kBtn, XINPUT_GAMEPAD_A, kLbMenuHud, kAny, kPress, VK_RETURN, kNone, false},
     {"Y", kBtn, XINPUT_GAMEPAD_Y, kLbMenuHud, kAny, kPress, VK_SPACE, kNone, false},
     {"X", kBtn, XINPUT_GAMEPAD_X, kLbMenuHud, kAny, kPress, VK_BACK, kNone, false},
-    {"LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbMenuHud, kAny, kPress, VK_TAB, kShift, false},
-    {"RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbMenuHud, kAny, kPress, VK_TAB, kNone, false},
+    {"LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbHud, kAny, kPress, VK_TAB, kShift, false},
+    {"RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbHud, kAny, kPress, VK_TAB, kNone, false},
+    // Menu: the bumpers are the section change with LT up, and with LT held the GAME's own bumper
+    // meaning on the armory family — next / previous soldier (avenger.cpp, the F14 / F13 claims,
+    // which hand the screen its own FXS_BUTTON_RBUMPER / LBUMPER). Elsewhere the chord is unclaimed
+    // and does nothing.
+    {"LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbMenu, kFree, kPress, VK_TAB, kShift, false},
+    {"RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbMenu, kFree, kPress, VK_TAB, kNone, false},
+    {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbMenu, kHeld, kPress, VK_F13, kNone, false},
+    {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbMenu, kHeld, kPress, VK_F14, kNone, false},
     {"B", kBtn, XINPUT_GAMEPAD_B, kLbHud, kAny, kPress, VK_ESCAPE, kNone, false},
 
     // World: the tile cursor and the object scanner.
@@ -976,6 +984,13 @@ void OnTick()
             || (leftDir && sLeft.dir != sPrevLeftDir) || (rightDir && sRight.dir != sPrevRightDir));
     if (layer != Layer::None && anyPress)
         TTS::Silence();
+
+    // The bumpers cycle targets in the game's own handler (UITacticalHUD.OnUnrealCommand), which
+    // the pad never claims there; the shot HUD hears that a cycle was asked for, so the press is
+    // answered even when the reticle could not move.
+    if (layer == Layer::Targeting && foreground
+        && (snap.buttons & ~sPrevButtons & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)))
+        TacticalHUD::NoteTargetCycle();
 
     sLtTapHeld = false;
     for (int i = 0; i < kMapCount; i++) {

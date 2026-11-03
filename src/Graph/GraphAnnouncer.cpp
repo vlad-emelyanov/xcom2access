@@ -87,6 +87,62 @@ void AppendPhrase(std::string& sb, const std::string& part, std::string_view sep
     sb += part;
 }
 
+namespace
+{
+
+enum class LetterCase { None, Upper, Lower };
+
+// The case of the character starting at `s[i]` (ASCII, or UTF-8 Cyrillic U+0400-U+045F), and how
+// many bytes it spans.
+LetterCase CaseAt(std::string_view s, std::size_t i, std::size_t& len)
+{
+    len = 1;
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    if (c >= 'A' && c <= 'Z')
+        return LetterCase::Upper;
+    if (c >= 'a' && c <= 'z')
+        return LetterCase::Lower;
+    if ((c == 0xD0 || c == 0xD1) && i + 1 < s.size())
+    {
+        len = 2;
+        const unsigned cp = ((c & 0x1Fu) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3Fu);
+        if (cp >= 0x400 && cp <= 0x42F)
+            return LetterCase::Upper; // Ѐ..Я, Ё included
+        if (cp >= 0x430 && cp <= 0x45F)
+            return LetterCase::Lower; // а..я, ё included
+        return LetterCase::None;
+    }
+    if (c >= 0xC0)
+        len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+    return LetterCase::None;
+}
+
+} // namespace
+
+bool LineBreakIsPhraseBoundary(std::string_view before, std::string_view after)
+{
+    if (before.empty() || after.empty())
+        return false;
+    if (EndsPhrase(before))
+        return true;
+    std::size_t len = 1;
+    const unsigned char first = static_cast<unsigned char>(after[0]);
+    if (first >= '0' && first <= '9')
+        return true;
+    if (CaseAt(after, 0, len) == LetterCase::Upper)
+        return true;
+    bool anyLetter = false;
+    for (std::size_t i = 0; i < before.size(); i += len)
+    {
+        const LetterCase c = CaseAt(before, i, len);
+        if (c == LetterCase::Lower)
+            return false;
+        if (c == LetterCase::Upper)
+            anyLetter = true;
+    }
+    return anyLetter;
+}
+
 std::string GraphAnnouncer::Compose(const GraphNode* from, const GraphNode* to,
     const std::string& transitionLabel)
 {

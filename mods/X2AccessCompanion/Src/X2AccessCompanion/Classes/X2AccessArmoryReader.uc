@@ -404,6 +404,38 @@ function CycleArmorySoldier(int Direction)
 		Screen.PrevSoldier();
 }
 
+// The soldier the CURRENT armory-family screen shows, for the pad's soldier cycle (native sends
+// the screen its own bumper command and calls this before and after). The same composer the
+// main menu's header uses, so the cycle sounds the same on every screen it works on.
+function DescribeCycledSoldier()
+{
+	local UIScreen Current;
+	local UISoldierBondScreen Bonds;
+	local XComGameState_Unit Unit;
+
+	NativeResult = "";
+
+	Current = `SCREENSTACK.GetCurrentScreen();
+	if (UIArmory(Current) != none)
+	{
+		Unit = UIArmory(Current).GetUnit();
+	}
+	else if (UICustomize(Current) != none)
+	{
+		Unit = UICustomize(Current).GetUnit();
+	}
+	else
+	{
+		Bonds = UISoldierBondScreen(Current);
+		if (Bonds != none)
+			Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Bonds.UnitRef.ObjectID));
+	}
+
+	if (Unit == none)
+		return;
+	NativeResult = class'X2AccessHelper'.static.DescribeArmorySoldier(Unit);
+}
+
 // The abilities/traits toggle — a nav-help button on mouse+keyboard, FXS_BUTTON_X on a gamepad,
 // and no key at all. The screen's own function, which refuses without nav help exactly as the
 // button would not exist.

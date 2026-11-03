@@ -36,6 +36,12 @@ bool gTargeting = false;
 bool gUsable = false;
 bool gMissionActive = false;
 
+// A pending target-cycle press (NoteTargetCycle): when it was pressed, 0 when answered or none.
+// The poll answering with any line closes it; past kCycleAnswerMs with no line, the target is read.
+uint64_t gCycleAtMs = 0;
+constexpr uint64_t kCycleAnswerMs = 350;
+constexpr uint64_t kCycleGiveUpMs = 2000;
+
 // Is the tactical HUD usable at all (mission running, no modal over it, no recipe attached)?
 // Wider than gTargeting: the poll runs here so it can see the shot HUD go up and come down,
 // while the keys are claimed only while it is actually up.
@@ -72,15 +78,17 @@ bool ComputeUsable(bool* menuRaised, bool* missionActive)
 // Everything here goes out through the Narrator rather than TTS directly, so a selection read
 // stays in ORDER with the combat narration queued in the same frame and lands in the scrollback
 // ring under its own channel label.
-void Call(const char* funcName, Narrator::Channel channel)
+bool Call(const char* funcName, Narrator::Channel channel)
 {
     // The shared helper logs both a missing companion and a failed call. Stay silent on the
     // poll path either way; the key handlers below are the ones that owe the player an answer.
     std::string result;
     if (!GameUI::CallCompanion(kReaderClass, funcName, nullptr, &result))
-        return;
-    if (!result.empty())
-        Narrator::Say(channel, result);
+        return false;
+    if (result.empty())
+        return false;
+    Narrator::Say(channel, result);
+    return true;
 }
 
 // Which MODE the shot HUD is in, as the companion reports it through a second reflected-out
@@ -172,6 +180,11 @@ bool IsTargeting()
     return gTargeting;
 }
 
+void NoteTargetCycle()
+{
+    gCycleAtMs = GetTickCount64();
+}
+
 void OnTick()
 {
     static uint64_t sLastMs = 0;
@@ -197,12 +210,24 @@ void OnTick()
     // Its not-raised path is a screen lookup and a bool read, which is why leaving it running
     // for a mission is affordable.
     if (usable) {
-        Call("PollTargeting", Narrator::Channel::Focus);
+        if (Call("PollTargeting", Narrator::Channel::Focus))
+            gCycleAtMs = 0;
         // Published from the same poll rather than from a tick of its own: free aim is a mode of
         // this screen, so the whole layer costs one outbound call per interval.
         FreeAim::SetActive(ReadFreeAimFlag());
     } else {
         FreeAim::SetActive(false);
+    }
+
+    // A bumper the poll did not answer: say the target the reticle is on now.
+    if (gCycleAtMs) {
+        if (now - gCycleAtMs > kCycleGiveUpMs || FreeAim::IsActive()) {
+            gCycleAtMs = 0;
+        } else if (targeting && now - gCycleAtMs >= kCycleAnswerMs) {
+            gCycleAtMs = 0;
+            LOG_INFO("TacticalHUD: target cycle unanswered by the poll - reading the target");
+            Call("AnnounceTarget", Narrator::Channel::Focus);
+        }
     }
 
     // Retire the combat narration still queued on both sides of the bridge when the FIGHT is over,

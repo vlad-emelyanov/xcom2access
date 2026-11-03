@@ -2491,6 +2491,27 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                         return;
                     }
             };
+
+            // Y (the pad's details key): the pin's hover tooltip in full, re-read live — the
+            // kind and state lead, the site, then the detail line. It is what the stop reads on
+            // arrival, and Y is how a pad player hears it again without leaving the pin.
+            vt.OnTooltip = [handle, titleFallback, bodyFallback = icon.body, entityId]() {
+                GameUI::StrategyMapView live = GameUI::ReadStrategyMap(gScreen);
+                std::string title = titleFallback;
+                std::string body = bodyFallback;
+                for (const GameUI::TrayIcon& t : live.icons)
+                    if (t.handle == handle) {
+                        if (!t.title.empty())
+                            title = t.title;
+                        if (!t.body.empty())
+                            body = t.body;
+                        break;
+                    }
+                std::string line = JoinPhrases(GeoEntryLead(entityId), title);
+                AppendPhrase(line, body);
+                if (!line.empty())
+                    TTS::Speak(line);
+            };
         }
 
         // Focus write-back, two INDEPENDENT halves. Conflating them was the first version's bug.
@@ -3411,6 +3432,14 @@ int CountStaffedSlots(const std::vector<WireRecord>& words)
     return staffed;
 }
 
+using CovertClock = std::chrono::steady_clock;
+
+// When A on another row switched the action while soldiers were staffed (the game clears the old
+// action's slots and costs on the switch), zero for none. Read once by the committed row's
+// StateText, the activation's answer, inside the window.
+CovertClock::time_point gCovertSwitchClearedAt{};
+constexpr auto kCovertSwitchWindow = std::chrono::seconds(3);
+
 // The action list. Two structural levels of context: the list's own heading, and a faction
 // grouping inside it — both non-focusable, because the game makes them so as well
 // (listHeader.DisableNavigation(), UICovertActions.uc:364). `head` arrives per row and is the
@@ -3503,13 +3532,25 @@ void BuildCovertActionList(GraphBuilder& b, const GameUI::CovertActionsView& vie
         // index is the list's own, the same one the write-back uses when the list selects.
         if (guarded && !committed) {
             vt.OnActivate = [index = row.index]() {
-                GameUI::SetCovertActionSelection(GameUI::ReadCovertActions(gScreen), index);
+                // SelectedItemChanged runs ClearSlots on the action being left: every soldier
+                // comes off it and every paid cost is refunded, which a sighted player sees as
+                // the slots emptying. The switch is only offered while something is staffed
+                // (guarded), so the switch always clears something.
+                if (GameUI::SetCovertActionSelection(GameUI::ReadCovertActions(gScreen), index))
+                    gCovertSwitchClearedAt = CovertClock::now();
             };
         }
-        // What a switch answers with: the rebuilt row, now committed. Spoken only after an
-        // activation, so it costs nothing on a row without one.
+        // What a switch answers with: the rebuilt row, now committed, and what the switch cleared.
+        // Spoken only after an activation, so it costs nothing on a row without one.
         vt.StateText = [committed]() {
-            return committed ? std::string(Vocab::Selected) : std::string();
+            if (!committed)
+                return std::string();
+            std::string text(Vocab::Selected);
+            if (gCovertSwitchClearedAt != CovertClock::time_point{}
+                && CovertClock::now() - gCovertSwitchClearedAt < kCovertSwitchWindow)
+                AppendPhrase(text, std::string(Vocab::CovertStaffCleared));
+            gCovertSwitchClearedAt = {};
+            return text;
         };
 
         // Space still reads the row's own hover tooltip, which is where SetDisabled parked the
@@ -3612,7 +3653,6 @@ void BuildCovertActionRisks(GraphBuilder& b, const std::vector<WireRecord>& word
 // pushes, and CONFIRM ACTION raises the confirm alert whose accept starts the action and closes
 // this screen without a word. A sighted player sees the card change or the screen go; these say it.
 
-using CovertClock = std::chrono::steady_clock;
 constexpr auto kCovertPendingWindow = std::chrono::minutes(3);
 
 // A staff slot pressed while empty: its outcome is known only when this screen comes back from the
@@ -3631,7 +3671,13 @@ struct PendingCovertLaunch {
     bool active = false;
     CovertClock::time_point start{};
     void* screen = nullptr; // compared against the stack's entries only, never dereferenced
+    // When readable walks first stopped finding the screen with no popup up; zero while it is
+    // still there. The verdict waits out kCovertGoneSettle from here: one walk taken while the
+    // confirm alert was being pushed missed the screen 80 ms after the press, and the watch
+    // decided "left without starting" before the alert had even opened.
+    CovertClock::time_point goneSince{};
 };
+constexpr auto kCovertGoneSettle = std::chrono::milliseconds(500);
 PendingCovertLaunch gPendingCovertLaunch;
 
 const WireRecord* FindCovertSlot(const std::vector<WireRecord>& words, int index)
@@ -4473,8 +4519,23 @@ void WatchPendingCovertLaunch()
         gPendingCovertLaunch = {};
         return;
     }
-    if (gPendingCovertLaunch.screen && GameUI::IsScreenOnStack(gPendingCovertLaunch.screen))
-        return; // the alert is open, or was cancelled back to the list
+    // A blank walk says nothing about any screen: hold.
+    if (!GameUI::StackReadable())
+        return;
+    // The covert screen still there (the alert is open over it, or was cancelled back to it), or
+    // a popup on top (the confirm alert itself, or whatever came up in its place) - still pending.
+    if ((gPendingCovertLaunch.screen && GameUI::IsScreenOnStack(gPendingCovertLaunch.screen))
+        || GameUI::FindPopupScreen().screen) {
+        gPendingCovertLaunch.goneSince = {};
+        return;
+    }
+    const CovertClock::time_point now = CovertClock::now();
+    if (gPendingCovertLaunch.goneSince == CovertClock::time_point{}) {
+        gPendingCovertLaunch.goneSince = now;
+        return;
+    }
+    if (now - gPendingCovertLaunch.goneSince < kCovertGoneSettle)
+        return;
     gPendingCovertLaunch = {};
     const std::vector<WireRecord> recs
         = FetchCompanionRecords(kCovertActionReaderClass, "DescribeCovertLaunch");
@@ -5655,7 +5716,18 @@ std::unique_ptr<GraphRender> BuildChosenEvents()
         vt.Type = &ButtonType();
         vt.Announcements.emplace_back(NodeAnnouncement::Static(label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-        vt.OnActivate = []() { GameUI::SendScreenCommand(gScreen, GameUI::kCmdEnter); };
+        // ⚠ Live, ACCEPT did nothing while CONTINUE (the same Enter) closed the page, so the
+        // press calls the popup button's own delegate, OnPopupButton, which is all that Enter
+        // runs here. The Enter stays as the fallback for a build where the call cannot be made.
+        vt.OnActivate = []() {
+            const bool dismissed = GameUI::DismissChosenWarning(gScreen);
+            if (!dismissed)
+                GameUI::SendScreenCommand(gScreen, GameUI::kCmdEnter);
+            gChosenEventsWords.Invalidate();
+            LOG_INFO("MenuNavigator: chosen warning ACCEPT - %s, warning now %d",
+                dismissed ? "OnPopupButton called" : "Enter sent",
+                GameUI::ReadChosenEvents(gScreen).warningShown ? 1 : 0);
+        };
         b.AddItem(ControlId::Structural("chosenevents/warning/button"), std::move(vt));
         added++;
     }

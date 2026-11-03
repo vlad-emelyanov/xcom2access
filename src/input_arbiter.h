@@ -118,6 +118,11 @@ bool IsClaimed(uint8_t vk, uint8_t mods);
 /// does NOT do — it never reaches the engine's own input, so it tests the layer, not the game.
 bool InjectSynthetic(const KeyEvent& e);
 
+/// True only while InjectSynthetic is evaluating claims: lets an `activeWhen` take a key from the
+/// CONTROLLER (or the harness) while leaving the same key on the keyboard to the game. Game
+/// thread only; false inside the window procedure.
+bool InjectingSynthetic();
+
 /// Game-tick pump: installs the window subclass once the game window exists (and re-installs if
 /// the window is recreated), then drains queued key events into their claims' handlers. Safe to
 /// call many times per frame — cheap and idempotent.
