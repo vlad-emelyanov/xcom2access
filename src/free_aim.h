@@ -37,4 +37,10 @@ void SetActive(bool on);
 /// every other aim move.
 void AimAtMarker();
 
+/// Controller mode: read out where the game itself moved the aim point (left stick), without
+/// moving it. commit=false speaks only once the tile has held still (the companion counts the
+/// polls); commit=true speaks a changed tile at once. Says nothing when the tile is the one last
+/// heard. Returns true when a line was spoken. Game thread only.
+bool Settle(bool commit);
+
 } // namespace FreeAim

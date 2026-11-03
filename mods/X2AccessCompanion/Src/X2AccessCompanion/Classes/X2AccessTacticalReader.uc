@@ -60,6 +60,12 @@ var bool bLandWarned;
 var int PendingLandX, PendingLandY;
 var bool bLandPending;
 
+// Controller mode: the tile the game itself moved the aim point to (left stick), seen on the last
+// FreeAimSettle poll, and for how many polls in a row it has not changed. Speech waits for it to
+// hold still; the aim tile above is adopted only when it is spoken.
+var int SeenX, SeenY, SeenZ;
+var int SettleStable;
+
 // ---------------------------------------------------------------------------
 // Entry points (called from native)
 // ---------------------------------------------------------------------------
@@ -1391,6 +1397,76 @@ function FreeAimGoToMarker()
 	bAimPlanted = true;
 	AimAbilityID = AbilityState.ObjectID;
 	NativeResult = class'X2AccessVocab'.default.Aiming @ DescribeAim(AbilityState, Shooter, Method, AimTile(), false);
+}
+
+// Controller mode: the game moved the aim point itself (the left stick drives XCom3DCursor), so
+// this never moves it. It reads the cursor tile and speaks the same line a step speaks, once the
+// tile has held still for three polls (about 300 ms at the native 100 ms cadence), or at once when
+// Commit is nonzero (the stick returned to centre). A tile already heard says nothing, and every
+// failure is silent: this is polled, not pressed, so a refusal line would repeat ten times a second.
+// The tile is adopted as the aim tile, so a later arrow step continues from where the player stopped.
+function FreeAimSettle(int Commit)
+{
+	local UITacticalHUD HUD;
+	local X2TargetingMethod Method;
+	local XComGameState_Ability AbilityState;
+	local XComGameState_Unit Shooter;
+	local XCom3DCursor Cursor;
+	local XComWorldData WorldData;
+	local TTile Tile;
+	local bool bPlanted;
+	local string Line;
+
+	NativeResult = "";
+	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
+	{
+		NativeResult = "";
+		return;
+	}
+
+	Tile = WorldData.GetTileCoordinatesFromPosition(Cursor.GetCursorFeetLocation());
+	bPlanted = bAimPlanted && AimAbilityID == AbilityState.ObjectID;
+
+	// Horizontal compare only: the height of a tile read back from the cursor can differ by one from
+	// the one we pushed, and that must not read as the player moving.
+	if (bPlanted && Tile.X == AimX && Tile.Y == AimY)
+	{
+		SettleStable = 0;
+		return;
+	}
+	if (Tile.X != SeenX || Tile.Y != SeenY || Tile.Z != SeenZ)
+	{
+		SeenX = Tile.X;
+		SeenY = Tile.Y;
+		SeenZ = Tile.Z;
+		SettleStable = 0;
+		if (Commit == 0)
+			return;
+	}
+	else
+	{
+		SettleStable++;
+	}
+	if (Commit == 0 && SettleStable < 3)
+		return;
+
+	if (!bPlanted)
+	{
+		ResetAim();
+		bAimPlanted = true;
+		AimAbilityID = AbilityState.ObjectID;
+	}
+	AimX = Tile.X;
+	AimY = Tile.Y;
+	AimZ = Tile.Z;
+	bLandWarned = false;
+	bLandPending = false;
+	SettleStable = 0;
+
+	Line = DescribeAim(AbilityState, Shooter, Method, Tile, false);
+	if (!bPlanted)
+		Line = class'X2AccessVocab'.default.Aiming @ Line;
+	NativeResult = Line;
 }
 
 // ---------------------------------------------------------------------------

@@ -142,39 +142,52 @@ LAYER the pad is in, computed each tick from the same gates the claims use:
 | Menu | a non-ambient recipe holds input, anywhere (Geoscape included), 400 ms grace across a screen change | `OwnsInput() && MenuAttached()` |
 | Hud | the ambient recipe (tactical HUD, Avenger HUD) holds input | `OwnsInput() && !MenuAttached()` |
 | World | the tile cursor has the arrows | `TileReader::IsActive()` |
-| Targeting | the shot HUD is raised | `TacticalHUD::IsTargeting()` |
+| Targeting | the shot HUD is raised with a target list | `TacticalHUD::IsTargeting() && !FreeAim::IsActive()` |
+| FreeAim | the shot HUD is raised on a cursor-targeted ability (grenade, cone, line) | `TacticalHUD::IsTargeting() && FreeAim::IsActive()` |
 | AntFarm | the Avenger grid is current and nothing is focused | `Avenger::IsGridActive()` |
 | None | everything else: no recipe, cutscene, game not in front | nothing hidden, nothing acted on |
 
 ⛔ **Past the shell a layer exists only while `KeyboardGate::ControllerMode()` is true.** In mouse
 mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse mode cannot break.
 
-| Pad | Menu | Hud | World | Targeting | AntFarm |
-|---|---|---|---|---|---|
-| D-pad, left stick | arrows (repeat) | arrows (repeat) | arrows: tile cursor (once per press) | the game's | the game's |
-| Right stick | R: PageDown, L: PageUp, D: Ctrl+PageDown, U: Ctrl+PageUp (repeat) | same | same, once per press (object scanner) | the game's | the game's |
-| A | Enter | Enter | Backspace: tile cursor move to (press twice) | the game's (confirm) | the game's |
-| Y | Space | Space | the game's (overwatch) | the game's | the game's |
-| X | Backspace | Backspace | the game's (reload) | the game's | the game's |
-| RB / LB | Tab / Shift+Tab | Tab / Shift+Tab | the game's (soldier); LT held: see below | the game's (cycle target) | the game's |
-| RT | PageDown | PageDown | the game's (ability menu); LT held: see below | the game's (cancel) | the game's |
-| LT | tap: PageUp (on release) | tap: PageUp (on release) | tap: Tab, enter the HUD layer | tap: Delete, re-announce shot | tap: Tab, enter the layer |
-| B | the game's | Escape (leave the HUD layer) | the game's | the game's (cancel) | the game's |
-| LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | |
-| LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | |
-| LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | |
-| LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | |
-| LT + LB | | | `I` squad brief, or the tutorial message re-read | | |
-| LT + RT | | | `;` selected-soldier readout | | |
-| LT + Back | Shift+`/` (`?`, context help) | same | same | same | same |
+| Pad | Menu | Hud | World | Targeting | FreeAim | AntFarm |
+|---|---|---|---|---|---|---|
+| D-pad, left stick | arrows (repeat) | arrows (repeat) | arrows: tile cursor (once per press) | the game's | the game's (left stick moves the aim point; D-pad turns the camera or cycles abilities) | the game's |
+| Right stick | R: PageDown, L: PageUp, D: Ctrl+PageDown, U: Ctrl+PageUp (repeat) | same | same, once per press (object scanner) | the game's | R: PageDown, L: PageUp, D: Ctrl+PageDown, U: Ctrl+PageUp, once per press (object scanner) | the game's |
+| A | Enter | Enter | Backspace: tile cursor move to (press twice) | the game's (confirm) | the game's (confirm) | the game's |
+| Y | Space | Space | the game's (overwatch) | the game's | the game's | the game's |
+| X | Backspace | Backspace | the game's (reload) | the game's | the game's | the game's |
+| RB / LB | Tab / Shift+Tab | Tab / Shift+Tab | the game's (soldier); LT held: see below | the game's (cycle target) | the game's (cycle target) | the game's |
+| RT | PageDown | PageDown | the game's (ability menu); LT held: see below | the game's (cancel) | the game's (cancel) | the game's |
+| LT | tap: PageUp (on release) | tap: PageUp (on release) | tap: Tab, enter the HUD layer | tap: Delete, re-announce shot | tap: Delete, re-announce shot | tap: Tab, enter the layer |
+| B | the game's | Escape (leave the HUD layer) | the game's | the game's (cancel) | the game's (cancel) | the game's |
+| LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
+| LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
+| LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
+| LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
+| LT + LB | | | `I` squad brief, or the tutorial message re-read | |  | |
+| LT + RT | | | `;` selected-soldier readout | |  | |
+| LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **LT is a chord modifier in every layer now.** In Menu and Hud LT was a plain PageUp press; it is a
 tap (TapRelease) like the other layers, so PageUp fires on RELEASE unless a chord (LT + Back) fired while
 it was held, or any other input the mod acted on while LT was down (a stick, the D-pad, A). A tap is also dropped if the layer changes while LT is held. Cost: PageUp lands on the release edge, not the press. LT never repeated in those layers
 (`repeats` off), so nothing else changes. The Menu layer is live under `UIFinalShell` in mouse mode, so a pad held by a mouse-mode player gets
-the PageUp-on-release and LT + Back help there, and that help is keyboard-worded because the mode is mouse. In Targeting there is no `LT+RB` free-aim chord: the keyboard has no
-key that ENTERS free aim (it is entered by choosing a cursor-targeted ability), so none was invented;
-`/` aims at the scanner selection once free aim is active, and has no pad route there yet.
+the PageUp-on-release and LT + Back help there, and that help is keyboard-worded because the mode is mouse. Free aim has its own layer (above) because the pad needs the keyboard's whole free-aim set there.
+Entering free aim is still the game's (choosing a cursor-targeted ability); inside it:
+
+- **Left stick** is the game's and is NOT hidden: it moves `XCom3DCursor` about 260 units per 600 ms. The
+  mod says nothing while it moves. `gamepad.cpp` (`TickFreeAimSettle`) asks the companion
+  (`X2AccessTacticalReader.FreeAimSettle`) every 100 ms while the stick is deflected and once more when
+  it returns to centre; the companion reads the cursor tile and speaks the same line an arrow step
+  speaks (`DescribeAim`) once the tile has held for three polls (about 300 ms), or at once on the
+  return to centre. It never moves the point, says a tile once, and adopts it as the aim tile so a later
+  step continues from there.
+- **Right stick** is hidden (the game does nothing with it here) and drives the object scanner as in World.
+- **LT + RB** is `/`: aim at the scanner's selection (`FreeAim::AimAtMarker`), with its existing result.
+- **LT + D-pad** is the arrows: one tile per press, each with the usual readout. Plain D-pad stays the
+  game's (camera yaw, ability cycling). Floor changes stay on Ctrl+comma / Ctrl+period.
+- LT tap (Delete), LT + Y (`H`) and LT + Back (help) work as in Targeting.
 
 ⛔ **RT's hide mask is chord-aware.** A trigger used to be hidden from the game in a layer whenever any
 entry mapped it. It is now split like the buttons: `rtNoLt` / `rtLt`. In World the only RT entry is the
@@ -423,7 +436,7 @@ Pad help pages, source of each game-native claim (SrcOrig `XComGame/Classes/`, r
 - `HelpPadText1` deliberately names keyboard keys: text entry needs a keyboard, and the keyboard stays on in controller mode.
 - `HelpPadHack1`: D-pad / left stick left and right choose the card, `UIHackingScreen.OnUnrealCommand` (`FXS_DPAD_LEFT/RIGHT`, `FXS_VIRTUAL_LSTICK_LEFT/RIGHT`).
 - `HelpPadAvenger1`: D-pad / left stick move between rooms, `UIFacilityGrid.OnUnrealCommand` (`FXS_DPAD_*`, `FXS_VIRTUAL_LSTICK_*`).
-- `HelpPadFree1`: D-pad left / right turn the camera while a cursor-targeted ability is active, `UITacticalHUD_AbilityContainer.OnUnrealCommand` (`YawCamera`); A confirms and B cancels there too (`GetBackButtonInputCode` -> `TargetingMethod.Canceled`). That the LEFT STICK moves the aim point is unverified, game-native (no SrcOrig handler found; it rides the 3D cursor in the controller's input).
+- `HelpPadFree1`: D-pad left / right turn the camera while a cursor-targeted ability is active, `UITacticalHUD_AbilityContainer.OnUnrealCommand` (`YawCamera`); A confirms and B cancels there too (`GetBackButtonInputCode` -> `TargetingMethod.Canceled`). The LEFT STICK moving the aim point is game-native and measured live (about 260 units per 600 ms; no SrcOrig handler found, it rides the 3D cursor in the controller's input); the mod speaks the point when the stick settles (`FreeAimSettle`). The pad page also names the right stick (scanner), LT + RB (aim at it), LT + D-pad (one-tile steps) and LT + Y (breakdown).
 
 ## The strategy layer
 

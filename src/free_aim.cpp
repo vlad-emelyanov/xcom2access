@@ -155,6 +155,26 @@ void SetActive(bool on)
     }
 }
 
+bool Settle(bool commit)
+{
+    // Quiet on every failure: this runs ten times a second, and a missing companion is reported by
+    // the keyboard-path calls that the player actually presses.
+    void* cdo = GameUI::FindCompanionCDO(kReaderClass);
+    if (!cdo)
+        return false;
+    struct {
+        int32_t commit;
+    } params{commit ? 1 : 0};
+    if (!GameUI::CallScriptFunction(cdo, "FreeAimSettle", &params))
+        return false;
+    std::string result
+        = UE3Reflect::ReadStringProperty(reinterpret_cast<UObject*>(cdo), "NativeResult");
+    if (result.empty())
+        return false;
+    Narrator::Say(Narrator::Channel::Aid, result);
+    return true;
+}
+
 void AimAtMarker()
 {
     // No-parameter functions still get a zeroed buffer — ProcessEvent copies ParmsSize bytes.
