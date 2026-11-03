@@ -1416,6 +1416,7 @@ function FreeAimSettle(int Commit)
 	local TTile Tile;
 	local bool bPlanted;
 	local string Line;
+	local vector Pos;
 
 	NativeResult = "";
 	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
@@ -1424,7 +1425,8 @@ function FreeAimSettle(int Commit)
 		return;
 	}
 
-	Tile = WorldData.GetTileCoordinatesFromPosition(Cursor.GetCursorFeetLocation());
+	Pos = Cursor.GetCursorFeetLocation();
+	Tile = WorldData.GetTileCoordinatesFromPosition(Pos);
 	bPlanted = bAimPlanted && AimAbilityID == AbilityState.ObjectID;
 
 	// Horizontal compare only: the height of a tile read back from the cursor can differ by one from
@@ -1434,7 +1436,7 @@ function FreeAimSettle(int Commit)
 		SettleStable = 0;
 		return;
 	}
-	if (Tile.X != SeenX || Tile.Y != SeenY || Tile.Z != SeenZ)
+	if (Tile.X != SeenX || Tile.Y != SeenY)
 	{
 		SeenX = Tile.X;
 		SeenY = Tile.Y;
@@ -1926,6 +1928,11 @@ private function ResetAim()
 	LastLandY = 0;
 	PendingLandX = 0;
 	PendingLandY = 0;
+	// A sentinel no tile can equal, so the first poll of a new activation counts as movement.
+	SeenX = -1;
+	SeenY = -1;
+	SeenZ = -1;
+	SettleStable = 0;
 }
 
 private function TTile AimTile()

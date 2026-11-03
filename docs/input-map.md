@@ -165,8 +165,8 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
 | LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
 | LT + RB | | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
-| LT + LB | | | `I` squad brief, or the tutorial message re-read | |  | |
-| LT + RT | | | `;` selected-soldier readout | |  | |
+| LT + LB | | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
+| LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **LT is a chord modifier in every layer now.** In Menu and Hud LT was a plain PageUp press; it is a

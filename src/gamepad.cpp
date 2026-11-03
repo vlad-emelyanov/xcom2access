@@ -191,15 +191,18 @@ const Mapping kMap[] = {
     // abilities. The right stick does nothing in the game here, so it drives the object scanner as
     // in World. LT+D-pad steps the aim point one tile (the keyboard arrows, each with its readout;
     // floor changes stay Ctrl+comma / Ctrl+period). LT+RB is `/`: aim at the scanner's selection.
-    // Each chord button is hidden from the game only while LT is held (buttonsLt).
+    // Each chord button is hidden from the game only while LT is held (buttonsLt). LT+D-pad is
+    // also mapped in Targeting, only to hide it from the game across the short window at the start
+    // of free aim before the layer flips; the arrow claims are gated on FreeAim::IsActive, so there
+    // they do nothing.
     {"RUp", Source::RStickUp, 0, kLbFree, kAny, kPress, VK_PRIOR, kCtrl, false},
     {"RDown", Source::RStickDown, 0, kLbFree, kAny, kPress, VK_NEXT, kCtrl, false},
     {"RLeft", Source::RStickLeft, 0, kLbFree, kAny, kPress, VK_PRIOR, kNone, false},
     {"RRight", Source::RStickRight, 0, kLbFree, kAny, kPress, VK_NEXT, kNone, false},
-    {"LT+DUp", kBtn, XINPUT_GAMEPAD_DPAD_UP, kLbFree, kHeld, kPress, VK_UP, kNone, false},
-    {"LT+DDown", kBtn, XINPUT_GAMEPAD_DPAD_DOWN, kLbFree, kHeld, kPress, VK_DOWN, kNone, false},
-    {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
-    {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
+    {"LT+DUp", kBtn, XINPUT_GAMEPAD_DPAD_UP, kLbTarget | kLbFree, kHeld, kPress, VK_UP, kNone, false},
+    {"LT+DDown", kBtn, XINPUT_GAMEPAD_DPAD_DOWN, kLbTarget | kLbFree, kHeld, kPress, VK_DOWN, kNone, false},
+    {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget | kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
+    {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget | kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbFree, kHeld, kPress, VK_OEM_2, kNone, false},
 };
 constexpr int kMapCount = static_cast<int>(sizeof(kMap) / sizeof(kMap[0]));
@@ -320,20 +323,26 @@ uint64_t sTaken = 0;
 
 // Free aim, left stick: the game moves the aim point itself, so the mod says nothing while it moves
 // and reads the point once it comes to rest. Game thread only (the companion call is outbound).
-// While the stick is deflected the companion is asked every kSettlePollMs and speaks once the tile
-// has held still for about 300 ms (it speaks a tile once, so asking again costs nothing but the
-// call); the stick returning to centre asks for the readout at once.
+// While the stick is deflected, and for kSettleTailMs after it returns to centre, the companion is
+// asked every kSettlePollMs and speaks once the tile has held still for about 300 ms (it speaks a
+// tile once, so asking again costs nothing but the call); the end of the tail asks for the readout
+// at once. Moving the stick again, or leaving the layer, cancels the tail.
 constexpr uint64_t kSettlePollMs = 100;
+constexpr uint64_t kSettleTailMs = 400; // the cursor may still glide after the stick is released
 bool sAimStickHeld = false;
+bool sAimTail = false;
+uint64_t sAimTailEndMs = 0;
 uint64_t sAimNextPollMs = 0;
 
 void TickFreeAimSettle(Layer layer, uint64_t now)
 {
     if (layer != Layer::FreeAim) {
         sAimStickHeld = false;
+        sAimTail = false;
         return;
     }
     if (sLeft.dir != Source::Button) {
+        sAimTail = false; // moving again cancels the window
         if (!sAimStickHeld) {
             sAimStickHeld = true;
             sAimNextPollMs = now + kSettlePollMs;
@@ -341,9 +350,24 @@ void TickFreeAimSettle(Layer layer, uint64_t now)
             sAimNextPollMs = now + kSettlePollMs;
             FreeAim::Settle(/*commit*/ false);
         }
-    } else if (sAimStickHeld) {
+        return;
+    }
+    if (sAimStickHeld) {
+        // Released: keep polling for a tail, then commit at its end.
         sAimStickHeld = false;
+        sAimTail = true;
+        sAimTailEndMs = now + kSettleTailMs;
+        sAimNextPollMs = now + kSettlePollMs;
+        return;
+    }
+    if (!sAimTail)
+        return;
+    if (now >= sAimTailEndMs) {
+        sAimTail = false;
         FreeAim::Settle(/*commit*/ true);
+    } else if (now >= sAimNextPollMs) {
+        sAimNextPollMs = now + kSettlePollMs;
+        FreeAim::Settle(/*commit*/ false);
     }
 }
 

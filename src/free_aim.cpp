@@ -157,6 +157,8 @@ void SetActive(bool on)
 
 bool Settle(bool commit)
 {
+    // Deliberately NOT through Call(): that arms gUsedThisTargeting and engages the mouse swallow,
+    // and a poll that moves nothing must not change who drives the cursor.
     // Quiet on every failure: this runs ten times a second, and a missing companion is reported by
     // the keyboard-path calls that the player actually presses.
     void* cdo = GameUI::FindCompanionCDO(kReaderClass);
