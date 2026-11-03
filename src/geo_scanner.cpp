@@ -48,7 +48,9 @@ void Call(const char* funcName, void* params)
         Narrator::Say(Narrator::Channel::Aid, GameUI::CleanText(result));
 }
 
-// Set by every ring key, cleared when the tray's focus moves or the ring's selection is acted on.
+// Set by every ring key, cleared only when the tray's focus moves (or the layer detaches). Acting
+// on the selection does NOT clear it: an A the ring consumed must never leave the next A to the
+// tray, which flew the Avenger to the tray's pin after a continent A.
 // Game-thread state: the claims' handlers run from the arbiter's tick drain.
 bool gRingArmed = false;
 
@@ -313,14 +315,13 @@ void ActivateRingSelection()
     std::string result;
     if (!GameUI::CallCompanion(kScannerClass, "ActivateRingSelection", zeros, &result))
         return;
-    // Disarm only when a verb ran. A refusal keeps the ring armed, or the next A would fall
-    // through to the tray's focus - the wrong-target flight this exists to prevent.
-    if (result.find("kind=acted") != std::string::npos) {
-        gRingArmed = false;
+    // The ring stays armed whether a verb ran or was refused: disarming after a verb left the
+    // next A to the tray's focus, and a continent (whose pin does nothing) turned that into a
+    // wrong-target flight on the second press. Only a tray move hands A back to the tray.
+    if (result.find("kind=acted") != std::string::npos)
         LOG_INFO("GeoScanner: ring selection activated");
-    } else if (!result.empty()) {
+    else if (!result.empty())
         Narrator::Say(Narrator::Channel::Aid, GameUI::CleanText(result));
-    }
 }
 
 bool IsActive()

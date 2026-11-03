@@ -2454,7 +2454,23 @@ std::unique_ptr<GraphRender> BuildGeoscape()
             // moved onto this icon — so the icon is re-read live and handed over so the call can
             // CHECK that, not so it can send to it. When the two disagree the Avenger flies
             // somewhere the player never chose, which is the failure that has to be impossible.
-            vt.OnActivate = [handle = icon.handle]() {
+            //
+            // The pin the Avenger is parked at is the exception, and the game's own: its A
+            // (UIStrategyMap_MissionIcon.OnUnrealCommand) calls ToggleScan when the Avenger is at
+            // that site and it can be scanned, and clicks otherwise. The click on the parked site
+            // does nothing, which is how pad A here was silent while Space scanned.
+            vt.OnActivate = [handle = icon.handle, entityId]() {
+                if (entityId != 0) {
+                    struct {
+                        int32_t ObjectID;
+                    } params{entityId};
+                    std::string press;
+                    if (GameUI::CallCompanion(kGeoScannerClass, "DescribeTrayPress", &params, &press)
+                        && press.find("kind=scan") != std::string::npos) {
+                        GeoScanner::ToggleScan();
+                        return;
+                    }
+                }
                 GameUI::StrategyMapView live = GameUI::ReadStrategyMap(gScreen);
                 for (const GameUI::TrayIcon& t : live.icons)
                     if (t.handle == handle) {
@@ -2853,45 +2869,6 @@ std::unique_ptr<GraphRender> BuildPopup()
     for (const std::string& line : lines)
         key += line + "\n";
 
-    GraphBuilder b;
-    b.BeginStop("message");
-
-    // The screen's own title as a context rather than a node: a REPLACED popup gets no fresh
-    // attach to speak a screen name with, so the heading has to ride in the node path to be
-    // heard at all.
-    const std::string title = header ? RecField(*header, "title") : std::string();
-    if (!title.empty())
-        b.PushContext(title, "", /*positions*/ false);
-
-    // ⛔ NO StartRow here, and that is the point: a control added outside an open row becomes its
-    // OWN single-item row, so the message reads DOWN with Up/Down instead of across with
-    // Left/Right. A message is prose stacked vertically on screen, not a strip of side-by-side
-    // controls, and walking it sideways contradicts both the layout and the reading order.
-    //
-    // ⚠ WHAT IT DOES NOT DO IS DROP THE "N of M" STAMP — this comment used to claim it did, and
-    // the claim cost the research report recipe a live defect ("СОВЕРШЕННО СЕКРЕТНО, 1 of 14").
-    // Single-item rows are NOT exempt: StampPositions groups them by (Parent, StopKey, segment)
-    // and stamps the group (GraphBuilder.cpp:414). The only thing suppressing the stamp here is
-    // the PushContext above, whose `positions` false sets SuppressChildPositions — which is why
-    // it is the right call for "СОЛДАТ ПОЛУЧИЛ НОВОЕ ЗВАНИЕ, 1 of 6" reading as a menu position
-    // on something that is a sentence.
-    //
-    // ⚠ AND IT IS CONDITIONAL, so a popup whose title reads empty still stamps its message lines.
-    // Unverified live; the fix is an empty-label context (the research report recipe carries the
-    // worked version), not a second PushContext with invented words.
-    for (size_t i = 0; i < lines.size(); i++) {
-        const std::string& line = lines[i];
-        b.AddLabel(ControlId::Structural(key + "line/" + std::to_string(i)),
-            [line]() { return line; });
-    }
-    if (lines.empty()) {
-        // Recognised, but nothing readable came back. Say so rather than attaching an empty
-        // graph: silence here is indistinguishable from "no popup", and the player still has to
-        // press something to get out of it.
-        b.AddLabel(ControlId::Structural(key + "line/none"),
-            []() { return std::string(Vocab::PopupNoText); });
-    }
-
     // The buttons. Their labels come from the companion when it has them and from Flash for an
     // alert; when neither does, the accept/cancel pair is still offered under the game's own
     // generic wording, because a modal a blind player cannot dismiss is worse than one that
@@ -2942,6 +2919,76 @@ std::unique_ptr<GraphRender> BuildPopup()
         verbs.push_back(nullptr);
     }
 
+    // Each choice's press, built once so a message line can carry the same one. The handler runs
+    // from the input drain a frame or more after this render, so gScreen is read at activation,
+    // never captured: the popup may already have been replaced.
+    std::vector<std::function<void()>> presses;
+    for (size_t i = 0; i < choices.size(); i++) {
+        presses.push_back([cmd = choices[i].cmd, verb = verbs[i]]() {
+            if (verb)
+                GameUI::InvokeScreenVerb(gScreen, verb);
+            else
+                GameUI::SendScreenCommand(gScreen, cmd);
+        });
+    }
+    // The button the game's own A presses while nothing else is selected (UIAlert.OnUnrealCommand,
+    // FXS_BUTTON_A): the confirm, except for the promotion family, whose A runs OnCancelClicked,
+    // which is slot 1 here. Every message line carries that press, so the first A on arrival does
+    // what it does for a sighted player instead of only walking to the button (the Chosen alert
+    // and the Resistance Orders OK took two presses). Enter on a line does the same, as UIAlert's
+    // own Enter does.
+    size_t defaultChoice = 0;
+    if (promotionAlert && alertButtons.size() <= choices.size()) {
+        const size_t firstAlert = choices.size() - alertButtons.size();
+        for (size_t i = 0; i < alertButtons.size(); i++)
+            if (alertSlots[i] == 1)
+                defaultChoice = firstAlert + i;
+    }
+    const std::function<void()> defaultPress
+        = defaultChoice < presses.size() ? presses[defaultChoice] : std::function<void()>();
+
+    GraphBuilder b;
+    b.BeginStop("message");
+
+    // The screen's own title as a context rather than a node: a REPLACED popup gets no fresh
+    // attach to speak a screen name with, so the heading has to ride in the node path to be
+    // heard at all.
+    const std::string title = header ? RecField(*header, "title") : std::string();
+    if (!title.empty())
+        b.PushContext(title, "", /*positions*/ false);
+
+    // ⛔ NO StartRow here, and that is the point: a control added outside an open row becomes its
+    // OWN single-item row, so the message reads DOWN with Up/Down instead of across with
+    // Left/Right. A message is prose stacked vertically on screen, not a strip of side-by-side
+    // controls, and walking it sideways contradicts both the layout and the reading order.
+    //
+    // ⚠ WHAT IT DOES NOT DO IS DROP THE "N of M" STAMP — this comment used to claim it did, and
+    // the claim cost the research report recipe a live defect ("СОВЕРШЕННО СЕКРЕТНО, 1 of 14").
+    // Single-item rows are NOT exempt: StampPositions groups them by (Parent, StopKey, segment)
+    // and stamps the group (GraphBuilder.cpp:414). The only thing suppressing the stamp here is
+    // the PushContext above, whose `positions` false sets SuppressChildPositions — which is why
+    // it is the right call for "СОЛДАТ ПОЛУЧИЛ НОВОЕ ЗВАНИЕ, 1 of 6" reading as a menu position
+    // on something that is a sentence.
+    //
+    // ⚠ AND IT IS CONDITIONAL, so a popup whose title reads empty still stamps its message lines.
+    // Unverified live; the fix is an empty-label context (the research report recipe carries the
+    // worked version), not a second PushContext with invented words.
+    auto addLine = [&](const std::string& idTail, std::string text) {
+        NodeVtable vt;
+        vt.Announcements.emplace_back([text = std::move(text)]() { return text; });
+        vt.OnActivate = defaultPress;
+        b.AddItem(ControlId::Structural(key + idTail), std::move(vt));
+    };
+    for (size_t i = 0; i < lines.size(); i++)
+        addLine("line/" + std::to_string(i), lines[i]);
+    if (lines.empty()) {
+        // Recognised, but nothing readable came back. Say so rather than attaching an empty
+        // graph: silence here is indistinguishable from "no popup", and the player still has to
+        // press something to get out of it.
+        addLine("line/none", std::string(Vocab::PopupNoText));
+    }
+
+
     b.BeginStop("buttons");
     b.StartRow();
     for (size_t i = 0; i < choices.size(); i++) {
@@ -2949,14 +2996,7 @@ std::unique_ptr<GraphRender> BuildPopup()
         vt.Type = &ButtonType();
         vt.Announcements.emplace_back(NodeAnnouncement::Static(choices[i].label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-        // Read gScreen at activation rather than capturing it: the handler runs from the input
-        // drain, a frame or more after this render, and the popup may already have been replaced.
-        vt.OnActivate = [cmd = choices[i].cmd, verb = verbs[i]]() {
-            if (verb)
-                GameUI::InvokeScreenVerb(gScreen, verb);
-            else
-                GameUI::SendScreenCommand(gScreen, cmd);
-        };
+        vt.OnActivate = presses[i];
         b.AddItem(ControlId::Structural(key + "button/" + std::to_string(i)), std::move(vt));
     }
     b.EndRow();
