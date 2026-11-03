@@ -323,6 +323,7 @@ var localized string BondCreateFallback;
 var localized string ScreenMonthlyReportFallback;
 var localized string ScreenRecruitsFallback;
 var localized string RecruitsEmpty;
+var localized string RecruitHired;
 var localized string ScreenCustomizeFallback;
 var localized string ScreenCustomizeOptionsFallback;
 var localized string CustomizeColours;

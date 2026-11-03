@@ -273,6 +273,7 @@
     "ScreenMonthlyReportFallback",
     "ScreenRecruitsFallback",
     "RecruitsEmpty",
+    "RecruitHired",
     "ScreenCustomizeFallback",
     "ScreenCustomizeOptionsFallback",
     "CustomizeColours",

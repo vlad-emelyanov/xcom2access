@@ -997,6 +997,19 @@ struct ArmoryMenuView {
 /// The focused UIArmory_MainMenu, or null — every screen it opens pushes over it. Game thread only.
 void* FindArmoryMenuScreen();
 
+/// The pad's soldier cycle (LT + RB / LT + LB in the Menu layer). The TOP stack entry when it is a
+/// screen whose own OnUnrealCommand cycles the soldier on the bumpers — UIArmory and every
+/// descendant (main menu, loadout, promotion, weapon upgrades), UICustomize and its menus,
+/// UISoldierBondScreen — and null otherwise (a dialog on top refuses). The implant picker the
+/// PCS row opens is UIInventory_Implants, NOT a UIArmory, so the chord does nothing there.
+/// Game thread only.
+void* FindSoldierCycleScreen();
+
+/// Hand that screen the game's OWN bumper command (FXS_BUTTON_RBUMPER next, LBUMPER previous),
+/// release phase, so every gate the screen applies (tutorial, after-action promotion, squad
+/// select, a lone soldier) stays the game's. Game thread only.
+bool SendSoldierCycle(void* screen, int direction);
+
 ArmoryMenuView ReadArmoryMenu(void* screen);
 
 /// P11 write-back: UIList::SetSelectedIndex, which fires OnSelectionChanged and repaints the
