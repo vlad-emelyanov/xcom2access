@@ -126,6 +126,17 @@ nothing for any of it, the Avenger flying away included.
   the alert said "Geoscape" again. The per-instance park could not cover it: it is lost whenever the game
   spawns a new map, and (read from the code, not measured) a detach on a blank-walk poll refuses
   to park at all, since the map does not read as on the stack.
+  ⛔ A title the arrival watch DROPS for a flight marks the instance too: the departing line stood
+  in for it, and an alert up on arrival otherwise left the tray's attach to say "Geoscape" seven
+  seconds after "Avenger departing".
+- ⛔ **A landing overrides the focus memory** (`gGeoAvengerSite`, `XComHQ.CurrentLocation` via
+  `DescribeClock`'s `hereid`): the location changes only by flying, so a Geoscape attach that finds
+  it moved since the last attach is a landing — focus goes to the landing site's pin (parked cursor
+  included) and "Avenger arrived" (or "... at <site>" when the tray holds no pin for it) leads it.
+  Without it the tray came back on the site the player had left and never said the Avenger landed.
+- **Pad Y on the tray reads the pin's tooltip in full.** The keyboard's Space stays the game's scan
+  toggle; the claim takes only the controller's synthetic Space (`InputArbiter::InjectingSynthetic`).
+  While the ring is armed (A acts on the ring's selection) Y re-reads that selection instead, as O does.
 - ⛔ **The geoscape object is found by class scan and dropped whenever the map instance changes.** A
   collected `XGGeoscape` from an earlier campaign is still a well-formed instance, the same corpse problem
   the screen finders have.

@@ -921,6 +921,11 @@ void* FindChosenEventsScreen();
 
 ChosenEventsView ReadChosenEvents(void* screen);
 
+/// The knowledge warning's ACCEPT: the screen's own OnPopupButton (the popup button's delegate,
+/// and what its Enter runs while bShowChosenWarningPopup is set), called directly. False when the
+/// warning is not up or the call could not be made. Game thread only.
+bool DismissChosenWarning(void* screen);
+
 /// The focused UIResistanceReport, or null. Every word is companion-side, so no view struct.
 /// Game thread only.
 void* FindResistanceReportScreen();

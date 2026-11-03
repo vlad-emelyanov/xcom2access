@@ -1775,8 +1775,24 @@ constexpr int32_t kChosenEventsRefsOffset = 0x630;  // ChosenRefs (TArray<StateO
 constexpr int32_t kChosenEventsFlagsOffset = 0x650; // bSimpleView, bShowChosenWarningPopup
 constexpr uint32_t kChosenEventsSimpleView = 0x1;
 constexpr uint32_t kChosenEventsWarning = 0x2;
+constexpr int32_t kChosenEventsWarningButtonOffset = 0x664; // WarningButton (UIButton*)
 
 } // namespace
+
+bool DismissChosenWarning(void* screen)
+{
+    if (!screen)
+        return false;
+    if ((ReadU32Raw(screen, kChosenEventsFlagsOffset) & kChosenEventsWarning) == 0)
+        return false;
+    // OnPopupButton(UIButton button): the popup button's own delegate, which is all the screen's
+    // Enter does while the warning is up. Hand-rolled to the _Params block (one pointer, pinned
+    // in sdk_layout_checks.cpp); the handler never reads the button.
+    struct {
+        void* Button;
+    } params{ReadPtrRaw(screen, kChosenEventsWarningButtonOffset)};
+    return CallNamedFunction(screen, "OnPopupButton", &params);
+}
 
 void* FindChosenEventsScreen()
 {

@@ -11,8 +11,11 @@
 #include "flash_shadow.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 class UObject;
 
@@ -459,6 +462,60 @@ bool LooksLikeAssetPath(const std::string& s)
     return true;
 }
 
+// A raw colour operand: one of UIUtilities_Colors' *_HTML_COLOR / FACTION_COLOR_* constants (the
+// game's whole palette, UIUtilities_Colors.uc:45-68), with or without '#' or "0x", in any case.
+// Matched against the SET rather than by shape, so no word or number that merely looks hexadecimal
+// can be taken. Heard live as "bf1e2e, 1 of 7" leading a Research Complete alert: BAD_HTML_COLOR
+// pushed as a string.
+bool LooksLikeColorToken(const std::string& s)
+{
+    static const char* const kGameColors[] = {
+        "ffffff", "000000", "9acbcb", "546f6f", "aca68a", "828282", "53b45e", "bf1e2e",
+        "fdce2b", "fef4cb", "5cd16c", "b6b3e3", "e69831", "acd373", "f7941e", "27aae1",
+        "3cedd4", "a28752",
+    };
+    std::string hex = s;
+    if (!hex.empty() && hex[0] == '#')
+        hex.erase(0, 1);
+    else if (hex.size() > 2 && hex[0] == '0' && (hex[1] == 'x' || hex[1] == 'X'))
+        hex.erase(0, 2);
+    if (hex.size() != 6)
+        return false;
+    for (char& c : hex)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (const char* color : kGameColors)
+        if (hex == color)
+            return true;
+    return false;
+}
+
+// A gamepad button-icon NAME (UIUtilities_Input's ICON_* constants, "Icon_RSCLICK_R3", behind the
+// platform prefix GetGamepadIconPrefix adds: "CIcon_RSCLICK_R3"). Nav help pushes them as bare
+// strings beside its label, and the label is what carries the meaning, so the token is dropped
+// rather than translated. Heard live as an alert row: "CIcon_RSCLICK_R3".
+bool LooksLikeIconToken(const std::string& s)
+{
+    const size_t at = s.find("Icon_");
+    if (at == std::string::npos || at > 4)
+        return false;
+    for (unsigned char c : s) {
+        const bool ident = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9') || c == '_';
+        if (!ident)
+            return false;
+    }
+    return true;
+}
+
+// The widest gap between two WORD-CARRYING batches on an alert's cache index that still counts as
+// one paint. UIAlert's builders push all their text batches in the frame the alert inits; a
+// word-carrying batch more than this older than the next one up was left on a RECYCLED index by
+// its previous owner (no CLEANUP_OP seen). Heard live: a Research Complete alert read
+// "DARK EVENTS" and "CHIEF SCIENTIST, Richard Tygan", the geoscape HUD's and the research screen's
+// words, none of them on the alert. Measured between batches, never against when WE first read the
+// alert, which can be arbitrarily late (an alert queued under another, or behind a cinematic).
+constexpr uint64_t kAlertStaleBatchMs = 3000;
+
 // A batch that FEEDS a child list rather than painting the frame around it — pushed BEFORE the
 // frame because Flash needs the rows in hand to lay them out, and therefore read AFTER it.
 //
@@ -603,32 +660,59 @@ std::vector<std::string> ReadAlertCaptured(
     const std::string poiReward = CleanText(
         UE3Reflect::ReadStringProperty(reinterpret_cast<UObject*>(screen), "m_strPOIReward"));
 
+    // One operand through every filter: its spoken text, or "" when it is not something to say.
+    // Shared by the stale-batch test and the read, so "this batch carries words" means exactly
+    // "the read would take words from it".
+    auto spoken = [&](const FlashShadow::Call& call, size_t position, bool log) -> std::string {
+        const FlashShadow::Value& arg = call.args[position];
+        if (arg.type != FlashShadow::ValueType::String || arg.s.empty())
+            return std::string();
+        if (IsPositionalOperand(call, position)) {
+            if (log)
+                LOG_INFO("Popup: dropped positional operand '%s' (operand %zu of %s.%s)",
+                    arg.s.c_str(), position, alertName.c_str(), call.name.c_str());
+            return std::string();
+        }
+        std::string text = CleanText(arg.s);
+        if (text.empty())
+            return std::string();
+        if (LooksLikeAssetPath(text)) {
+            if (log)
+                LOG_INFO("Popup: dropped asset-looking operand '%s' from %s.%s",
+                    text.c_str(), alertName.c_str(), call.name.c_str());
+            return std::string();
+        }
+        if (LooksLikeColorToken(text) || LooksLikeIconToken(text)) {
+            if (log)
+                LOG_INFO("Popup: dropped colour/icon token '%s' from %s.%s",
+                    text.c_str(), alertName.c_str(), call.name.c_str());
+            return std::string();
+        }
+        if (std::find(buttons.begin(), buttons.end(), text) != buttons.end())
+            return std::string(); // a button label; the button stop already says it
+        if (IsEmptyPoiRewardCaption(call, position, text, poiReward)) {
+            if (log)
+                LOG_INFO("Popup: dropped caption '%s' over an empty value (operand %zu of %s.%s)",
+                    text.c_str(), position, alertName.c_str(), call.name.c_str());
+            return std::string();
+        }
+        return text;
+    };
+    auto carriesWords = [&](const FlashShadow::Call& call) {
+        if (IsStructuralBatch(call))
+            return false;
+        for (size_t position = 0; position < call.args.size(); position++)
+            if (!spoken(call, position, false).empty())
+                return true;
+        return false;
+    };
+
     auto take = [&](const FlashShadow::Call& call) {
         const size_t before = lines.size();
         for (size_t position = 0; position < call.args.size(); position++) {
-            const FlashShadow::Value& arg = call.args[position];
-            if (arg.type != FlashShadow::ValueType::String || arg.s.empty())
-                continue;
-            if (IsPositionalOperand(call, position)) {
-                LOG_INFO("Popup: dropped positional operand '%s' (operand %zu of %s.%s)",
-                    arg.s.c_str(), position, alertName.c_str(), call.name.c_str());
-                continue;
-            }
-            std::string text = CleanText(arg.s);
+            std::string text = spoken(call, position, true);
             if (text.empty())
                 continue;
-            if (LooksLikeAssetPath(text)) {
-                LOG_INFO("Popup: dropped asset-looking operand '%s' from %s.%s",
-                    text.c_str(), alertName.c_str(), call.name.c_str());
-                continue;
-            }
-            if (std::find(buttons.begin(), buttons.end(), text) != buttons.end())
-                continue; // a button label; the button stop already says it
-            if (IsEmptyPoiRewardCaption(call, position, text, poiReward)) {
-                LOG_INFO("Popup: dropped caption '%s' over an empty value (operand %zu of %s.%s)",
-                    text.c_str(), position, alertName.c_str(), call.name.c_str());
-                continue;
-            }
             if (std::find(lines.begin(), lines.end(), text) != lines.end())
                 continue; // several panels push the same string into two fields
             lines.push_back(std::move(text));
@@ -645,7 +729,41 @@ std::vector<std::string> ReadAlertCaptured(
         }
     };
 
-    const std::vector<FlashShadow::Call> calls = FlashShadow::GetCalls(index);
+    std::vector<FlashShadow::Call> calls = FlashShadow::GetCalls(index);
+
+    // A previous owner's leftovers. Walking the WORD-CARRYING batches newest first, the alert's
+    // own paint is the run with no gap wider than kAlertStaleBatchMs between neighbours; the first
+    // word-carrying batch past such a gap, and everything recorded before it, is stale. Word-less
+    // batches (the headshot's late UpdateImage, a tween) neither anchor nor break the run, so an
+    // alert read late, or re-imaged seconds after its paint, keeps its own UpdateData; and nothing
+    // here depends on when WE first read the alert.
+    uint64_t staleUpToSeq = 0;
+    uint64_t runMs = 0;
+    for (auto it = calls.rbegin(); it != calls.rend(); ++it) {
+        if (!carriesWords(*it))
+            continue;
+        if (runMs != 0 && it->ms + kAlertStaleBatchMs < runMs) {
+            staleUpToSeq = it->seq;
+            break;
+        }
+        runMs = it->ms;
+    }
+    if (staleUpToSeq) {
+        std::string stale;
+        std::erase_if(calls, [&](const FlashShadow::Call& c) {
+            if (c.seq > staleUpToSeq)
+                return false;
+            if (!stale.empty())
+                stale += '+';
+            stale += c.name;
+            return true;
+        });
+        LOG_INFO("Popup: %s dropped stale batch(es) %s on cache index %d (more than %llu ms older "
+                 "than the alert's own paint)",
+            alertName.c_str(), stale.c_str(), index,
+            static_cast<unsigned long long>(kAlertStaleBatchMs));
+    }
+
     for (const FlashShadow::Call& call : calls) {
         if (IsStructuralBatch(call)) {
             if (!skipped.empty())
