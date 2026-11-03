@@ -102,8 +102,14 @@ bool IsTopmostScreen(void* screen);
 /// ONE walk of the stack answering two questions for a set of classes: which live screen is on top
 /// (`top`, mouse guards skipped), and where each class is on the stack at all, covered or not
 /// (`found[i]`, null when it is not on the stack). Identity decisions need the second; "does it
-/// hold the keys" needs the first. Game thread only.
-void StackSnapshot(const char* const* classNames, int count, void** found, void** top);
+/// hold the keys" needs the first. Returns false, with every answer null, when the stack read
+/// came back BLANK: the walk goes empty for a poll or two while a popup is pushed, and a caller
+/// that took that for "every screen left" forgets the instances it is tracking. Game thread only.
+bool StackSnapshot(const char* const* classNames, int count, void** found, void** top);
+
+/// Did the stack walk return any entries at all? A blank read is not evidence that any screen
+/// left (see StackSnapshot). Game thread only.
+bool StackReadable();
 
 /// Is this exact screen instance a LIVE entry anywhere in the game's own screen stack — covered
 /// or not? What the navigator needs to know about a screen it parked focus on: while the answer

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 // Geoscape ring — the strategy layer's object scanner, and the sibling of src/object_scanner.cpp.
 // A PULL surface beside the tray recipe's push, exactly as the tactical scanner sits beside the
 // tile cursor: the player asks "what is out there and where", rather than being told.
@@ -37,6 +39,14 @@ void OnTick();
 /// speaks the game's `m_strScanDisabled` text and does nothing; when it is, calls the screen's own
 /// `ToggleScan`, whose edge the clock watch then speaks. Game thread only.
 void ToggleScan();
+
+/// Has the clock watch confirmed a real departure (an airship in flight, not a camera pan behind
+/// the flight UI) that has not landed yet? Shared with the menu navigator, whose Geoscape arrival
+/// title must give way to the departing line. Game thread only.
+bool FlightUnderway();
+
+/// GetTickCount64() of the last departure line, 0 for none. Game thread only.
+uint64_t LastDepartureMs();
 
 /// Has the player stepped the ring since they last moved the tray's focus? While it is, A (the
 /// menu's activate) belongs to the ring's selection: the ring never moves the tray's focus, so

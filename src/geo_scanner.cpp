@@ -104,6 +104,25 @@ bool gClockScanning = false;
 bool gClockFlight = false;
 bool gClockHeld = false;    // a screen covered the map since the last poll that saw it
 
+// ⛔ `m_eUIState == eSMS_Flight` is NOT "the Avenger is flying". The game also sets it to hide the
+// map UI for a camera pan it drives itself: DoomCameraPan, NonPanClearDoom, the covert action
+// completed sequence and the faction reveal all call SetUIState(eSMS_Flight) with no airship
+// moving, and keying the departure on the UI state alone said "Avenger departing for <the site it
+// is parked at>" on every doom pan. So a UI flight edge is only a departure once the companion
+// confirms an airship is in flight (`XComGameState_Airship.IsCurrentlyInFlight`, which FlyTo
+// submits BEFORE OnTakeOff sets the UI state, so it is already true at the edge).
+//
+// Kept across map instances, cleared by a valid poll that sees the map out of flight or by the map
+// leaving the stack: the game spawns a fresh UIStrategyMap around a flight start (an alert or
+// blade closing, a return from the Bridge), and a new instance that comes up already in flight is
+// a departure nobody has spoken yet unless this - or a departure line spoken in the last few
+// seconds, for a replacement with a poll's gap in it - says one was.
+bool gRealFlight = false;
+uint64_t gDepartureMs = 0;      // when the last departure was confirmed, 0 for never
+uint64_t gPanCheckMs = 0;       // last re-check of a UI flight the companion called a pan
+constexpr uint64_t kPanRecheckMs = 500;
+constexpr uint64_t kDepartureMemoryMs = 10000;
+
 void ClockReset()
 {
     gClockMap = nullptr;
@@ -119,6 +138,10 @@ struct ClockFacts {
     bool allowed = false;   // UIStrategyMap would run ToggleScan from here
     std::string here;       // the scan site the Avenger is at
     std::string dest;       // the pending destination
+    /// An airship (the Avenger or the Skyranger) is actually in flight. True when the companion
+    /// does not send the field (an older build): the departure line is then spoken on the UI
+    /// edge alone, as it always was.
+    bool flying = true;
 };
 
 ClockFacts FetchClockFacts()
@@ -134,6 +157,9 @@ ClockFacts FetchClockFacts()
         facts.allowed = RecField(rec, "allowed") == "1";
         facts.here = RecField(rec, "here");
         facts.dest = RecField(rec, "dest");
+        const std::string fly = RecField(rec, "fly");
+        if (!fly.empty())
+            facts.flying = fly == "1";
         break;
     }
     return facts;
@@ -184,6 +210,9 @@ void OnTick()
         GameUI::ResetGeoClock();
         if (gClockMap)
             ClockReset();
+        // No map, no flight: a flag left set by a landing that a popup covered must not outlive
+        // the map and read as "under way" on the next one.
+        gRealFlight = false;
         gSpacePressed.store(false, std::memory_order_relaxed);
         return;
     }
@@ -213,14 +242,46 @@ void OnTick()
         return;
 
     if (gate.map != gClockMap) {
-        // A new map instance: take its state as the baseline and say nothing.
+        // A new map instance: take its state as the baseline and say nothing - unless it came up
+        // already in a flight no line has announced. That is the Black Market INVESTIGATE raised
+        // just after arriving from the Bridge: the alert covered the new map before any poll saw
+        // it, and the first poll that did found it in flight, which the baseline swallowed. Such
+        // an instance falls through to the edge test below with its flight not yet counted.
+        const bool announced
+            = gRealFlight || (gDepartureMs && now - gDepartureMs < kDepartureMemoryMs);
         gClockMap = gate.map;
         gClockScanning = clock.scanning;
-        gClockFlight = clock.flight;
+        gClockFlight = clock.flight && announced;
         gClockHeld = false;
-        LOG_INFO("GeoScanner: clock watch baseline, scale %.0f, scanning %d, flight %d",
-            clock.timeScale, clock.scanning ? 1 : 0, clock.flight ? 1 : 0);
-        return;
+        LOG_INFO("GeoScanner: clock watch baseline, scale %.0f, scanning %d, flight %d, "
+                 "announced flight %d",
+            clock.timeScale, clock.scanning ? 1 : 0, clock.flight ? 1 : 0, announced ? 1 : 0);
+        if (!clock.flight) {
+            gRealFlight = false;
+            return;
+        }
+        if (announced) {
+            gRealFlight = true;
+            return;
+        }
+    }
+
+    if (!clock.flight)
+        gRealFlight = false;
+
+    // A UI flight the companion called a camera pan: the game takes no input during it, but an
+    // airship could still lift off before the UI leaves flight, so it is re-asked at a slow pace.
+    if (clock.flight && gClockFlight && !gRealFlight && now - gPanCheckMs >= kPanRecheckMs) {
+        gPanCheckMs = now;
+        const ClockFacts facts = FetchClockFacts();
+        if (facts.ok && facts.flying) {
+            gRealFlight = true;
+            gDepartureMs = now;
+            ClockSpeak(facts.dest.empty() ? std::string(Vocab::ClockDeparting)
+                                          : Vocab::Format(Vocab::ClockDepartingTo, facts.dest));
+            LOG_INFO("GeoScanner: clock: departing (lifted off during a camera pan)");
+            return;
+        }
     }
 
     const bool departed = clock.flight && !gClockFlight;
@@ -235,6 +296,16 @@ void OnTick()
 
     if (departed) {
         const ClockFacts facts = FetchClockFacts();
+        if (facts.ok && !facts.flying) {
+            // The game hid the map UI for its own camera pan (a doom or facility event, a covert
+            // action, a faction reveal); nothing is flying, so nothing departs.
+            gPanCheckMs = now;
+            LOG_INFO("GeoScanner: clock: flight UI with no airship in flight - a camera pan, "
+                     "not a departure");
+            return;
+        }
+        gRealFlight = true;
+        gDepartureMs = now;
         ClockSpeak(facts.dest.empty() ? std::string(Vocab::ClockDeparting)
                                       : Vocab::Format(Vocab::ClockDepartingTo, facts.dest));
         LOG_INFO("GeoScanner: clock: departing");
@@ -292,6 +363,16 @@ void ToggleScan()
     // or "stopped"), and a time-sensitive warning is a popup the popup recipe reads.
     GameUI::ToggleGeoScan(gate.map);
     LOG_INFO("GeoScanner: scan node: ToggleScan called");
+}
+
+bool FlightUnderway()
+{
+    return gRealFlight;
+}
+
+uint64_t LastDepartureMs()
+{
+    return gDepartureMs;
 }
 
 bool RingArmed()

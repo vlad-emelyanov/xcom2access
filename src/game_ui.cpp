@@ -1968,13 +1968,15 @@ bool IsTopmostScreen(void* screen)
     return IsTopStackScreenRaw(screen);
 }
 
-void StackSnapshot(const char* const* classNames, int count, void** found, void** top)
+bool StackSnapshot(const char* const* classNames, int count, void** found, void** top)
 {
     for (int i = 0; i < count; i++)
         found[i] = nullptr;
     *top = nullptr;
     void* screens[kMaxStackScreens] = {};
     const int n = WalkStackRaw(screens, kMaxStackScreens);
+    if (n <= 0)
+        return false;
     for (int s = 0; s < n; s++) {
         void* screen = screens[s];
         if (!screen || !StackEntryLiveRaw(screen))
@@ -1987,6 +1989,13 @@ void StackSnapshot(const char* const* classNames, int count, void** found, void*
                 found[i] = screen;
         }
     }
+    return true;
+}
+
+bool StackReadable()
+{
+    void* screens[kMaxStackScreens] = {};
+    return WalkStackRaw(screens, kMaxStackScreens) > 0;
 }
 
 bool IsScreenOnStack(void* screen)

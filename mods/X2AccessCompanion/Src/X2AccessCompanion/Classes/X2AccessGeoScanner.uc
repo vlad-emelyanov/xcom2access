@@ -767,16 +767,23 @@ private function string EntityName(XComGameState_GeoscapeEntity Entity)
 }
 
 // kind=clock  allowed=0|1  here=<scan site the Avenger is at>  dest=<pending destination>
+//            fly=0|1
 //
 // What the clock watch cannot read off a retained field: whether UIStrategyMap.ToggleScan would
 // run at all (the screen guards its Enter and Space on IsScanningAllowedAtCurrentLocation and
-// says nothing when it is false), and the two names a transition is spoken with. Read at the
-// instant of the transition, because the clock runs under every stop.
+// says nothing when it is false), the two names a transition is spoken with, and whether an
+// airship is really in the air. The map's flight UI state is ALSO what the game sets to hide the
+// map for its own camera pans (doom, a covert action, a faction reveal), so native speaks a
+// departure only when fly=1: the Avenger or the Skyranger IsCurrentlyInFlight, which FlyTo
+// submits before OnTakeOff switches the UI. Read at the instant of the transition, because the
+// clock runs under every stop.
 function DescribeClock()
 {
 	local XComGameState_HeadquartersXCom XComHQ;
 	local XComGameState_ScanningSite Here;
 	local XComGameState_GeoscapeEntity Dest;
+	local XComGameState_Skyranger Skyranger;
+	local bool bFlying;
 	local string Rec;
 
 	NativeResult = "";
@@ -796,6 +803,15 @@ function DescribeClock()
 		XComHQ.IsScanningAllowedAtCurrentLocation() ? "1" : "0");
 	class'X2AccessWire'.static.AddField(Rec, "here", EntityName(Here));
 	class'X2AccessWire'.static.AddField(Rec, "dest", EntityName(Dest));
+
+	bFlying = XComHQ.IsCurrentlyInFlight();
+	if (!bFlying)
+	{
+		Skyranger = XComGameState_Skyranger(
+			`XCOMHISTORY.GetGameStateForObjectID(XComHQ.SkyrangerRef.ObjectID));
+		bFlying = Skyranger != none && Skyranger.IsCurrentlyInFlight();
+	}
+	class'X2AccessWire'.static.AddField(Rec, "fly", bFlying ? "1" : "0");
 	Emit(Rec);
 }
 
@@ -1281,6 +1297,9 @@ private function string RegionState(XComGameState_WorldRegion Region,
 			Region.GetSupplyDropReward(true)));
 	}
 
+	// Worded as IN THE REGION, never "here": FormatEntry follows the detail with DistanceWords,
+	// which says "here" for the entry at the origin, and the Avenger's own region read
+	// "mission here, here".
 	if (Region.HasMissionInRegion())
 	{
 		Line = Join(Line, class'X2AccessVocab'.default.MissionHere);
