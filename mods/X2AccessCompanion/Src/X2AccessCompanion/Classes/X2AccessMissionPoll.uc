@@ -57,6 +57,11 @@ var config int TurnBriefWaits;
 // frame newer than this exists (see PollTurnBrief).
 var config int TurnBriefIndex;
 
+// The I key was pressed while the brief was still owed: the points it would read have not been
+// dealt, so the key's answer is deferred to the poll, which speaks the FULL form instead of the
+// short turn-start one (see DeferSquadBrief).
+var config bool bBriefWanted;
+
 const MEMO_SEP = "~|~";
 const MEMO_EQ = "~=~";
 const BRIEF_WAIT_LIMIT = 30;
@@ -152,6 +157,7 @@ static function EndSession()
 	default.BriefWaits = 0;
 	default.CountdownMemo = "";
 	default.bTurnBriefPending = false;
+	default.bBriefWanted = false;
 	default.TurnBriefWaits = 0;
 	class'X2AccessTacticalEvents'.static.ResetTurnBanner();
 	class'X2AccessTacticalEvents'.static.ResetSpawnNarration();
@@ -285,6 +291,7 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 	if (ReplayRunning(GRI))
 	{
 		default.bTurnBriefPending = false;
+		default.bBriefWanted = false;
 		return;
 	}
 
@@ -300,7 +307,16 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 		Rules.GetCachedUnitActionPlayerRef().ObjectID));
 	if (ActionPlayer == none || ActionPlayer.GetTeam() != eTeam_XCom)
 	{
+		// The turn passed before the points were dealt. The short turn-start line is noise now, but
+		// a pressed I key is owed its answer: the present picture, in full.
 		default.bTurnBriefPending = false;
+		if (default.bBriefWanted)
+		{
+			default.bBriefWanted = false;
+			Line = class'X2AccessUnitReader'.static.BuildSquadBrief(false);
+			if (Line != "")
+				class'X2AccessNarrator'.static.Alert(Line);
+		}
 		return;
 	}
 
@@ -312,9 +328,32 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 	}
 
 	default.bTurnBriefPending = false;
-	Line = class'X2AccessUnitReader'.static.BuildSquadBrief(true);
+	Line = class'X2AccessUnitReader'.static.BuildSquadBrief(!default.bBriefWanted);
+	default.bBriefWanted = false;
 	if (Line != "")
 		class'X2AccessNarrator'.static.Alert(Line);
+}
+
+// True from the moment the XCom turn begins until its brief has been spoken: the window in which the
+// turn's action points may still be last turn's. Every readout of points that fires on its OWN
+// trigger (the selection line, the I key) stands down inside it and takes up what it would have said
+// when the window closes, instead of reading a stale count and hearing "Done" for a soldier who is
+// about to be dealt two actions. The window closes on the same condition the brief itself waits for
+// (GroupTurnBeginSubmitted), plus its own wait limit.
+static function bool TurnBriefPending()
+{
+	return default.bTurnBriefPending;
+}
+
+// The I key asks for the squad picture while the turn's points are not dealt yet. Records the wish
+// and answers true: the caller says nothing, and PollTurnBrief speaks the full brief in place of the
+// short one as soon as the points exist.
+static function bool DeferSquadBrief()
+{
+	if (!default.bTurnBriefPending)
+		return false;
+	default.bBriefWanted = true;
+	return true;
 }
 
 // ---------------------------------------------------------------------------
