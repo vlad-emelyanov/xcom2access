@@ -31,4 +31,8 @@ bool IsActive();
 /// so the mouse gate is armed by the same code path as every other cursor move.
 void GoToMarker();
 
+/// The same plant without speaking the tile: the Positions ring has just spoken the spot itself,
+/// and stepping it moves the cursor there so the next move press acts on exactly that spot.
+void PlantOnMarkerSilently();
+
 } // namespace TileReader

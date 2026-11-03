@@ -284,6 +284,18 @@ function StepCategory(int Delta)
 	NativeResult = class'X2AccessVocab'.default.NothingToScan;
 }
 
+// Asked by native after every cycle key: the category of the live selection (empty when none),
+// which native compares with kCatPositions. A
+// position is a place to MOVE to, so stepping the ring plants the tile cursor on it at once and the
+// next move press previews and walks exactly the spot just heard (live 2026-11-03: with the cursor
+// left by the soldier, the first press answered for a different tile and the second walked there).
+function SelectedCategory()
+{
+	NativeResult = "";
+	if (bSelValid)
+		NativeResult = string(CurCategory);
+}
+
 // Called by native ahead of the "go to marker" verb (slash, LT + RB). The selection is a KEY plus the
 // tile it had when it was announced, and the ring is rebuilt only on a scan key, so a unit that died
 // since (or moved) left a tile behind that the verb would still act on: a walk cursor sent to an

@@ -226,6 +226,20 @@ void GoToMarker()
     SimpleCall("CursorGoToMarker", Narrator::Channel::Focus);
 }
 
+void PlantOnMarkerSilently()
+{
+    void* cdo = GameUI::FindCompanionCDO(kReaderClass);
+    if (!cdo)
+        return;
+    int64_t zeros[2] = {};
+    if (!GameUI::CallScriptFunction(cdo, "CursorGoToMarker", zeros)) {
+        LOG_WARN("TileReader: silent plant failed");
+        return;
+    }
+    gUsedThisTactical = true;
+    MouseGate::SetSwallow(true);
+}
+
 void OnTick()
 {
     static uint64_t sLastMs = 0;

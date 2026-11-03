@@ -88,6 +88,33 @@ void SimpleCall(const char* funcName)
     Call(funcName, zeros);
 }
 
+// After a cycle key: a Positions entry is a place to move to, so the tile cursor follows it and
+// the next move press (Backspace, pad A) previews and walks exactly the spot just spoken. Not in
+// free aim, where the scanner aims instead of walking.
+void FollowPosition()
+{
+    if (FreeAim::IsActive() || !GameUI::FindCompanionCDO(kScannerClass))
+        return;
+    int64_t zeros[2] = {};
+    std::string result;
+    if (!GameUI::CallCompanion(kScannerClass, "SelectedCategory", zeros, &result))
+        return;
+    if (result == std::to_string(kCatPositions))
+        TileReader::PlantOnMarkerSilently();
+}
+
+void ScanAndFollow(int32_t category, int32_t delta)
+{
+    ScanCall(category, delta);
+    FollowPosition();
+}
+
+void StepAndFollow(const char* funcName, int32_t delta)
+{
+    StepCall(funcName, delta);
+    FollowPosition();
+}
+
 // Asked ahead of the go-to-marker verb: the selection may name a unit that has died since it was
 // announced. True when it did, and the refreshed reading was spoken instead of the jump; false when
 // the selection is live (its tile is then current) or the companion could not be asked, in which
@@ -207,16 +234,16 @@ void Init()
     // ' / Shift+' — POSITIONS: the best places for the selected soldier to stand this turn, best
     // first, scored by the companion (X2AccessPositionAdvisor) over the soldier's own reachable
     // tiles and only the enemies the squad can see. A sixth dedicated key because the question it
-    // answers is asked before every move. It only SELECTS, like every cycle key here: `/` plants
-    // the tile cursor and Backspace (pad A) previews and commits the move.
+    // answers is asked before every move. Unlike the other rings, stepping it also PLANTS the tile
+    // cursor on the spot (FollowPosition), so Backspace (pad A) previews and commits that move.
     //
     // The apostrophe carries no Bindings= entry in any input section (docs/input-map.md), so the
     // claim displaces nothing and the Shift chord has no bare binding to double-fire. The pad
     // reaches it as LT + B (gamepad.cpp). The scoring runs on the game thread inside this call
     // and is cached companion-side until the history or the soldier's tile changes.
-    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { ScanCall(kCatPositions, 1); }),
+    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { ScanAndFollow(kCatPositions, 1); }),
         "scanner: next position"});
-    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { ScanCall(kCatPositions, -1); }),
+    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { ScanAndFollow(kCatPositions, -1); }),
         "scanner: previous position"});
 
     // Everything else is reached through the RING rather than through a key of its own. The
@@ -229,13 +256,13 @@ void Init()
     // PageUp/PageDown are genuinely unbound in tactical (docs/object-scanner-recon.md §4.4) — no
     // Bindings= entry in any input section — so both the bare pair and the Ctrl pair are free, and
     // the Ctrl pair cannot double-fire off leniency because there is no bare binding to match.
-    RegisterClaim({VK_NEXT, ModNone, active, OnPress([] { StepCall("ScanCurrent", 1); }),
+    RegisterClaim({VK_NEXT, ModNone, active, OnPress([] { StepAndFollow("ScanCurrent", 1); }),
         "scanner: next in category"});
-    RegisterClaim({VK_PRIOR, ModNone, active, OnPress([] { StepCall("ScanCurrent", -1); }),
+    RegisterClaim({VK_PRIOR, ModNone, active, OnPress([] { StepAndFollow("ScanCurrent", -1); }),
         "scanner: previous in category"});
-    RegisterClaim({VK_NEXT, ModCtrl, active, OnPress([] { StepCall("StepCategory", 1); }),
+    RegisterClaim({VK_NEXT, ModCtrl, active, OnPress([] { StepAndFollow("StepCategory", 1); }),
         "scanner: next category"});
-    RegisterClaim({VK_PRIOR, ModCtrl, active, OnPress([] { StepCall("StepCategory", -1); }),
+    RegisterClaim({VK_PRIOR, ModCtrl, active, OnPress([] { StepAndFollow("StepCategory", -1); }),
         "scanner: previous category"});
 
     // Re-announce whatever was last said, wherever the ring cursor happens to be.

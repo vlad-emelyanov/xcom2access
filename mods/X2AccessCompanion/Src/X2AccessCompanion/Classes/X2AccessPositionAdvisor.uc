@@ -264,6 +264,12 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 			return false;
 		if (!WorldData.CanUnitsEnterTile(T))
 			return false;
+		// A squadmate's tile is never a place to stand, whatever the cache says about it.
+		for (j = 0; j < SquadTiles.Length; j++)
+		{
+			if (class'X2AccessTileReader'.static.SameTile(SquadTiles[j], T))
+				return false;
+		}
 		C.Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(T);
 		if (C.Cost < 0)
 			return false;

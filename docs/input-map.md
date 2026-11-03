@@ -449,7 +449,10 @@ for the editor's edit boxes, which bind no command). `;` is the selected-unit re
 the recommended places for the selected soldier to stand this turn, best first, gated like every
 scanner key on world mode or free aim. It was earmarked for the vantage read, which is still
 unbuilt and would now go on the ring. The pad reaches it as `LT + B` in World (B alone stays the
-game's).
+game's). Stepping the Positions ring (its own key, PageUp/PageDown or the right stick while it is the
+current ring) also plants the tile cursor on the spot, so the next Backspace (pad A) previews that
+move and a second press commits it; no `/` in between (live 2026-11-03: without the plant, the move
+press acted on the old cursor tile).
 
 ⛔ **A GLOBAL claim — no `activeWhen`, live on every screen in every layer — has to earn the WHOLE
 keyboard, not just the screens it was tested on.** `src/input.cpp` holds exactly one (`?`,
