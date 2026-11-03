@@ -9,11 +9,13 @@
 #include "recipes/recipes.h"
 
 #include "game_ui.h"
+#include "keyboard_gate.h"
 #include "log.h"
 #include "tts.h"
 #include "vocab.h"
 
 #include <cstdlib>
+#include <windows.h>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -370,8 +372,8 @@ void AddSetupRow(GraphBuilder& b, const GameUI::OptionRow& row, const std::strin
 
 // A large button (the launch buttons, the Ironman choices): activation runs the game's own
 // click handler. Their panels are not always navigable, so focus write-back is opt-in.
-void AddSetupButton(
-    GraphBuilder& b, const GameUI::MenuItem& btn, const std::string& key, bool writeBackFocus)
+void AddSetupButton(GraphBuilder& b, const GameUI::MenuItem& btn, const std::string& key,
+    bool writeBackFocus, bool startsCampaign = false)
 {
     ControlId id = ControlId::Referenced(btn.handle, key);
     if (writeBackFocus)
@@ -388,7 +390,11 @@ void AddSetupButton(
     vt.Announcements.emplace_back(NodeAnnouncement(
         [focused = btn.focused]() { return focused ? std::string(Vocab::Selected) : std::string(); },
         false, AnnouncementKinds::Selected));
-    vt.OnActivate = [handle = btn.handle]() { GameUI::ClickButton(handle); };
+    vt.OnActivate = [handle = btn.handle, startsCampaign]() {
+        if (startsCampaign)
+            gCampaignStartMs = GetTickCount64();
+        GameUI::ClickButton(handle);
+    };
     vt.OnTooltip = PanelTooltipAction(btn.handle);
 
     b.AddItem(std::move(id), std::move(vt));
@@ -414,11 +420,22 @@ std::function<void()> RowTooltipAction(void* handle)
 }
 
 // The screen's X: press its start button through the game's own click handler. Null without one.
-std::function<void()> StartConfirm(void* start)
+//
+// ⛔ Controller mode only: the game handles X on these screens under ISCONTROLLERACTIVE alone, and
+// Backspace is a live key in mouse mode, where claiming it would start a campaign from a keyboard
+// the game never offered that to. The lambda re-checks, since the mode can flip after the render.
+// `startsCampaign` stamps the navigator's quiet window (narrative screen only).
+std::function<void()> StartConfirm(void* start, bool startsCampaign = false)
 {
-    if (!start)
+    if (!start || !KeyboardGate::ControllerMode())
         return nullptr;
-    return [start]() { GameUI::ClickButton(start); };
+    return [start, startsCampaign]() {
+        if (!KeyboardGate::ControllerMode())
+            return;
+        if (startsCampaign)
+            gCampaignStartMs = GetTickCount64();
+        GameUI::ClickButton(start);
+    };
 }
 
 // The difficulty screen. Two Tab-stops mirroring the game's two panels — the difficulty
@@ -562,7 +579,7 @@ std::unique_ptr<GraphRender> BuildNarrative()
     if (!view.xpack.handle && view.rows.empty())
         return nullptr;
 
-    const std::function<void()> confirm = StartConfirm(view.start.handle);
+    const std::function<void()> confirm = StartConfirm(view.start.handle, /*startsCampaign*/ true);
     GraphBuilder b;
     b.BeginStop("content");
     if (view.xpack.handle) {
@@ -581,7 +598,7 @@ std::unique_ptr<GraphRender> BuildNarrative()
 
     // The last node of the one stop, so Down reaches it (it used to be a second stop only RB found).
     if (view.start.handle)
-        AddSetupButton(b, view.start, "narr/start", /*writeBackFocus*/ false);
+        AddSetupButton(b, view.start, "narr/start", /*writeBackFocus*/ false, /*startsCampaign*/ true);
     return b.Build();
 }
 

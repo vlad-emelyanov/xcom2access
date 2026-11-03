@@ -2807,14 +2807,17 @@ std::unique_ptr<GraphRender> BuildPopup()
         if (!view.lines.empty())
             lines = view.lines;
         alertButtons = view.buttons;
+        alertSlots = view.buttonSlots;
+        alertSlots.resize(alertButtons.size(), 0);
         // The icon-only second button (B / circle) answers no Flash text, so the read finds one
         // button where the screen draws two and the cancel is never announced or reachable.
         // The companion supplies the game's own caption (UIAlert.m_strIgnore) for exactly the
         // alerts that draw it; it is pressed through the same Escape the screen maps to
         // OnCancelClicked.
         const std::string cancel = RecField(*alert, "cancel");
-        if (alertButtons.size() == 1 && !cancel.empty()) {
+        if (alertButtons.size() == 1 && !cancel.empty() && alertSlots[0] == 0) {
             alertButtons.push_back(cancel);
+            alertSlots.push_back(1);
             // The capture would have taken the same caption as a message line (it was not a
             // known button then); the button says it now.
             if (!lines.empty() && lines.back() == cancel)
@@ -2826,15 +2829,17 @@ std::unique_ptr<GraphRender> BuildPopup()
         // companion reports which of the two UIButtons are hidden (the bit is meaningful on a
         // child BUTTON); the label is dropped here, AFTER the capture used it to match the
         // button words out of the prose.
-        for (size_t i = 0; i < alertButtons.size(); i++) {
-            const bool hidden = RecField(*alert, i == 0 ? "hide0" : "hide1") == "1";
-            if (!hidden)
-                alertSlots.push_back(static_cast<int>(i));
-        }
         std::vector<std::string> shown;
-        for (int slot : alertSlots)
-            shown.push_back(alertButtons[static_cast<size_t>(slot)]);
+        std::vector<int> shownSlots;
+        for (size_t i = 0; i < alertButtons.size(); i++) {
+            const bool hidden = RecField(*alert, alertSlots[i] == 0 ? "hide0" : "hide1") == "1";
+            if (hidden)
+                continue;
+            shown.push_back(alertButtons[i]);
+            shownSlots.push_back(alertSlots[i]);
+        }
         alertButtons = std::move(shown);
+        alertSlots = std::move(shownSlots);
     }
 
     // Identity carries the text, for the dialog recipe's reason: one popup can be replaced by
@@ -2910,17 +2915,19 @@ std::unique_ptr<GraphRender> BuildPopup()
     // mouse click on the drawn button runs.
     const bool promotionAlert = alertName == "eAlert_TrainingComplete"
         || alertName == "eAlert_ClassEarned" || alertName == "eAlert_SoldierPromoted";
-    std::vector<const char*> verbs;
+    // Strictly parallel to choices: one entry beside every choice, null where there is no verb.
+    std::vector<const char*> verbs(choices.size(), nullptr);
     for (size_t i = 0; i < alertButtons.size(); i++) {
-        const int slot = alertSlots.empty() ? static_cast<int>(i) : alertSlots[i];
+        const int slot = alertSlots[i];
         choices.push_back({alertButtons[i], slot == 0 ? GameUI::kCmdEnter : GameUI::kCmdEscape});
         verbs.push_back(promotionAlert ? (slot == 0 ? "OnConfirmClicked" : "OnCancelClicked")
                                        : nullptr);
     }
-    verbs.resize(choices.size(), nullptr);
     if (choices.empty()) {
         choices.push_back({std::string(Vocab::PopupContinue()), GameUI::kCmdEnter});
+        verbs.push_back(nullptr);
         choices.push_back({std::string(Vocab::PopupDismiss), GameUI::kCmdEscape});
+        verbs.push_back(nullptr);
     }
 
     b.BeginStop("buttons");

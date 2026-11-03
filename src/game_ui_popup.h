@@ -87,6 +87,7 @@ struct AlertView {
     std::string symbol;                // Flash library symbol, e.g. "Alert_Complete"
     std::vector<std::string> lines;    // message lines, in the order UpdateData wrote them
     std::vector<std::string> buttons;  // Button0 then Button1, empty entries dropped
+    std::vector<int> buttonSlots;       // parallel to buttons: 0 = Button0 / Button1 slot, 1 = the second
     bool knownSymbol = false;          // false => the union fallback ran
 };
 

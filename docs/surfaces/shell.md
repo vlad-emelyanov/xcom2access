@@ -338,7 +338,6 @@ TextField**, which no screen reader can see, so nothing echoes their own keystro
 - A checkbox row's post-activation line is `label, state` ("Rookie, checked"), not the bare state.
 - The narrative listener no longer speaks its title in `OnInit` (the recipe names the screen: it was
   said twice). After the narrative screen detaches, a difficulty attach inside 8 s is silent
-  (CONTINUE leaves that screen on top while the campaign starts). Side effect: Back from the narrative
-  screen in the TUTORIAL path returns to difficulty silently too.
+  (CONTINUE leaves that screen on top while the campaign starts); keyed on a stamp set only by CONTINUE or X, so a Back out is still announced. X is offered in controller mode only (the game reads it under ISCONTROLLERACTIVE).
 - The pause menu probe also requires the topmost stack entry: after a load `FindScreen`'s object scan
   returned the old, never-removed pause menu with its focused bit still set.
