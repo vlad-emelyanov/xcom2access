@@ -284,7 +284,9 @@ function RefreshSelection()
 		return;
 	}
 
-	// Gone: re-enter the ring at the nearest entry and say so, the same line a scan key gives.
+	// Gone: dead, or an enemy that stepped out of sight (units are never fog-latched, so it leaves
+	// the ring exactly as its flag leaves the screen). Either way re-enter the ring at the nearest
+	// entry and say so, the same line a scan key gives; the player never aims at what they cannot see.
 	ScanCategory(CurCategory, 0);
 }
 
@@ -2385,7 +2387,8 @@ private function bool ScanOrigin(out TTile Origin)
 	// tile, so that is the origin until it is planted.
 	if (class'X2AccessTacticalReader'.default.bWasFreeAim)
 	{
-		if (class'X2AccessTacticalReader'.default.bAimPlanted)
+		if (class'X2AccessTacticalReader'.default.bAimPlanted
+			&& class'X2AccessTacticalReader'.default.AimAbilityID == class'X2AccessTacticalReader'.default.LastAbilityID)
 		{
 			Origin.X = class'X2AccessTacticalReader'.default.AimX;
 			Origin.Y = class'X2AccessTacticalReader'.default.AimY;

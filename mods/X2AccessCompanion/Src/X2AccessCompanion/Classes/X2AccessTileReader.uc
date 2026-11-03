@@ -80,7 +80,6 @@ var bool bFloorFromUnit;
 // remembered by its LOCATION, a value: the CDO rule forbids holding the volume itself.
 var int LastIndoorState;
 var int LastIndoorFloor;
-var int LastIndoorFloorCount;
 var vector LastIndoorBuildingPos;
 
 // The target list the last cursor STEP spoke (soldier id, colon, names), so a step onto a tile with
@@ -481,6 +480,7 @@ function CursorMoveTo()
 	// Second press: commit through the game's own click path. Its own guards (visualizer
 	// busy, melee-from-move, path validity) all still apply.
 	bMovePending = false;
+	LastStepPreview = "";
 	TacInput = XComTacticalInput(TC.PlayerInput);
 	if (TacInput != none && TacInput.ClickToPath())
 		NativeResult = class'X2AccessVocab'.default.Moving;
@@ -770,6 +770,8 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, opti
 	local array<StateObjectReference> Targets, VisibleToPlayer;
 	local array<int> AffIDs, AffSquadsight, AffCover;
 	local string Result, Entry, Heading, Key;
+	local XComGameState_Player PlayerState;
+	local int TurnNumber;
 	local int i, j;
 
 	UnitState = ActiveUnitState();
@@ -824,6 +826,9 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, opti
 			UnitState, Tile, Target))
 			continue;
 
+		// AffIDs is the step line's list. Checked against SrcOrig UITacticalHUD_EnemyPreview.UpdatePreviewTargets:
+		// the same objects, the same LOS, visibility-condition, cosmetic and ValidatePrimaryTargetOption
+		// filters, so AffIDs equals the game's m_arrCurrentlyAffectable.
 		AffIDs.AddItem(Target.ObjectID);
 		AffSquadsight.AddItem(Info.bVisibleBasic ? 0 : 1);
 		AffCover.AddItem((EnemyUnit != none && EnemyUnit.CanTakeCover()) ? int(Info.TargetCover) : -1);
@@ -865,7 +870,11 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, opti
 		// Only on a change: the same list on the next tile is the strip staying as it was. Keyed by
 		// the soldier too, since the list is about what THEY could shoot. An empty list resets the
 		// memory, so the targets coming back are heard again.
-		Key = string(UnitState.ObjectID) $ ":" $ Result;
+		// The soldier and the player's turn number are part of the key: a new turn or a new selection must hear the list again.
+		PlayerState = XComGameState_Player(History.GetGameStateForObjectID(UnitState.ControllingPlayer.ObjectID));
+		if (PlayerState != none)
+			TurnNumber = PlayerState.PlayerTurnCount;
+		Key = string(UnitState.ObjectID) $ "/" $ string(TurnNumber) $ ":" $ Result;
 		if (Result == "" || Key == LastStepPreview)
 		{
 			if (Result == "")
@@ -1332,6 +1341,7 @@ private function bool EnsurePlanted(XComTacticalController TC, XCom3DCursor Curs
 	bPlanted = true;
 	PlantedMissionID = MissionID;
 	bMovePending = false;
+	LastStepPreview = "";
 	LastIndoorState = 0;
 	LastSightState = 0;
 
@@ -1376,6 +1386,7 @@ function CursorGoToMarker()
 	bPlanted = true;
 	PlantedMissionID = CurrentMissionID();
 	bMovePending = false;
+	LastStepPreview = "";
 	LastIndoorState = 0;
 	LastSightState = 0;
 	NativeResult = class'X2AccessVocab'.default.CursorJumped;
@@ -1782,7 +1793,6 @@ private function string DescribeIndoor(XComWorldData WorldData, TTile Tile, bool
 
 	LastIndoorState = Here;
 	LastIndoorFloor = FloorNum;
-	LastIndoorFloorCount = Count;
 	LastIndoorBuildingPos = BuildingPos;
 	return Result;
 }
