@@ -2472,7 +2472,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 // The spoken line
 // ---------------------------------------------------------------------------
 
-// <label>, <N> tiles, <compass offset>, <reach>, <i of n> — the same shape and the same compass
+// <label>, <N tiles compass direction, floors>, <reach>, <i of n> — the same shape and the same compass
 // words the tile cursor uses, so the two surfaces sound like one mod and describe one world.
 //
 // A COVER entry also carries the tile's sight clause ("Seen by 1, flanked"), asked HERE and not while
@@ -2502,11 +2502,8 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 
 	Result = M.Label;
 	AppendComma(Result, M.Detail);
-	// A position on the soldier's own tile already says "Your tile"; "0 tiles" after it is noise.
-	if (M.Dist > 0 || Category != CAT_POSITIONS)
-		AppendComma(Result, class'X2AccessVocab'.static.Count(M.Dist,
-			class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-			class'X2AccessVocab'.default.Tiles_Many));
+	// OffsetWords carries the distance ("7 tiles west, 2 floors down") and says nothing on the
+	// soldier's own tile, so the tile count is spoken once, there.
 	AppendComma(Result, class'X2AccessTileReader'.static.OffsetWords(Origin, M.Tile));
 	if (Category == CAT_COVER)
 	{

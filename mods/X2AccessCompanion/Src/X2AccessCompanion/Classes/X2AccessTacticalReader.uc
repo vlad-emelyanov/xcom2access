@@ -852,20 +852,12 @@ static function string CoverWords(ECoverType Cover)
 	return class'X2AccessVocab'.default.NoCover;
 }
 
-// "17 tiles, 7 north, 13 west" — the distance and the compass offset from one tile to another, in
-// the object scanner's words (the same Chebyshev-plus-height count and the same OffsetWords
-// calibration), so the shot line, the enemy ring and the Targets stop's dist and bearing fields say
-// one thing. Empty offset (same tile) drops its clause; the count stays.
+// "17 tiles north-west, 2 floors down" — the distance and the compass offset from one tile to
+// another in ONE clause, OffsetWords', so the shot line, the enemy ring and the Targets stop's
+// bearing field say one thing and the tile count is spoken once. Empty for the same tile.
 static function string RangeWords(TTile FromTile, TTile ToTile)
 {
-	local string Result;
-
-	AppendComma(Result, class'X2AccessVocab'.static.Count(TileDistance(FromTile, ToTile),
-		class'X2AccessVocab'.default.Tiles_One,
-		class'X2AccessVocab'.default.Tiles_Few,
-		class'X2AccessVocab'.default.Tiles_Many));
-	AppendComma(Result, class'X2AccessTileReader'.static.OffsetWords(FromTile, ToTile));
-	return Result;
+	return class'X2AccessTileReader'.static.OffsetWords(FromTile, ToTile);
 }
 
 // "hit 73 percent" — the Targets stop's hit words (the shot HUD's own localized caption and the
@@ -1105,7 +1097,7 @@ function BuildEnemyRecords()
 	local XComGameState_BaseObject Target;
 	local StateObjectReference ShooterRef;
 	local string Recs, Rec, Names, Health;
-	local int i, Hit, Dist;
+	local int i, Hit;
 
 	NativeResult = "";
 
@@ -1176,12 +1168,7 @@ function BuildEnemyRecords()
 
 		if (TargetUnit != none)
 		{
-			Dist = TileDistance(ActiveUnit.TileLocation, TargetUnit.TileLocation);
-			class'X2AccessWire'.static.AddField(Rec, "dist",
-				class'X2AccessVocab'.static.Count(Dist,
-					class'X2AccessVocab'.default.Tiles_One,
-					class'X2AccessVocab'.default.Tiles_Few,
-					class'X2AccessVocab'.default.Tiles_Many));
+			// One clause carries the distance and the direction, so there is no separate dist field.
 			class'X2AccessWire'.static.AddField(Rec, "bearing",
 				class'X2AccessTileReader'.static.OffsetWords(ActiveUnit.TileLocation,
 					TargetUnit.TileLocation));
@@ -2038,10 +2025,6 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	else
 	{
 		Result = Bearing;
-		AppendComma(Result, class'X2AccessVocab'.static.Count(TileDistance(Home, Tile),
-			class'X2AccessVocab'.default.Tiles_One,
-			class'X2AccessVocab'.default.Tiles_Few,
-			class'X2AccessVocab'.default.Tiles_Many));
 	}
 
 	// Only abilities that actually hit an AREA get a blast clause. An evac zone or a teleport is
