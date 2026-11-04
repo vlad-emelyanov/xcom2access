@@ -1,6 +1,7 @@
 #include "free_aim.h"
 #include "script_call.h"
 #include "input_arbiter.h"
+#include "keyboard_gate.h"
 #include "mouse_gate.h"
 #include "narrator.h"
 #include "ue3_reflection.h"
@@ -124,6 +125,16 @@ void Init()
         "free aim: floor down"});
     RegisterClaim({VK_OEM_PERIOD, ModCtrl, active, OnPress([] { FloorCall(1); }),
         "free aim: floor up"});
+
+    // Enter on a PAD (A in this layer arrives as Enter, gamepad.cpp): the game's confirm refuses a
+    // blocked point with a negative sound and nothing else, so the companion runs the same OnAccept
+    // and speaks the game's reason when it was refused. The keyboard's Enter stays the game's.
+    RegisterClaim({VK_RETURN, ModNone, [] { return gActive && KeyboardGate::ControllerMode(); },
+        OnPress([] {
+            int64_t zeros[2] = {};
+            Call("FreeAimConfirm", zeros);
+        }),
+        "free aim: confirm (pad A)"});
 
     // Enter, Space and Escape are deliberately NOT claimed: the game's own confirm
     // (UITacticalHUD_AbilityContainer.OnAccept -> ConfirmAbility) and cancel

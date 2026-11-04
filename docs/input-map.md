@@ -172,7 +172,7 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 |---|---|---|---|---|---|---|
 | D-pad, left stick | arrows (repeat) | arrows (repeat) | arrows: tile cursor (once per press) | the game's | the game's (left stick moves the aim point; D-pad turns the camera or cycles abilities) | the game's |
 | Right stick | R: PageDown, L: PageUp, D: Ctrl+PageDown, U: Ctrl+PageUp (repeat) | same | same, once per press (object scanner) | the game's | R: PageDown, L: PageUp, D: Ctrl+PageDown, U: Ctrl+PageUp, once per press (object scanner) | the game's |
-| A | Enter | Enter | Backspace: tile cursor move to (one press when the preview has no warning, two when it warns) | the game's (confirm) | the game's (confirm) | the game's |
+| A | Enter | Enter | Backspace: tile cursor move to (one press when the preview has no warning, two when it warns) | the game's (confirm) | Enter, claimed (`FreeAimConfirm`): the game's own confirm, and the game's reason spoken when it refuses | the game's |
 | Y | Space | Space | the game's (overwatch) | the game's | the game's | the game's |
 | X | Backspace | Backspace | the game's (reload) | the game's | the game's | the game's |
 | RB / LB | Tab / Shift+Tab | Tab / Shift+Tab | the game's (soldier); LT held: see below | the game's (cycle target) | the game's (cycle target) | the game's |

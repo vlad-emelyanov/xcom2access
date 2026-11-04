@@ -31,8 +31,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-079](#ns-079-evac-placement-on-the-pad) | open | P1 | Evac placement on the pad |
-| [NS-080](#ns-080-unwarned-move-arrives-flanked) | open | P1 | Unwarned move arrives flanked |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -115,25 +113,8 @@ differ. Doc paths below are relative to `docs/`.
 
 Journey 2026-11-04: "Panicked, Panicked" doubled on civilians; the scanner's category order changes
 after each soldier switch, so a category moves under the player; HUD layer A on a no-target ability
-(Reload) first only re-reads "Reload, 1 of 5", and the second A performs it, with no hint; the turn
+(Reload) now says "Press A again to use" (the game itself takes two presses); the turn
 start sometimes omits the soldier line; a go-there on a Squad entry with no marker says only the name.
-
-### NS-080 Unwarned move arrives flanked
-`open` · `P1` · `X2AccessTileReader.BuildMovePreview`, `FlankersAtTile`
-
-Journey 2026-11-04: the preview "5 tiles. High cover south. Moving" committed on one press, and the
-arrival line said "Seen by 1, flanked". Hypothesis, confirm first: an enemy moved or was revealed during
-the move (a pod scamper), so the preview was right when spoken. Else the preview and the arrival line
-disagree, and NS-006's guarantee is broken.
-
-### NS-079 Evac placement on the pad
-`open` · `P1` · `recipe_tactical.cpp`, free aim, `X2AccessTacticalReader.ActivatePadEvac`
-
-Journey 2026-11-04 (controller, Operation Unceasing Mother): A on the CALL SKYRANGER node says
-"Free aim: Call Skyranger, 7 of 6. Arrows to aim" (an index past the count); every tile tried with
-LT+D-pad near the soldier says "Tile is Blocked"; A on one is silent, with no refusal. A blind player
-cannot place the evac zone. Probe first: what the game's evac targeting accepts (`X2TargetingMethod_EvacZone`),
-what our free-aim validity reads, and what A sends.
 
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
@@ -332,17 +313,9 @@ reveal speaks through the replay branch (else check `RevealAIEvent`); a first-of
 ### NS-013 Evac and the Skyranger call on the pad
 `fixed-unverified` · `P2` · `recipe_tactical.cpp` (Commands stop), `surfaces/tactical.md`
 
-Evac is unreachable on a pad (needs an FName and `Stick_R3`, a state function), and so is the
-Skyranger call; live, `SkyrangerButton` was visible ("CALL SKYRANGER"), so it is a real gap. Needs a
-companion function. Mouse mode: on a mission with evac, Commands slot 6 ("Place evac zone") appears
-and Enter raises free aim — unheard. Verify both on an evac mission.
-
-Built (b530c1e): vanilla's only pad path is physical R3 (`Stick_R3`, one button for evac and the
-Skyranger call, `PlaceEvacZone` being a commander ability off the bar). The pad Commands stop now
-has the game's own "CALL SKYRANGER" node after End Turn, only while `SkyrangerButton` is visible;
-A runs Stick_R3's chain (`X2AccessTacticalReader.ActivatePadEvac`). Heard in the round 14 journey:
-the node exists and A raises free aim; placing the zone failed (NS-079). Still unheard: no node on a
-mission without evac, mouse mode keeping slot 6 only.
+Heard 2026-11-04: the CALL SKYRANGER node, placing the zone, the EVAC ability and the evacuation. Still
+unheard: no node on a mission without evac, and mouse mode keeping slot 6 only ("Place evac zone", Enter
+raises free aim; keyboard Enter on a blocked tile is still silent, the refusal claim is pad only).
 
 ### NS-014 Targets stop and the Commands Chosen gate
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.BuildEnemyRecords` / `SelectEnemyHead`, `ChosenActivatedRawCall` in `game_ui_tactical.cpp`

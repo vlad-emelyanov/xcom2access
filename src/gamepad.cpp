@@ -234,6 +234,9 @@ const Mapping kMap[] = {
     {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget | kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
     {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget | kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbFree, kHeld, kPress, VK_OEM_2, kNone, false},
+    // A confirms: Enter, claimed in free_aim.cpp, which runs the game's own confirm and speaks the
+    // game's reason when the point is refused (the game's refusal is a sound).
+    {"A", kBtn, XINPUT_GAMEPAD_A, kLbFree, kFree, kPress, VK_RETURN, kNone, false},
 };
 constexpr int kMapCount = static_cast<int>(sizeof(kMap) / sizeof(kMap[0]));
 

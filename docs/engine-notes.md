@@ -456,6 +456,15 @@ returned `false` and left the soldier, `arg=1` returned `true` and switched it (
 release phase was swallowed silently and logged "left the same soldier" three times. `SendRowCommand` now treats the bumpers like
 the arrows. A new command the game takes from a pad belongs under the same test before anything else is blamed.
 
+## The evac zone's targeting verdict lags the cursor (measured 2026-11-04)
+
+`X2TargetingMethod_EvacZone` recomputes `EnoughTilesValid` only inside its own `Update`, a frame after the cursor
+moves, and `ValidateTargetLocations` returns that cached flag ('AA_TileIsBlocked' or 'AA_Success'). A reader that
+pushes the cursor and asks at once hears the PREVIOUS tile's answer; the static `ValidateEvacArea(Tile, true)`
+(3x3, no squad soldier inside, `NeededValidTileCoverage` 0.5 of tiles open to the sky) answers for a tile now. A
+refused `ConfirmAbility` (any targeting method) plays `eSUISound_MenuClickNegative` and says nothing. The evac
+ability's index in `m_arrAbilities` is past the bar's icon count (commander abilities sort last, undrawn).
+
 ## What the game calls flanked (SrcOrig, measured 2026-11-04)
 
 A unit is flanked when `X2TacticalVisibilityHelpers.GetFlankersOfTarget` (`:692`) finds an enemy that has basic

@@ -489,7 +489,10 @@ private function string DescribeAbility(UITacticalHUD HUD, AvailableAction Actio
 	if (Action.bFreeAim)
 		Result = class'X2AccessVocab'.default.FreeAimLabel @ Result;
 
-	if (HUD.m_kAbilityHUD != none && BarIconCount(HUD.m_kAbilityHUD) > 0)
+	// A commander ability (the evac zone) sorts after every icon and is not drawn, so its index is
+	// past the bar's count: "7 of 6" (live 2026-11-04). It has no position on the bar to speak.
+	if (HUD.m_kAbilityHUD != none && BarIconCount(HUD.m_kAbilityHUD) > 0
+		&& HUD.m_kAbilityHUD.m_iCurrentIndex < BarIconCount(HUD.m_kAbilityHUD))
 		AppendComma(Result, class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.PositionOf,
 			HUD.m_kAbilityHUD.m_iCurrentIndex + 1, BarIconCount(HUD.m_kAbilityHUD)));
@@ -557,8 +560,16 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	// were a target — "Наблюдение, 2 of 5. Shreya Bose, in full cover, 6 of 6 health" — which
 	// drops an English name into an otherwise localized line, restates who is selected, and
 	// describes cover the game draws no reticle over. The ability name is the whole readout.
+	// What it does say is the press still owed: the game itself takes two (select, then confirm),
+	// and the first one read back only the name, which sounded like a refusal (journey 2026-11-04).
 	if (TargetRef.ObjectID == AbilityState.OwnerStateObject.ObjectID)
-		return "";
+	{
+		if (Action.AvailableCode != 'AA_Success')
+			return "";
+		if (HUD.Movie != none && HUD.Movie.IsMouseActive())
+			return class'X2AccessVocab'.default.PressEnterAgain;
+		return class'X2AccessVocab'.default.PressAAgain;
+	}
 
 	TargetUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(TargetRef.ObjectID));
 	if (TargetUnit != none)
@@ -1660,6 +1671,54 @@ function FreeAimGoToMarker()
 	NativeResult = class'X2AccessVocab'.default.Aiming @ DescribeAim(AbilityState, Shooter, Method, AimTile(), false);
 }
 
+// A on a pad in free aim. The game's confirm is OnAccept -> ConfirmAbility, and a refused point
+// there plays one negative sound and nothing else: a blind player pressing A on a blocked evac tile
+// heard silence (live 2026-11-04). This runs the same OnAccept (the press state ConfirmAbility checks
+// is set the way the game's own key handler sets it) and, when the point was refused and the shot
+// HUD is still up, speaks the game's own reason for the code its targeting method gave. Success is
+// silent here: the ability's own flyover and the targeting poll speak.
+function FreeAimConfirm()
+{
+	local UITacticalHUD HUD;
+	local X2TargetingMethod Method;
+	local XComGameState_Ability AbilityState;
+	local AvailableAction Action;
+	local StateObjectReference TargetRef;
+	local array<Vector> Locs;
+	local name Code;
+	local int TargetIndex;
+
+	NativeResult = "";
+	HUD = GetTacticalHUD();
+	if (HUD == none || !HUD.m_isMenuRaised || HUD.m_kAbilityHUD == none)
+	{
+		NativeResult = class'X2AccessVocab'.default.NotTargeting;
+		return;
+	}
+
+	Code = 'AA_Success';
+	Method = HUD.m_kAbilityHUD.GetTargetingMethod();
+	if (Method != none && ResolveShot(HUD, Action, AbilityState, TargetRef, TargetIndex))
+	{
+		Method.GetTargetLocations(Locs);
+		if (Method.IsA('X2TargetingMethod_EvacZone') && Locs.Length == 1)
+			Code = EvacCode(AbilityState, `XWORLD.GetTileCoordinatesFromPosition(Locs[0]));
+		else
+			Code = Method.ValidateTargetLocations(Locs);
+		if (Code == 'AA_Success' && Action.AvailableCode != 'AA_Success')
+			Code = Action.AvailableCode;
+	}
+
+	HUD.m_kAbilityHUD.m_iSelectionOnButtonDown = HUD.m_kAbilityHUD.m_iCurrentIndex;
+	if (HUD.m_kAbilityHUD.OnAccept() || !HUD.m_isMenuRaised)
+		return;
+
+	if (Code != 'AA_Success')
+		NativeResult = class'X2AbilityTemplateManager'.static.GetDisplayStringForAvailabilityCode(Code);
+	if (NativeResult == "")
+		NativeResult = class'X2AccessVocab'.default.Unavailable;
+}
+
 // Controller mode: the game moved the aim point itself (the left stick drives XCom3DCursor), so
 // this never moves it. It reads the cursor tile and speaks the same line a step speaks, once the
 // tile has held still for three polls (about 300 ms at the native 100 ms cadence), or at once when
@@ -2050,6 +2109,31 @@ private function bool ResolvedLandingTile(X2TargetingMethod Method, out TTile La
 // Aim description
 // ---------------------------------------------------------------------------
 
+// The evac zone's verdict on a tile, synchronously: X2TargetingMethod_EvacZone.Update's own tests
+// (ValidateEvacArea over the 3x3, soldiers included) and ValidateTargetLocations' squadsight rule,
+// in the same order. The same code ValidateTargetLocations returns, so the refusal word is the game's.
+private function name EvacCode(XComGameState_Ability AbilityState, TTile Tile)
+{
+	local X2AbilityTarget_Cursor CursorTarget;
+	local XComGameState_Unit Shooter;
+	local TTile Floor;
+	local vector Pos;
+
+	Pos = `XWORLD.GetPositionFromTileCoordinates(Tile);
+	if (!`XWORLD.GetFloorTileForPosition(Pos, Floor))
+		Floor = Tile;
+	CursorTarget = X2AbilityTarget_Cursor(AbilityState.GetMyTemplate().AbilityTargetStyle);
+	Shooter = XComGameState_Unit(
+		`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
+	if (CursorTarget != none && CursorTarget.bRestrictToSquadsightRange && Shooter != none
+		&& !class'X2TacticalVisibilityHelpers'.static.CanSquadSeeLocation(
+			Shooter.ControllingPlayer.ObjectID, Floor))
+		return 'AA_NotVisible';
+	if (!class'X2TargetingMethod_EvacZone'.static.ValidateEvacArea(Floor, true))
+		return 'AA_TileIsBlocked';
+	return 'AA_Success';
+}
+
 // The spoken aim line. Short by default — this fires on every arrow press — with bearing,
 // distance and who is in the blast, plus the friendly-fire clause only when it is true.
 // Verbose adds what Delete is for: radius, damage band and whether the throw ends the turn.
@@ -2099,7 +2183,18 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	if (Method != none)
 	{
 		Locs.AddItem(TilePos);
-		Code = Method.ValidateTargetLocations(Locs);
+		if (Method.IsA('X2TargetingMethod_EvacZone'))
+		{
+			// The method's own answer reads EnoughTilesValid, which only its Update() refreshes, a
+			// frame AFTER our push: every step spoke the PREVIOUS tile's verdict (live 2026-11-04,
+			// "7 tiles east. Tile is Blocked" with the game's flag already true). Ask the same
+			// static tests the method's Update asks, of this tile, now.
+			Code = EvacCode(AbilityState, Tile);
+			if (Code == 'AA_Success')
+				AppendPart(Result, class'X2AccessVocab'.default.AimValid);
+		}
+		else
+			Code = Method.ValidateTargetLocations(Locs);
 		if (Code != 'AA_Success')
 			AppendPart(Result, class'X2AbilityTemplateManager'.static
 				.GetDisplayStringForAvailabilityCode(Code));

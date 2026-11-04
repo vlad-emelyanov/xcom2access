@@ -1099,6 +1099,24 @@ panels do.
   zeroed block) has nothing to pin beyond the `SkyrangerButton` offset. Success is silent (free aim
   raises and the targeting poll speaks); a refusal says the shared Unavailable word. Mouse mode keeps
   the strip's slot 6 and never builds this node (`ReadPadCommands` refuses when the strip exists).
+  **Placing the zone (NS-079, heard 2026-11-04).** The evac index is past the bar's icon count (commander
+  abilities sort last and are not drawn), so the position clause is dropped for it ("7 of 6" was
+  `m_iCurrentIndex + 1` over `BarIconCount`). `X2TargetingMethod_EvacZone` accepts a tile when its 3x3 holds no
+  squad soldier and at least `NeededValidTileCoverage` (0.5) of it passes `ValidateEvacTile` (open sky, floor), and
+  inside the squadsight rule when the template asks; it computes that in its own `Update`, a frame after our push,
+  so `ValidateTargetLocations` answered with the previous tile's verdict on every step ("Tile is Blocked" on the
+  first valid tile, silence on the first bad one). `DescribeAim` asks `ValidateEvacArea` itself (`EvacCode`): a valid tile
+  says "Valid", a bad one the game's own `AA_TileIsBlocked` string. Free aim's A is now Enter, claimed
+  (`free_aim.cpp`, pad only) and run by `X2AccessTacticalReader.FreeAimConfirm`: it sets
+  `m_iSelectionOnButtonDown`, calls the container's own `OnAccept`, and when that refuses (it plays one negative
+  sound and nothing else) speaks the method's reason code through `GetDisplayStringForAvailabilityCode`. A placed
+  zone is announced by the ability's own flyover ("<soldier>: Call Skyranger."); the Skyranger node leaves the
+  Commands stop, and EVAC joins the bar ("Not inside EVAC zone." until the soldier stands in the 3x3). Live: the
+  first valid tile in the test mission was 7 tiles east (the building roof or interior invalidates the rest).
+  Selecting a no-target ability (Reload, Hunker Down, Overwatch, Evac) takes two presses by the game's own design
+  (select, then confirm; the mouse's `DirectConfirmAbility` is the same two clicks): the select line ends
+  "Press A again to use" (pad) or "Press Enter again" (mouse and keyboard), appended in `DescribeTarget`'s
+  self-target branch only while the ability is available.
   Ability stop details and reasons (NS-005, NS-016; unverified live): an unavailable icon speaks the game's localized availability string after the word (`X2AccessTacticalReader.DescribeBarAbilityReason`, asked at announce time with the bar index; the same `GetDisplayStringForAvailabilityCode` the info panel and shot HUD draw, `UITacticalHUD_InfoPanel.uc:141`, `UITacticalHUD_ShotHUD.uc:211`); an empty answer keeps the plain word, the FName is never spoken. Space / pad Y on any icon speaks `DescribeBarAbilityHelp`, the tooltip's own text (`UITacticalHUD_AbilityTooltip.RefreshData`, `XComGameState_Ability.GetUISummary_Ability`, expanded with `XEXPAND`).
   Soldier switch (NS-004): the selection line appends the shared "flanked" word when `XComGameState_Unit.IsFlanked(, bOnlyVisibleFlankers=true)` holds, the test behind the unit flag's shield without the flankers the squad cannot see.
   Live: `AbilityClicked` works with `m_kMouseControls` null. Live, `m_arrAbilities` held 9 entries against 8 icons (the extra priority 2000, AA_Success): the name mapping skips `bCommanderAbility` templates by flag, not by position, so it does not depend on where the extra entry sorts; if that entry is not a commander ability the record count will differ from the icon count and the names are dropped loudly. The targeting line's "3 of 9" counts `m_arrAbilities`, not icons; untouched. CharInfo is the Soldier stop's own button.
@@ -1845,6 +1863,15 @@ soldier to see the flanker). What the game defines: `engine-notes.md`, "What the
 Earlier tests that disagreed and are gone: the advisor's `GetCoverTypeForTarget` (always `CT_None`), the
 scanner's `IsFlanked(shooter)` for friendlies (flanked on open ground), the selection line's `IsFlanked(, true)`.
 The Positions stage-one proxy still uses `DoesFlankCover` for ranking only, never for a word.
+
+**A move can arrive "Seen by 1, flanked" after a preview that said neither (NS-080, confirmed live 2026-11-04,
+twice on one tile).** The preview and the arrival line are the same test, and the difference is the squad: the
+preview runs before the soldier moves, so an enemy the squad cannot see yet fails `CanXComSquadSeeTarget` and does
+not count (the fog rule); the move itself reveals it ("Enemy sighted: Advanced Trooper." is spoken before the
+arrival), and the arrival then counts it. Not a pod scamper and not a disagreement. A preview that counted enemies
+only the destination would reveal would leak what the sighted player cannot see, so it stays as is. On a tile with
+the enemy already in view the preview, the cursor line and the arrival agree (checked: "Seen by 1" on the cursor
+tile, the soldier's tile and the arrival).
 
 ## Relative positions: one distance, one direction (NS-007, round 13)
 
