@@ -1085,11 +1085,20 @@ panels do.
   d-pad was a silent edge. `OnArrow` now retries an Up/Down that found nothing as Left/Right while an
   ambient recipe is focused AND `KeyboardGate::ControllerMode()` holds, so the keyboard HUD layer of
   mouse mode keeps its edge unchanged. The objectives stop is a column and still moves on Up/Down.
-  **Left out, on purpose:** Evac. The pad path is `XComTacticalInput.Stick_R3`, a STATE function that
-  gates on `SkyrangerButton.bIsVisible`, the tutorial and `ActivateAbilityByName(mask, FName)`,
-  and the Highlander swaps the name for `CHHelpers.GetPlaceEvacZoneAbilityName()` (Issue 855). That
-  needs an FName this layer has no way to build and more than one call; the button is therefore
-  still unreachable on a pad (`next-steps.md`); live, SkyrangerButton was VISIBLE on a mission ("CALL SKYRANGER"), so it is a real gap.
+  **Evac and the Skyranger call (NS-013, unverified live).** One button, not two: `SkyrangerButton`
+  (`UITacticalHUD.uc:247`, text `m_strEvac`, "CALL SKYRANGER", R3 glyph) is the PlaceEvacZone ability.
+  The ability is `bCommanderAbility`, so `PopulateFlash` blanks it and `CycleAbilitySelection` skips it:
+  it is NOT on the bar, and the only pad path is `XComTacticalInput.Stick_R3` (`XComTacticalInput.uc:1185`,
+  a state function; the Highlander swaps the name for `CHHelpers.GetPlaceEvacZoneAbilityName()`,
+  Issue 855). Physical R3 is the game's in every layer, so the gap was discoverability plus an FName
+  the native layer cannot build. The pad Commands stop now adds a node after End Turn, labelled with the
+  button's retained text, only while `SkyrangerButton` is visible (`UpdateSkyrangerButton`, the test
+  Stick_R3 gates on). Enter calls `X2AccessTacticalReader.ActivatePadEvac`, which replays Stick_R3 in
+  order: visible gate, `PreProcessCheckGameLogic`, the tutorial's `IsNextAbility`, then the container's
+  own `DirectConfirmAbility(GetAbilityIndexByName(...))`. It has no parameters, so the native call (a
+  zeroed block) has nothing to pin beyond the `SkyrangerButton` offset. Success is silent (free aim
+  raises and the targeting poll speaks); a refusal says the shared Unavailable word. Mouse mode keeps
+  the strip's slot 6 and never builds this node (`ReadPadCommands` refuses when the strip exists).
   Ability stop details and reasons (NS-005, NS-016; unverified live): an unavailable icon speaks the game's localized availability string after the word (`X2AccessTacticalReader.DescribeBarAbilityReason`, asked at announce time with the bar index; the same `GetDisplayStringForAvailabilityCode` the info panel and shot HUD draw, `UITacticalHUD_InfoPanel.uc:141`, `UITacticalHUD_ShotHUD.uc:211`); an empty answer keeps the plain word, the FName is never spoken. Space / pad Y on any icon speaks `DescribeBarAbilityHelp`, the tooltip's own text (`UITacticalHUD_AbilityTooltip.RefreshData`, `XComGameState_Ability.GetUISummary_Ability`, expanded with `XEXPAND`).
   Soldier switch (NS-004): the selection line appends the shared "flanked" word when `XComGameState_Unit.IsFlanked(, bOnlyVisibleFlankers=true)` holds, the test behind the unit flag's shield without the flankers the squad cannot see.
   Live: `AbilityClicked` works with `m_kMouseControls` null. Live, `m_arrAbilities` held 9 entries against 8 icons (the extra priority 2000, AA_Success): the name mapping skips `bCommanderAbility` templates by flag, not by position, so it does not depend on where the extra entry sorts; if that entry is not a commander ability the record count will differ from the icon count and the names are dropped loudly. The targeting line's "3 of 9" counts `m_arrAbilities`, not icons; untouched. CharInfo is the Soldier stop's own button.

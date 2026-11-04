@@ -1368,6 +1368,55 @@ function SelectEnemyHead(int ObjectID)
 		NativeResult = class'X2AccessVocab'.default.Unavailable;
 }
 
+// R3 on a pad: the Evac button the HUD draws as SkyrangerButton ("CALL SKYRANGER"). The game gives
+// it no place on the ability bar - PlaceEvacZone is a commander ability, which PopulateFlash blanks
+// and CycleAbilitySelection skips - so a pad player reaches it by Stick_R3 alone, a state function
+// of XComTacticalInput that takes the ability NAME. This runs the same chain, in the same order:
+// the button must be visible (the game's own availability test, UpdateSkyrangerButton), the input
+// gate must pass, the tutorial must be at that step, then the container's own DirectConfirmAbility
+// on the index of the Highlander-aware ability name. DirectConfirmAbility raises the free-aim
+// targeting; the targeting poll announces it. No parameters, so the native call has nothing to
+// pin beyond the two HUD offsets. Empty answer is success, a word is a refusal for native to speak.
+function ActivatePadEvac()
+{
+	local UITacticalHUD HUD;
+	local XComTacticalInput Input;
+	local int Index;
+
+	NativeResult = "";
+
+	HUD = GetTacticalHUD();
+	if (HUD == none || HUD.SkyrangerButton == none || !HUD.SkyrangerButton.bIsVisible
+		|| HUD.m_kAbilityHUD == none)
+	{
+		NativeResult = class'X2AccessVocab'.default.Unavailable;
+		return;
+	}
+
+	Input = XComTacticalInput(XComTacticalController(HUD.PC).PlayerInput);
+	if (Input == none || !Input.PreProcessCheckGameLogic(
+		class'UIUtilities_Input'.const.FXS_BUTTON_R3, class'UIUtilities_Input'.const.FXS_ACTION_RELEASE))
+	{
+		NativeResult = class'X2AccessVocab'.default.Unavailable;
+		return;
+	}
+
+	if (`REPLAY.bInTutorial && !`TUTORIAL.IsNextAbility('PlaceEvacZone'))
+	{
+		NativeResult = class'X2AccessVocab'.default.Unavailable;
+		return;
+	}
+
+	Index = HUD.m_kAbilityHUD.GetAbilityIndexByName(class'CHHelpers'.static.GetPlaceEvacZoneAbilityName());
+	if (Index == INDEX_NONE)
+	{
+		NativeResult = class'X2AccessVocab'.default.Unavailable;
+		return;
+	}
+
+	HUD.m_kAbilityHUD.DirectConfirmAbility(Index);
+}
+
 // Targets that are not units: destructible cover, a hackable terminal, a door. Static and public
 // so the tile cursor's target preview names them exactly as the shot HUD does.
 //

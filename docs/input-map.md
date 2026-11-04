@@ -232,7 +232,10 @@ only). Dark Events is the HUD stop's button, reached by RB (Tab) from the tray. 
 game starts with Enter or Space or A on the parked site, is the first node of the tray's `actions`
 stop on a pad (`docs/surfaces/strategy.md`, the clock). In the tactical HUD layer D-pad Up/Down
 retry as Left/Right when the move finds nothing (controller mode only; the stops are rows), and A
-on End Turn leaves the layer (`docs/surfaces/tactical.md`).
+on End Turn leaves the layer (`docs/surfaces/tactical.md`). The same stop carries Evac (the game's
+"CALL SKYRANGER" button, drawn with the R3 glyph) while the game shows it: R3 itself was always the
+game's, the stop is what makes it discoverable, and A on it runs the same `Stick_R3` chain through the
+companion.
 
 Start, L3 and R3 are the game's in every layer, and so is Back unless LT is held (LT + Back is help).
 ⚠ The filter judges "LT held" on the raw trigger at the engine's poll, the tick on its own read, so a
