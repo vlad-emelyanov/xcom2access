@@ -425,7 +425,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	local AccessMarker M;
 	local string CapWords;
 	local int i;
-	local bool bStandable;
+	local int bStandable;
 
 	GoOptions.Length = 0;
 	if (UnitState != none)
@@ -462,7 +462,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 			M.Detail = CapWords;
 			// Dist is the no-plant flag here: -1 speaks the line and leaves the cursor, so a refusal
 			// with no free tile beside the enemy never plants on the enemy itself.
-			M.Dist = bStandable ? 0 : -1;
+			M.Dist = (bStandable != 0) ? 0 : -1;
 			M.bIsDestination = false;
 			GoOptions.AddItem(M);
 			return;
@@ -479,7 +479,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
 		M.Label = Sel.Label;
 		M.Detail = CapWords;
-		M.Dist = bStandable ? 0 : -1;   // -1: spoken, never planted (nowhere to stand)
+		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: spoken, never planted (nowhere to stand)
 		M.bIsDestination = true;
 		GoOptions.AddItem(M);
 		for (i = 0; i < Tiles.Length; i++)
@@ -511,14 +511,14 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 // pair of tests the Positions candidates use. Tile itself when nothing qualifies; bSkipCenter leaves
 // the tile itself out of the search, for an enemy's own tile.
 private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile, int Radius,
-	bool bSkipCenter, out bool bFound)
+	bool bSkipCenter, out int bFound)
 {
 	local XComWorldData WorldData;
 	local TTile T, Best;
 	local int DX, DY, AX, AY, D, BestD;
 
 	Best = Tile;
-	bFound = false;
+	bFound = 0;
 	WorldData = `XWORLD;
 	if (UnitState == none || WorldData == none)
 		return Best;
@@ -544,7 +544,7 @@ private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile
 				continue;
 			Best = T;
 			BestD = D;
-			bFound = true;
+			bFound = 1;
 		}
 	}
 	return Best;

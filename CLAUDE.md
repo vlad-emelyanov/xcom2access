@@ -203,6 +203,8 @@ rules** below instead — that is the test for which file a new rule goes in.
     (`GetTileCoordinatesFromPosition` takes `const out Vector`);
   - never put a comma inside a string literal passed to a macro such as `` `log `` (the
     preprocessor splits macro arguments on commas even inside quotes);
+  - no `bool` as an `out` parameter, optional or not ("Booleans may not be out parameters"): use an `int` 0/1;
+  - `Abs()` already returns a float, so `float(Abs(i))` is "No need to cast 'FloatProperty' to itself";
   - `default.X =` works only on `config` vars ("Can't change default values of non-config properties");
   - `.uc` comments hold no `/*` and no backtick (above).
   - An offline agent cannot compile the companion: the verifier compiles first and fixes only

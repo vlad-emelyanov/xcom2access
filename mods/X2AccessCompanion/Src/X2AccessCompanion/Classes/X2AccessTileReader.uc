@@ -361,14 +361,14 @@ function CursorAnnounce()
 // refusal) is a warning of its own, passed in as bClamped.
 private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit ActiveUnit,
 	XComGameState_Unit UnitState, XComWorldData WorldData, TTile Dest, bool bClamped,
-	out bool bWarn)
+	out int bWarn)
 {
 	local float Cost;
 	local vector DestPos;
 	local string WarnText, Desc, Cover, Sight;
-	local bool bFlanked;
+	local int bFlanked;
 
-	bWarn = bClamped;
+	bWarn = bClamped ? 1 : 0;
 	DestPos = WorldData.GetPositionFromTileCoordinates(Dest);
 
 	Cost = ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(Dest);
@@ -384,13 +384,13 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 		AppendComma(WarnText, class'X2AccessVocab'.default.NoCover);
 	// Who would see the soldier there and whether the cover holds.
 	Sight = DescribeSight(Dest, DestPos, none, bFlanked);
-	if (bFlanked)
+	if (bFlanked != 0)
 	{
 		AppendComma(WarnText, Sight);
 		Sight = "";
 	}
 	if (WarnText != "")
-		bWarn = true;
+		bWarn = 1;
 
 	Desc = WarnText;
 	AppendPart(Desc, class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
@@ -398,7 +398,7 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 		class'X2AccessVocab'.default.Tiles_Many));
 	AppendPart(Desc, Cover);
 	AppendPart(Desc, Sight);
-	if (bWarn)
+	if (bWarn != 0)
 		AppendPart(Desc, class'X2AccessVocab'.default.PressAgainToMove);
 	return Desc;
 }
@@ -420,7 +420,7 @@ function CursorMoveTo()
 	local XComGameState_Unit UnitState;
 	local TTile CursorTile, Dest;
 	local string Desc, Refusal;
-	local bool bWarn;
+	local int bWarn;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
@@ -499,7 +499,7 @@ function CursorMoveTo()
 			Refusal != "", bWarn);
 		NativeResult = Refusal;
 		AppendPart(NativeResult, Desc);
-		if (bWarn)
+		if (bWarn != 0)
 		{
 			// A warning applies: speak it and wait for the second press.
 			bMovePending = true;
@@ -723,7 +723,7 @@ private function bool TargetPreviewAlwaysOn()
 // its block completes) and the cover ring (about the entry it announces, from the selected soldier).
 // None of them may word it a second way. ForUnit defaults to the selected soldier.
 static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
-	optional out bool bFlankedOut)
+	optional out int bFlankedOut)
 {
 	local XComWorldData WorldData;
 	local XComGameStateHistory History;
@@ -735,7 +735,7 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	local int i, Count;
 	local string Result;
 
-	bFlankedOut = false;
+	bFlankedOut = 0;
 	UnitState = ForUnit;
 	if (UnitState == none)
 		UnitState = ActiveUnitState();
@@ -772,7 +772,7 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
 	if (bFlanked)
 		AppendComma(Result, class'X2AccessVocab'.default.Flanked);
-	bFlankedOut = bFlanked;
+	bFlankedOut = bFlanked ? 1 : 0;
 	return Result;
 }
 
@@ -1320,7 +1320,7 @@ static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool b
 		// crate, a low wall, a stair) says a bare up or down, never a number.
 		Levels = Max(1, Round(class'XCom3DCursor'.default.CursorFloorHeight
 			/ class'XComWorldData'.const.WORLD_FloorHeight));
-		Storeys = Round(float(Abs(DZ)) / float(Levels));
+		Storeys = Round(Abs(DZ) / float(Levels));
 		if (Storeys <= 0)
 			AppendComma(Result, (DZ > 0) ? class'X2AccessVocab'.default.OffsetUpBare
 				: class'X2AccessVocab'.default.OffsetDownBare);
