@@ -13,8 +13,9 @@ project:
 - `docs/accessibility-audit-2026-10-30.md`, above all section 7. **That is the plan.** Section 6
   lists fixes that breach sighted parity and must not be built.
 - `docs/input-map.md`, the controller section first.
-- `docs/next-steps.md` for the detail behind each item, and `docs/surfaces/README.md` before anything
-  that sounds like an existing surface.
+- `docs/next-steps.md` for the detail behind each item: read its index, then only the `NS-0xx`
+  items you are briefing. `docs/surfaces/README.md` before anything that sounds like an existing
+  surface.
 
 ## The goal and the rule that governs everything
 
@@ -169,7 +170,7 @@ rediscover them (it cost 10-20 tool calls per agent): `git submodule update --in
 deps/minhook deps/CodeRed-Generator`, then configure its own `build/` with
 `-DX2ACCESS_SDK_DIR=<main tree>/generated_sdk/X2SDK` (as `docs/build.md` describes for the release
 tree), then `--build build --config Release --target X2Access`. A one-command setup script is on
-the backlog (`docs/next-steps.md`). **Uncommitted files do
+the backlog (`docs/next-steps.md`, NS-065). **Uncommitted files do
 not reach a worktree.** Check that the audit and any plan change are committed before briefing one,
 and if they are not, ask the user.
 
@@ -215,9 +216,12 @@ and if they are not, ask the user.
 5. **Next journey segment,** right after the first merge. It confirms the fixes in real play
    ("confirmed / broken / not exercised") and finds the next stop. Repeat until the journey completes
    on a pad.
-6. **When an item is done:** the rule it earned goes into `CLAUDE.md` or the surface's doc, its entry
-   leaves `docs/next-steps.md`, and `docs/surfaces/README.md` and `docs/input-map.md` are updated.
-   CLAUDE.md requires this, so have the last fix agent do it.
+6. **Backlog upkeep** (`docs/next-steps.md`, rules in its header). A merged fix turns its item
+   `fixed-unverified`; new findings get the next `NS` ID and an index line. The verifier's commit
+   that hears an item in game deletes it (or trims it to what is still unheard), and the rule it
+   earned goes into `CLAUDE.md` or the surface's doc, with `docs/surfaces/README.md` and
+   `docs/input-map.md` updated. Round checklists go in the verifier's brief and report, never in
+   the backlog.
 
 ## Managing agents
 

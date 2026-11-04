@@ -104,4 +104,4 @@ screen and template fields are preferred at runtime.
 | Strategy, Avenger and legacy listener words | game fields + `X2AccessVocab`, INT + RUS | pending |
 | Native recipes, objectives, status and input words | `Vocab::Word` from the same CDO, INT + RUS | pending |
 
-The live test list is `next-steps.md`, "Localization hearing pass".
+The live test list is `next-steps.md`, NS-063 (Localization hearing pass).

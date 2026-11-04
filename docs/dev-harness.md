@@ -165,6 +165,12 @@ is driving it — give the user manual steps instead.
    param struct is `#pragma pack(4)`: `ReturnValue` sits at **0x14**, directly after the bool
    bitfield with no padding; natural alignment would put it at 0x18 and read garbage. Pinned by
    `static_assert`.
+4. **A failed request has usually still RUN.** Connections are intermittently reset mid-serve
+   (curl `(56) Recv failure: Connection was reset` after the upload) while the command executes —
+   measured 2026-08-31, six `/exec`s of which five "failed" all appeared in `Launch.log`. Server-wide
+   (it hit `/health` too); `/exec`'s ~300 ms serve just has the widest window. ⚠ Never blind-retry a
+   TOGGLE (`TakeNoDamage`, `ToggleUnlimitedActions`): it flips again. Check state with `/props`
+   instead. The cause is still open (`next-steps.md`, NS-069).
 
 ### ProcessEvent's parameter semantics (decompiled, moduleBase+0x143B50)
 

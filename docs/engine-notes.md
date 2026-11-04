@@ -307,7 +307,13 @@ and note that a rule with no measurement under it any more is a rule to delete, 
     resolve the name to a class object through a full GObjects pass, then chases each entry's
     `SuperField` chain. A resolved name is cached for the session and an unresolvable one backs off
     to a retry a minute apart, so the steady state is cheap either way. ⛔ But "the stack is small"
-    is a statement about Exact; it is not a reason to assume Derived is free.
+    is a statement about Exact; it is not a reason to assume Derived is free. Measured on a vanilla
+    run (2026-09-16): the whole resolve is paid once, at the first menu attach — **61 base classes in
+    131 ms (~2.1 ms each)**, eight-odd dropped frames on the main menu — and 63 names resolved, none
+    twice (two lazily, when `UISpecialMissionHUD` and `UILoadScreenAnimation` first appeared); 0 pump
+    faults over 2,470,300 pump calls. Both instance scans carry a per-call class memo (one chain walk
+    per distinct class), and `ResolveBaseClassCached` backs a miss off from 1 s to 60 s. The scan cost
+    when a `Derived` entry actually matches a subclass is UNMEASURED: on vanilla none ever did.
     GObjects scanning survives only as a fallback — for screens the stack does not manage
     (`UIDialogueBox` is permanent and never pushed) and for the window while the stack itself is
     being rebuilt — and the first fallback per class is logged, so "not stack-managed" is a fact in

@@ -2024,7 +2024,7 @@ greyed row.
 
 ## 18.3 First live pass must answer
 
-The checklist is `next-steps.md` (live-run debt). The two things only a run can say: whether
+The checklist is `next-steps.md` (NS-042). The two things only a run can say: whether
 `OnReceiveFocus` on a slot (our P11 write-back onto the widget) disturbs anything the game
 does with `SelectedStaffSlot`, and whether the picker's rows are present on the FIRST render
 after it opens — `PopulateListSequentially` adds them one per realized item, so an early
@@ -2098,7 +2098,7 @@ dialog — that exists only on the controller's `FXS_BUTTON_X`) and Escape with 
 
 ## 19.4 What the first live pass must answer
 
-The checklist is `next-steps.md` (live-run debt). The three things only a run can say: the
+The checklist is `next-steps.md` (NS-046). The three things only a run can say: the
 heading pairing above; whether `SendRowCommand` with the arrow's PRESS action reaches
 `ChangeQuantity` (the helper's convention, unexercised on a row of this class); and what the
 player hears after a sale — the rows respawn, so the differ's landing is the feedback, and if

@@ -99,7 +99,7 @@ All ✅ — shell recipes: `UIShellDifficulty`, `UISecondWave`, `UIShellNarrativ
 | `UIAvengerHUD` | persistent strategy HUD | ✅ `Avenger HUD` ambient recipe (2026-09-03, unexercised live): resource strip, objectives + dark events, `UIToDoWidget`, `UIEventQueue` + date, shortcut buttons + hologlobe — Tab on the ant farm (`surfaces/avenger.md`). The strip is also a trailing stop in six other recipes and on `R`. Still ⬜: `StaffIcons` (unstaffed engineers) and the crew status indicators (an aid, not parity — `next-steps.md`) |
 | `UIFacilityGrid` | the ant farm | ✅ narrate-only for the rooms; the HUD around it is the ambient recipe above |
 | `UIRoom` | debris room | ✅ |
-| `UIFacility` + 19 subclasses | inside a facility (`_Academy`, `_AdvancedWarfareCenter`, `_Armory`, `_BarMemorial`, `_CIC`, `_CovertActions`, `_Infirmary`, `_Labs`, `_LivingQuarters`, `_Powercore`, `_PowerGenerator`, `_ProvingGround`, `_PsiLab`, `_ResistanceComms`, `_ShadowChamber`, `_Storage`, `_TrainingCenter`, `_UFODefense`, `_Workshop`, DLC_2 `_HuntersLodge`) | ✅ facility reader (Flash-only status panels still ⬜ — next-steps 10) |
+| `UIFacility` + 19 subclasses | inside a facility (`_Academy`, `_AdvancedWarfareCenter`, `_Armory`, `_BarMemorial`, `_CIC`, `_CovertActions`, `_Infirmary`, `_Labs`, `_LivingQuarters`, `_Powercore`, `_PowerGenerator`, `_ProvingGround`, `_PsiLab`, `_ResistanceComms`, `_ShadowChamber`, `_Storage`, `_TrainingCenter`, `_UFODefense`, `_Workshop`, DLC_2 `_HuntersLodge`) | ✅ facility reader (Flash-only status panels still ⬜ — `next-steps.md` NS-039) |
 | `UIBuildFacilities` | build-mode grid overlay | ✅ |
 | `UIChooseFacility` | facility picker | ✅ |
 | `UIChooseUpgrade` | THE facility upgrade screen — what `XComHQPresentationLayer.UIFacilityUpgrade()` actually spawns, from the room's UPGRADE button, a locked staff slot, the to-do widget and the ant farm | ✅ `facility upgrades` recipe + `X2AccessUpgradeReader` (2026-09-03, unexercised live) |
@@ -227,7 +227,7 @@ cinematic gate never let it attach (fixed 2026-09-04, unexercised live —
 
 | Screen | What it is | Status |
 |---|---|---|
-| `UITacticalHUD` | the tactical HUD | ◐ — targeting, ability bar, tile cursor, scanner, free aim, unit readout built; full HUD recipe is next-steps 10 |
+| `UITacticalHUD` | the tactical HUD | ◐ — targeting, ability bar, tile cursor, scanner, free aim, unit readout built; remaining HUD work is in `next-steps.md` (Tactical) |
 | `UIHackingScreen` | hacking | ✅ |
 | `UISpecialMissionHUD` | mission timers | ◐ |
 | `UITurnOverlay` | turn banner (initiative list is cheat-gated — never narrate) | ◐ via event narration |
