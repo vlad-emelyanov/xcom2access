@@ -4843,6 +4843,7 @@ std::unique_ptr<GraphRender> BuildPromotion()
         int realCells = 0;
         std::string lockedTitle;
         std::vector<std::string> rowParts;
+        std::string rowDescriptions; // what Space says on the row itself, see below
 
         for (const GameUI::PromotionCell& cell : row.cells) {
             const WireRecord* cellRec = FindPromotionCell(words, rank, cell.branch);
@@ -4891,8 +4892,16 @@ std::unique_ptr<GraphRender> BuildPromotion()
             // Space: the long description. It is the one thing on this screen that would make
             // every arrow press a paragraph, so it stays behind the tooltip key like every other
             // description in the layer.
-            if (!desc.empty())
+            if (!desc.empty()) {
                 vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+                // A locked rank's placeholder text is not a description, and its name stays
+                // unspoken (the existing rule), so only unlocked cells ride the row's Space.
+                if (state != "locked") {
+                    std::string described = name;
+                    AppendPhrase(described, desc);
+                    AppendPhrase(rowDescriptions, described);
+                }
+            }
 
             const int branch = cell.branch;
             vt.OnActivate = [rank, branch]() {
@@ -4927,6 +4936,13 @@ std::unique_ptr<GraphRender> BuildPromotion()
                 primary.Announcements.back().Kind = AnnouncementKinds::Value;
             }
         }
+
+        // Space on the ROW itself (where focus lands, and the only node on the classic screen
+        // that is not a single cell): the descriptions of the abilities the rank shows, each
+        // under its own name. Without it Space on the row was silent and the descriptions were
+        // reachable only by stepping into a cell nobody was told to look for.
+        if (!rowDescriptions.empty())
+            primary.OnTooltip = [rowDescriptions]() { TTS::Speak(rowDescriptions); };
 
         // The screen highlights this rank and banners m_strNewRank over it — a whole affordance
         // carried by a colour and a badge.
