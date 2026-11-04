@@ -303,7 +303,7 @@ The ring is what makes a further category cost one `case` label instead of a key
 
 Keys, all gated on `TileReader::IsActive()` (shared, not recomputed — both surfaces
 must stand down at the same instants): `B` next marker, `.` next enemy, `,` next
-squad member, `J` next cover position, `V` next exit, `'` next recommended position,
+squad member, `J` next cover position, `V` next exit, `'` go there (options for the selection, or the recommended positions),
 **`Shift`+those six for the PREVIOUS one**,
 `PageDown`/`PageUp` within the category, `Ctrl+PageDown`/`Ctrl+PageUp` next/previous
 NON-EMPTY category (announcing its name), `O` re-announce, `/` plant the tile cursor
@@ -320,8 +320,8 @@ the same way and paid the two-file price only because it wanted a KEY, not becau
 sits.
 
 - **`world.positions` — recommended places to stand, BEST FIRST** (`X2AccessPositionAdvisor.uc`,
-  ring adapter `X2AccessObjectScanner.AddPositions`; `'` / `Shift+'`, pad `LT + B`, then the right
-  stick steps and `LT + RB` / `/` plants). An entry reads
+  ring adapter `X2AccessObjectScanner.AddPositions`; reached by `'` / `Shift+'` and pad `LT + B` when
+  nothing else is selected, and by the category ring; the go-there verb below generalises it). An entry reads
   *"High cover, not flanked by visible enemies, 2 shots, high ground, 7 tiles, 6 east, 3 north,
   1 of 5"*, with *"Dash"* when it needs both actions, *"Loot"* when the move ends in pickup range,
   *"breaks concealment"* while concealed, *"out of sight of visible enemies"* when enemies are in
@@ -1783,6 +1783,44 @@ built warning first (`BuildMovePreview`) and the press commits at once when noth
   that mapped Backspace, so the game never sees the same press.
 - **Positions ring**: planting a spot and pressing A moves at once when it has no warning. That is
   intended; a spot that warns (a dash, no cover) still previews first.
+
+## One go-there verb (NS-003, round 13)
+
+`'` / `Shift+'`, pad `LT + B`, alias `LT + RB` (World only; free aim keeps `/` aim-at-selection) is
+`X2AccessObjectScanner.GoThere`. It cycles the OPTIONS for the current scanner selection, leaves the
+selection alone, and after each step native plants the tile cursor on the option silently
+(`GoThereReady`, then `TileReader::PlantOnMarkerSilently`: the step spoke the spot, the plant must
+not read the tile again). Backspace / pad A then previews or moves per NS-006.
+
+- **Enemy the squad sees**: shooting spots, `X2AccessPositionAdvisor.BuildShootingSpots`. The same
+  pipeline as Positions with one hard filter, `HasShotFrom`: the tile reader's
+  `DescribeTargetPreview` clauses for one target (clear line from the tile through
+  `GetVisibilityInfoFromRemoteLocation`, the preview panel's `LivingHostileGameplayVisibleFilter`,
+  `StandardAbilityTarget.ValidatePrimaryTargetOptionFromRemoteLocation`), which is
+  `UpdatePreviewTargets`, so a spot exists exactly when the game would draw that enemy's target icon
+  for a sighted player hovering the tile. Ranking is the Positions score (cover against visible
+  enemies, flanked, dash, squad spread, other shots); the label is "Shot on <enemy>, <cover>", the
+  line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
+  shot on <enemy> this turn" and the cursor goes to the tile beside the enemy.
+- **Marker or object** (markers and objects rings): option 1 is the marker tile, or the nearest tile
+  a soldier can stand on within two (`NearestStandable`), then `BuildObjectiveSpots`: the Positions
+  score with the progress term forced on even with enemies in view.
+- **Anything else** (squad, loot, hazards, cover, exits, civilians, the Lost summary): one option, the
+  entry's own tile, so one press plants it.
+- **Nothing selected, the Positions category selected, or the selection gone** (the enemy died or left
+  sight): the Positions ring, as before. Consequence: with an enemy selected, Positions is reached
+  through the category ring (`Ctrl+PageDown`), not the apostrophe.
+- **Toward the objective** (Positions, `PriceCheap`): with no enemy in view, progress toward the
+  nearest marker is `Clamp(tiles gained, -12, 20) * 4` points, ahead of a cover step (10) and a dash
+  (15). It is the straight tile distance, not a walked path (the game offers no cheap query), so a
+  wall between can fool it. With enemies in view Positions keeps its old terms.
+- **Costs and caps**: Positions keeps REACH_MAX 4000 and SCORE_MAX 80. Target mode probes only the
+  best `SHOT_PROBE_MAX` (240) tiles by the stage-one score (plus 20 for tiles within the soldier's
+  sight radius of the enemy); the per-tile visibility queries run on those alone. Any cut that can drop
+  a shooting spot (reach list or probe cap) is spoken on the first option or the refusal: "checked 240
+  of 612 reachable tiles".
+- **Fog**: only enemies `IsRingEnemy` (the squad sees them now); an enemy that is not visible gives no
+  spots and falls to the Positions ring.
 
 ## Relative positions: one distance, one direction (NS-007, round 13)
 

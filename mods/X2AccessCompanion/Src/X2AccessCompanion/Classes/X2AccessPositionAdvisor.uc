@@ -26,6 +26,19 @@
 // those alone. A reach list longer than REACH_MAX is cut and the cut is SPOKEN on the first entry
 // and logged (the loud-cap rule).
 //
+// TARGET MODE (BuildShootingSpots, the go-there verb on an enemy selection). The same pipeline with
+// ONE more hard filter: the tile must give the selected soldier the chosen enemy as a target. The
+// test is the tile reader's reproduction of the game's UpdatePreviewTargets (DescribeTargetPreview:
+// clear line, the preview panel's own visibility filter, ValidatePrimaryTargetOptionFromRemoteLocation),
+// so a spot is offered exactly when the game would draw that enemy's target icon for a sighted player
+// hovering the tile. The enemy must be one the squad sees now (the fog rule), so the mode can never
+// name a unit the enemy ring would not. Its cost cap is SHOT_PROBE_MAX: only that many tiles get the
+// per-tile has-a-shot query, chosen by the trace-free stage-one score plus a pull toward tiles within
+// the soldier's sight radius of the enemy, and a cap that drops tiles is SPOKEN (PosCapped).
+//
+// OBJECTIVE MODE (BuildObjectiveSpots, the go-there verb on a marker). The progress term applies
+// with enemies in view as well, so the spots are the ones that gain ground toward that marker.
+//
 // GC rule: static functions only; nothing here holds an object across calls.
 
 class X2AccessPositionAdvisor extends Object;
@@ -52,6 +65,7 @@ const SCORE_MAX = 80;     // candidates that get the visibility queries in stage
 const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
+const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-shot query
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -64,26 +78,72 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 	TTile ObjectiveTile, out array<TTile> OutTiles, out array<string> OutLabels,
 	out array<string> OutDetails)
 {
+	local string CapWords, FirstDetail;
+
+	BuildCore(UnitState, Unit, bHaveObjective, ObjectiveTile, false, 0, OutTiles, OutLabels,
+		OutDetails, CapWords);
+
+	// The loud cap: a cut list must say it was cut, on the entry the player hears first.
+	if (CapWords != "" && OutDetails.Length > 0)
+	{
+		FirstDetail = OutDetails[0];
+		class'X2AccessHelper'.static.AppendComma(FirstDetail, CapWords);
+		OutDetails[0] = FirstDetail;
+	}
+}
+
+// Target mode: spots from which UnitState would have the enemy TargetID as a visible target, best
+// first. Empty when there is none, the enemy is not visible to the squad, or there is no cache; the
+// caller then speaks its refusal. CapWords is empty, or says how many of the reachable tiles were
+// checked when the cost cap dropped some: the caller owes it to the player, with or without spots.
+static function BuildShootingSpots(XComGameState_Unit UnitState, XGUnit Unit, int TargetID,
+	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
+	out string CapWords)
+{
+	local TTile NoTile;
+
+	BuildCore(UnitState, Unit, false, NoTile, false, TargetID, OutTiles, OutLabels, OutDetails,
+		CapWords);
+}
+
+// Objective mode: the spots ranked with the progress term toward ObjectiveTile on, enemies in view
+// or not. CapWords as above.
+static function BuildObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit, TTile ObjectiveTile,
+	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
+	out string CapWords)
+{
+	BuildCore(UnitState, Unit, true, ObjectiveTile, true, 0, OutTiles, OutLabels, OutDetails,
+		CapWords);
+}
+
+private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, bool bHaveObjective,
+	TTile ObjectiveTile, bool bForceObjective, int TargetID, out array<TTile> OutTiles,
+	out array<string> OutLabels, out array<string> OutDetails, out string CapWords)
+{
 	local XComGameStateHistory History;
 	local XComWorldData WorldData;
 	local XComGameState_Unit Other;
 	local XComGameState_LootDrop Drop;
 	local X2CharacterTemplate Template;
+	local XComPresentationLayer Pres;
+	local UITacticalHUD HUD;
+	local UITacticalHUD_EnemyPreview Preview;
 	local array<TTile> AllTiles, EnemyTiles, SquadTiles;
 	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns;
 	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
 	local array<PosCandidate> Pool, Ranked;
 	local PosCandidate C;
-	local TTile T, Origin, CacheOrigin, LootTile;
+	local TTile T, Origin, CacheOrigin, LootTile, TargetTile;
 	local float MaxCost, Radius;
-	local string FirstDetail;
-	local int i, j, Total, Considered;
-	local bool bTruncated, bOwnInPool, bFar;
+	local string TargetName;
+	local int i, j, Total, Considered, Priced, PoolMax, Dropped, SightTiles, Probed;
+	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped;
 
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
 	OutDetails.Length = 0;
+	CapWords = "";
 
 	if (UnitState == none || Unit == none || Unit.m_kReachableTilesCache == none)
 		return;
@@ -123,6 +183,12 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 			Radius = Other.GetVisibilityRadius();
 			EnemySightSq.AddItem(Square(`METERSTOUNITS(Radius)));
 			EnemySquadsight.AddItem(Other.HasSquadsight() ? 1 : 0);
+			if (Other.ObjectID == TargetID)
+			{
+				bTargetSeen = true;
+				TargetTile = T;
+				TargetName = Other.GetName(eNameType_Full);
+			}
 			continue;
 		}
 		if (Other.GetTeam() != eTeam_XCom || !Other.IsAlive() || Other.bRemovedFromPlay)
@@ -131,6 +197,26 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 		if (Template != none && Template.bIsCosmetic)
 			continue;
 		SquadTiles.AddItem(Other.TileLocation);
+	}
+
+	// Target mode: only an enemy the squad sees now is a target, and the stage-one pool is the probe
+	// cap. SightTiles is the soldier's sight radius in tiles, for the stage-one pull toward tiles from
+	// which the enemy could be in view.
+	PoolMax = SCORE_MAX;
+	if (TargetID != 0)
+	{
+		if (!bTargetSeen)
+			return;
+		PoolMax = SHOT_PROBE_MAX;
+		Radius = UnitState.GetVisibilityRadius();
+		SightTiles = int(`METERSTOUNITS(Radius) / class'XComWorldData'.const.WORLD_StepSize);
+		Pres = `PRES;
+		if (Pres != none)
+			HUD = Pres.GetTacticalHUD();
+		if (HUD != none)
+			Preview = UITacticalHUD_EnemyPreview(HUD.m_kEnemyPreview);
+		if (Preview == none || Preview.StandardAbilityTarget == none)
+			`log("X2Access: positions target mode without the preview panel", , 'X2Access');
 	}
 
 	// Loot under the waypoint's own drawing rule (the scanner's AddLoot filter).
@@ -145,9 +231,13 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 
 	// Stage one. The soldier's own tile is always a candidate: staying put can be the best answer,
 	// and a list that never said so would push every soldier off good cover.
-	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, ObjectiveTile,
-		EnemyPos, SquadTiles, LootPos, LootTurns, C))
-		InsertBounded(Pool, C, SCORE_MAX);
+	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, bForceObjective,
+		ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
+		LootTurns, C))
+	{
+		Priced++;
+		InsertBounded(Pool, C, PoolMax);
+	}
 
 	for (i = 0; i < AllTiles.Length; i++)
 	{
@@ -160,10 +250,15 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 			break;
 		}
 		Considered++;
-		if (PriceCheap(UnitState, Unit, T, Origin, false, bHaveObjective, ObjectiveTile,
-			EnemyPos, SquadTiles, LootPos, LootTurns, C))
-			InsertBounded(Pool, C, SCORE_MAX);
+		if (PriceCheap(UnitState, Unit, T, Origin, false, bHaveObjective, bForceObjective,
+			ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
+			LootTurns, C))
+		{
+			Priced++;
+			InsertBounded(Pool, C, PoolMax);
+		}
 	}
+	bEvicted = Priced > PoolMax;
 
 	// The own tile must reach stage two even when the cut dropped it, for the reason above.
 	for (i = 0; i < Pool.Length; i++)
@@ -175,15 +270,33 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 		}
 	}
 	if (!bOwnInPool && PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective,
-		ObjectiveTile, EnemyPos, SquadTiles, LootPos, LootTurns, C))
+		bForceObjective, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
+		LootPos, LootTurns, C))
 		Pool.AddItem(C);
 
-	// Stage two, then best first.
+	// Stage two, then best first. In target mode the has-a-shot test comes first and is a hard
+	// filter: a tile without the shot is not an option however good its cover.
 	for (i = 0; i < Pool.Length; i++)
 	{
 		C = Pool[i];
+		if (TargetID != 0)
+		{
+			// Best first by the stage-one score, and enough is enough: stop probing once SCORE_MAX
+			// tiles have the shot, so one key press never pays for the whole probe pool.
+			if (Ranked.Length >= SCORE_MAX)
+			{
+				bStopped = true;
+				break;
+			}
+			Probed++;
+			if (!HasShotFrom(UnitState, C.Tile, TargetID, Preview))
+			{
+				Dropped++;
+				continue;
+			}
+		}
 		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
-			EnemySquadsight);
+			EnemySquadsight, TargetName);
 		InsertBounded(Ranked, C, Pool.Length + 1, true);
 	}
 
@@ -209,17 +322,61 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 
 	`log("X2Access: positions reach" @ string(Total) @ "priced" @ string(Considered)
 		@ "scored" @ string(Pool.Length) @ "enemies" @ string(EnemyIDs.Length)
+		@ "target" @ string(TargetID) @ "noshot" @ string(Dropped)
 		@ "spoken" @ string(OutTiles.Length), , 'X2Access');
 
-	// The loud cap: a cut list must say it was cut, on the entry the player hears first.
-	if (bTruncated && OutDetails.Length > 0)
+	// The loud cap, as words for the caller to put on the entry the player hears first (or on its
+	// refusal). The reach list cut at REACH_MAX always counts. In target mode the probe cap counts
+	// too, because it drops tiles that might have had the shot; in positions mode the score cut is a
+	// ranking cut and stays as it was.
+	if (TargetID != 0 && (bTruncated || bEvicted || bStopped))
+	{
+		`log("X2Access: positions target probe stopped after" @ string(Probed) @ "of"
+			@ string(Total), , 'X2Access');
+		CapWords = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.PosCapped,
+			Probed, Total);
+	}
+	else if (bTruncated)
 	{
 		`log("X2Access: positions reach list cut at" @ string(REACH_MAX), , 'X2Access');
-		FirstDetail = OutDetails[0];
-		class'X2AccessHelper'.static.AppendComma(FirstDetail, class'X2AccessVocab'.static.Fill2(
-			class'X2AccessVocab'.default.PosCapped, REACH_MAX, Total));
-		OutDetails[0] = FirstDetail;
+		CapWords = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.PosCapped,
+			REACH_MAX, Total);
 	}
+}
+
+// Target mode's has-a-shot test: the tile reader's DescribeTargetPreview clause for clause (itself the
+// game's UITacticalHUD_EnemyPreview.UpdatePreviewTargets), for one target. A clear line from the tile,
+// the preview panel's own visibility filter, and the panel's StandardAbilityTarget validating the
+// target from that remote location. Without the panel (a HUD not yet up) the last test is skipped
+// and said in the log.
+private static function bool HasShotFrom(XComGameState_Unit UnitState, TTile T, int TargetID,
+	UITacticalHUD_EnemyPreview Preview)
+{
+	local X2GameRulesetVisibilityManager VisibilityMgr;
+	local GameRulesCache_VisibilityInfo Info, EmptyInfo;
+	local XComGameState_BaseObject Target;
+
+	VisibilityMgr = `TACTICALRULES.VisibilityMgr;
+	if (VisibilityMgr == none)
+		return false;
+	Info = EmptyInfo;
+	Info.SourceID = UnitState.ObjectID;
+	Info.TargetID = TargetID;
+	if (!VisibilityMgr.GetVisibilityInfoFromRemoteLocation(UnitState.ObjectID, T, TargetID, Info))
+		return false;
+	if (!Info.bClearLOS)
+		return false;
+	if (!VisibilityMgr.EvaluateConditions(Info, -1,
+		class'UITacticalHUD_EnemyPreview'.default.LivingHostileGameplayVisibleFilter))
+		return false;
+	Target = `XCOMHISTORY.GetGameStateForObjectID(TargetID);
+	if (Target == none)
+		return false;
+	if (Preview != none && Preview.StandardAbilityTarget != none
+		&& !Preview.StandardAbilityTarget.ValidatePrimaryTargetOptionFromRemoteLocation(UnitState, T,
+			Target))
+		return false;
+	return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -229,7 +386,8 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 // False when the tile is not a place to stand this turn. Otherwise C holds the tile, its cover
 // point summary and its Base score, and C.Score is Base plus a trace-free cover proxy.
 private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Unit, TTile T,
-	TTile Origin, bool bOwn, bool bHaveObjective, TTile ObjectiveTile, out array<vector> EnemyPos,
+	TTile Origin, bool bOwn, bool bHaveObjective, bool bForceObjective, TTile ObjectiveTile,
+	bool bTarget, TTile TargetTile, int SightTiles, out array<vector> EnemyPos,
 	out array<TTile> SquadTiles, out array<vector> LootPos, out array<int> LootTurns,
 	out PosCandidate C)
 {
@@ -315,15 +473,19 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 		}
 	}
 
-	// Nothing in view: height and the way to the objective decide between equal covers.
+	// Nothing in view: height decides between equal covers.
 	if (!bEnemies)
-	{
 		C.Base += Clamp(T.Z - Origin.Z, 0, 4) * 2;
-		if (bHaveObjective)
-		{
-			Progress = TileDistance(Origin, ObjectiveTile) - TileDistance(T, ObjectiveTile);
-			C.Base += Clamp(Progress, -10, 10) * 2;
-		}
+
+	// The way to the objective. With no enemy in view this is the main term, not a tie break:
+	// progress is the tiles the move takes off the straight tile distance to the nearest marker (not
+	// a walked path, which the game offers no cheap query for), four points a tile, so ground gained
+	// outweighs a cover step (10 a level) and a dash (15). With enemies in view it stays off, as it
+	// always was, unless the caller asked for objective mode (a marker selected on the scanner).
+	if (bHaveObjective && (!bEnemies || bForceObjective))
+	{
+		Progress = TileDistance(Origin, ObjectiveTile) - TileDistance(T, ObjectiveTile);
+		C.Base += Clamp(Progress, -12, 20) * 4;
 	}
 
 	// The proxy for stage one: the tile's best edge, less a step when any visible enemy would flank
@@ -348,6 +510,12 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 		if (bFlankProxy)
 			C.Score -= 10;
 	}
+	// Target mode admission: a tile within the soldier's sight radius of the enemy is likelier to have
+	// the shot than a far one, and the probe cap keeps only the best tiles by this score. Stage one
+	// only: stage two starts from Base again, so the pull never reaches the final rank.
+	if (bTarget && TileDistance(T, TargetTile) <= SightTiles)
+		C.Score += 20;
+
 	C.SortKey = C.Score;
 	return true;
 }
@@ -358,7 +526,8 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 
 private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate C,
 	out array<int> EnemyIDs, out array<TTile> EnemyTiles, out array<vector> EnemyPos,
-	out array<int> EnemyCanCover, out array<float> EnemySightSq, out array<int> EnemySquadsight)
+	out array<int> EnemyCanCover, out array<float> EnemySightSq, out array<int> EnemySquadsight,
+	string TargetName)
 {
 	local X2GameRulesetVisibilityManager VisibilityMgr;
 	local GameRulesCache_VisibilityInfo Info, EmptyInfo;
@@ -453,6 +622,16 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(Worst));
 	else
 		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(C.Edge));
+
+	// Target mode names the enemy the spot is FOR in front of its cover word: "Shot on Trooper,
+	// Full cover".
+	if (TargetName != "")
+	{
+		Detail = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PosShotOn,
+			TargetName);
+		class'X2AccessHelper'.static.AppendComma(Detail, Label);
+		Label = Detail;
+	}
 
 	Detail = "";
 	if (Threats > 0)
