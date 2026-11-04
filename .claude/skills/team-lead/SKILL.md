@@ -37,8 +37,9 @@ different branches, spawns different widgets, and ignores keys it would handle i
 
 ## What you do yourself
 
-- **Read and plan.** The plan, the git log, and the game's original UnrealScript in the SDK's
-  `Development/SrcOrig/XComGame/Classes/`. Short Read/Grep/Bash sessions are fine.
+- **Read and plan.** The plan, the git log, and the game's original UnrealScript in the War of the
+  Chosen SDK's `Development/SrcOrig/XComGame/Classes/` (`steamapps/common/XCOM 2 War of the Chosen SDK`,
+  not the base-game `XCOM 2 SDK`; give agents that exact path). Short Read/Grep/Bash sessions are fine.
 - **Design** anything that needs judgment about what a blind player hears and presses: which pad
   button does what in which layer, how a stop reads, what a refusal says. Put it in the brief: speech
   strings, buttons and keys, the graph structure, and the game function to call.

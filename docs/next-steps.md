@@ -60,7 +60,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
+| [NS-022](#ns-022-tactical-narration-gaps) | fixed-unverified | P3 | Tactical narration gaps |
 | [NS-024](#ns-024-tactical-wording-defects) | fixed-unverified | P3 | Tactical wording defects |
+| [NS-025](#ns-025-hacking-odds-before-commit) | fixed-unverified | P3 | Hacking odds before commit |
 | [NS-029](#ns-029-tactical-legacy-pack-mission-half) | fixed-unverified | P3 | Tactical Legacy Pack mission half |
 | [NS-037](#ns-037-strategy-chains-unexercised-branches) | fixed-unverified | P3 | Strategy chains unexercised branches |
 | [NS-041](#ns-041-photobooth-review-is-unread) | fixed-unverified | P3 | Photobooth review is unread |
@@ -80,9 +82,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
 | [NS-061](#ns-061-right-stick-after-the-pad-wakes) | needs-pad | P3 | Right stick after the pad wakes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
-| [NS-022](#ns-022-tactical-narration-gaps) | open | P3 | Tactical narration gaps |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
-| [NS-025](#ns-025-hacking-odds-before-commit) | open | P3 | Hacking odds before commit |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
@@ -410,13 +410,17 @@ mission spawns a fresh actor.
   attaches under the corpse's name, OK releases the visualizer (a silent stall means it did not attach).
 
 ### NS-022 Tactical narration gaps
-`open` · `P3` · `X2AccessTacticalEvents`
+`fixed-unverified` · `P3` · `X2AccessTacticalEvents`
 
 Not narrated, in rough value order: the reinforcement flare appearing (`ReinforcementSpawnerCreated`;
 the scanner lists it); the "surprised" clause on a reveal (`SurprisedScamperUnitIDs` plus
 `X2Action_RevealAIBegin.SurprisedText`, check the CDO holds the word); the Chosen arriving;
 will/panic thresholds. Panic, shields and evac events are built but unheard. Each is one
 `AddCHEvent`; the cost is judgement about spam. `UnitMoveFinished` is not a base-game event.
+
+Built (round 14, DO): "Reinforcement flare: <offset>." on `ReinforcementSpawnerCreated` (after the
+orientation, countdown > 0); "<SurprisedText>: <roster>." on a reveal; the second panic voice removed
+(the game's toast speaks). Chosen arrival and will thresholds skipped (covered / not drawn).
 
 ### NS-023 Small tactical reports from 2026-11-02
 `open` · `P3` · unknown
@@ -435,12 +439,17 @@ names the unit once ("Ally: Roberto Fernández. High cover east. Your tile"). St
 readout (one full stop, one language).
 
 ### NS-025 Hacking odds before commit
-`open` · `P3` · hacking reader, `XComGameState_Ability.GetUISummary_HackingBreakdown`
+`fixed-unverified` · `P3` · hacking reader, `XComGameState_Ability.GetUISummary_HackingBreakdown`
 
 A spoken form of the mouse-hover-only `UITacticalHUD_HackingTooltip`, so a player can judge a hack
 before spending the action. Three voices can land on the hack outcome (the reveal line, the
 `UIWorldMessageMgr` flyover poll in the tutorial, `X2AccessTacticalEvents`/`X2AccessReplayNarration`);
 check each where it fires.
+
+Round 14 (DO): `GetUISummary_HackingBreakdown` is a stub in the shipped game, so the tooltip draws
+nothing for anyone (parity: nothing to read); the hacking screen already speaks the odds before
+commit. Built: the ability line no longer says "Hit" on a hack (`RollsToHit`). Hear one hack, then
+delete this item.
 
 ### NS-026 Path-marker exact-parity read
 `open` · `P3` · native, `XComPathingPawn` (`concealment-recon.md` §4-§5)
@@ -661,6 +670,9 @@ dialog → `UIChooseClass`; a filled slot raises the stop-training confirmation.
 "locked" plus the unlock tooltip and opens `UIChooseUpgrade`, whose rows read "unavailable" where
 greyed, COMPLETED only when installed, signed power. A debris room still clears. Grep the ring for
 `MISSING DISPLAY INFO` (a staff slot kind the words never covered).
+
+Round 14 verifier D: pad LB / RB do nothing on photo review although the screen hints name them (Tab
+in the Menu layer; LT+RB sends F14 with no claim); the NEXT / PREVIOUS nodes do the same job.
 
 ### NS-043 Avenger HUD and ant farm residual
 `fixed-unverified` · `P3` · Avenger HUD recipe, `avenger.cpp`, resource strip, `recipe_avenger.cpp` (`surfaces/avenger.md`)

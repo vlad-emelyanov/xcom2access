@@ -529,6 +529,8 @@ how it is gated and armed, the endpoint manual and the `just dev-*` verbs are
    is steps 1-2 done from facts; read `SrcOrig` for the *why* (delegates, disabled navigation), not
    to guess layout.
 1. Read the screen's UnrealScript in the SDK's `Development/SrcOrig/XComGame/Classes/` — ground truth
+   (⛔ the WAR OF THE CHOSEN SDK, `steamapps/common/XCOM 2 War of the Chosen SDK`; the plain `XCOM 2 SDK`
+   beside it is the base game and lacks or differs in many classes)
    for what the widgets are, which delegate activation must go through, and what a sighted player can
    actually reach. Watch for controls the game reaches only by mouse (its own keyboard path may be a
    dead end) and for `DisableNavigation()`, which means focus write-back there would be pushing focus
