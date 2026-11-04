@@ -1253,6 +1253,86 @@ function BuildAbilityBarNames()
 	NativeResult = Recs;
 }
 
+// The AvailableAction behind BAR icon Index, by the same walk BuildAbilityBarNames makes: icon k is
+// the k-th ability whose template is not a commander ability. False when Index is out of range or
+// the state cannot be resolved, so a caller never reads an empty struct as an answer.
+private function bool BarActionAt(int Index, out AvailableAction Action,
+	out XComGameState_Ability AbilityState)
+{
+	local UITacticalHUD HUD;
+	local UITacticalHUD_AbilityContainer Bar;
+	local XComGameState_Ability State;
+	local X2AbilityTemplate AbilityTemplate;
+	local int i, Icon;
+
+	HUD = GetTacticalHUD();
+	if (HUD == none || HUD.m_kAbilityHUD == none || Index < 0)
+		return false;
+	Bar = HUD.m_kAbilityHUD;
+
+	for (i = 0; i < Bar.m_arrAbilities.Length; i++)
+	{
+		State = XComGameState_Ability(
+			`XCOMHISTORY.GetGameStateForObjectID(Bar.m_arrAbilities[i].AbilityObjectRef.ObjectID));
+		if (State != none)
+		{
+			AbilityTemplate = State.GetMyTemplate();
+			if (AbilityTemplate != none && AbilityTemplate.bCommanderAbility)
+				continue;
+		}
+		if (Icon == Index)
+		{
+			if (State == none)
+				return false;
+			Action = Bar.m_arrAbilities[i];
+			AbilityState = State;
+			return true;
+		}
+		Icon++;
+	}
+	return false;
+}
+
+// Why bar icon Index cannot be used right now, in the game's own words: the string the info panel
+// and the shot HUD put under the ability name when it is selected but unavailable
+// (UITacticalHUD_InfoPanel.UpdateSelection and UITacticalHUD_ShotHUD, both
+// GetDisplayStringForAvailabilityCode on the action's AvailableCode). Asked at announce time by the
+// HUD graph's ability stop, since an action point spent or a cooldown ticking changes the code
+// without changing the bar. Empty when the ability is available or the game has no string for the
+// code; native then keeps its plain unavailable word. The code itself is an FName and is never
+// handed back.
+function DescribeBarAbilityReason(int Index)
+{
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+
+	NativeResult = "";
+	if (!BarActionAt(Index, Action, AbilityState))
+		return;
+	if (Action.AvailableCode == 'AA_Success')
+		return;
+	NativeResult = class'X2AbilityTemplateManager'.static
+		.GetDisplayStringForAvailabilityCode(Action.AvailableCode);
+}
+
+// What bar icon Index does, as the ability tooltip shows it (UITacticalHUD_AbilityTooltip
+// RefreshData: GetUISummary_Ability, whose Description is the long description expanded for this
+// ability and unit, else the help text, and a launched or thrown grenade its own help text; then
+// the tooltip runs it through ExpandString). The tooltip passes no unit, and neither does this.
+// War of the Chosen abilities take the same path. Empty only when the icon cannot be resolved.
+function DescribeBarAbilityHelp(int Index)
+{
+	local AvailableAction Action;
+	local XComGameState_Ability AbilityState;
+	local UISummary_Ability Summary;
+
+	NativeResult = "";
+	if (!BarActionAt(Index, Action, AbilityState))
+		return;
+	Summary = AbilityState.GetUISummary_Ability();
+	NativeResult = `XEXPAND.ExpandString(Summary.Description);
+}
+
 // Enter on a head: the strip's own click. FXS_L_MOUSE_UP on an icon is SelectEnemyByIndex —
 // DirectTargetObject (the selected ability if one is up, else the unit's default attack, raising
 // the shot HUD on that target), the flag extension for the targeted unit, and the select sound —

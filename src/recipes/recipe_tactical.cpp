@@ -108,6 +108,20 @@ std::vector<std::string> AbilityNamesFromCompanion(const GameUI::AbilityBarView&
     return names;
 }
 
+// One companion call for a single bar icon, a string answer. Game thread only (called from a focus
+// readout or a key handler, both drained on the game tick). Empty when the companion is missing
+// or has no answer; CallCompanion logs the miss, so a failure is never silent in the log.
+std::string BarAbilityWords(const char* funcName, int index)
+{
+    struct {
+        int32_t Index;
+    } params{index};
+    std::string result;
+    if (!GameUI::CallCompanion("X2AccessTacticalReader", funcName, &params, &result))
+        return std::string();
+    return GameUI::CleanText(result);
+}
+
 std::unique_ptr<GraphRender> BuildTacticalHud()
 {
     GameUI::AbilityBarView bar = GameUI::ReadAbilityBar(gScreen);
@@ -222,12 +236,33 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                 vt.Announcements.back().Kind = AnnouncementKinds::Value;
             }
 
+            // Space (pad Y): what the ability does. The game shows it in the ability tooltip on
+            // hover (UITacticalHUD_AbilityTooltip, GetUISummary_Ability description, expanded), so
+            // it stays behind the tooltip key rather than in every focus readout. Asked when the
+            // key is pressed, not at build: the numbers it expands can change with the unit.
+            // Silent only if the companion is missing, which CallCompanion has already logged.
+            {
+                const int tipIndex = static_cast<int>(i);
+                vt.OnTooltip = [tipIndex]() {
+                    const std::string help = BarAbilityWords("DescribeBarAbilityHelp", tipIndex);
+                    if (!help.empty())
+                        TTS::Speak(help);
+                };
+            }
+
             if (!e.available) {
                 // The WHY is an FName code (AA_CannotAfford_ActionPoints …) with no localized
-                // form the widgets retain, so the reason waits for the companion vocabulary —
-                // speaking the code would hand a Russian player an internal identifier.
+                // form the widgets retain, so it comes from the companion as the game's own
+                // localized string (the one the info panel shows under a selected, unavailable
+                // ability). Resolved when the node is read out, since an action point spent or a
+                // cooldown ticking changes it without changing the bar. An empty answer leaves
+                // the plain word alone, and the code itself is never spoken.
                 vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
                 vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
+                const int reasonIndex = static_cast<int>(i);
+                vt.Announcements.emplace_back(NodeAnnouncement(
+                    [reasonIndex]() { return BarAbilityWords("DescribeBarAbilityReason", reasonIndex); }));
+                vt.Announcements.back().Kind = AnnouncementKinds::Reason;
             } else {
                 const int index = static_cast<int>(i);
                 vt.OnActivate = [index]() {
