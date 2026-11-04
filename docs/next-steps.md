@@ -70,7 +70,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-047](#ns-047-campaign-endings-and-the-memorial) | fixed-unverified | P3 | Campaign endings and the memorial |
 | [NS-050](#ns-050-save-screen-and-text-entry) | fixed-unverified | P3 | Save screen and text entry |
 | [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | fixed-unverified | P3 | Legacy listeners join with a bare full stop |
-| [NS-052](#ns-052-dialog-recipe-caches-the-newest-box) | fixed-unverified | P3 | Dialog recipe caches the newest box |
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
@@ -185,8 +184,9 @@ reachable on the pad and keyboard on both surfaces, and make the help pages say 
 works somewhere, the gap is discoverability: say it in the node hint or the help.
 
 Built (b67e9b0): Space / pad Y on a HUD ability node and on a promotion rank row reads the
-description. Heard 2026-11-04: pad Y on Fire Weapon, Hunker Down, Frag Grenade in the HUD layer. Still
-unheard: a War of the Chosen ability, and a promotion rank row.
+description. Heard 2026-11-04: pad Y on Fire Weapon, Hunker Down, Frag Grenade in the HUD layer, and
+on promotion rank rows (learned and available rows read their abilities, a locked row stays silent).
+Still unheard: a War of the Chosen ability in the HUD layer.
 
 ### NS-006 Single-press move when the preview has no warning
 `fixed-unverified` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
@@ -496,7 +496,7 @@ batch DD, `X2AccessGeoScanner.DescribePinTooltip`; region pins have no tooltip a
   a harness limit from a real gap. A on another row while staffed says the staff and cost slots were
   cleared (not tried).
 - Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
-- Alerts: no colour hex, no gamepad icon tokens ("CIcon"), no stale words from a recycled cache index.
+- Alerts: research report and notification alerts read clean on 2026-11-04 (no hex, no icon tokens); a recycled cache index is still unseen.
 - A line break inside game text is a phrase boundary, not a bare space.
 
 ### NS-031 Round 10 strategy residual
@@ -625,11 +625,9 @@ Heard 2026-11-04 in controller mode: Build Facilities (log `ant farm active`, ev
 room, A on an excavation slot opens its dialog, B leaves), recruit ("Recruited: <name>", list one
 shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sharpshooter Squaddie
 "Squadsight, learned"), B from the Geoscape back to the Avenger speaks "Bridge. top middle". Open:
-1. Soldier switch: fixed and heard on the pad in round 13 batch DD (the bumpers act on the PRESS
-   phase; `SendRowCommand` now sends them on press, speech from a tick watch) on the armory menu,
-   loadout, weapon upgrades, customize, bonds and promotion. Unheard: a real keyboard E / Q (only
-   a `/call` stood in), mouse mode, and that RB / LB section changes on other bumper screens still
-   work now that every bumper row command goes on press.
+1. Soldier switch: heard on the pad and on a real keyboard E / Q (round 13), and RB / LB change one
+   section per press on armory, research, options and room screens. Unheard: mouse mode. Low defect
+   seen: a fourth armory section speaks `AP: ??` (also once on LT+RB, before the new soldier).
 2. A or Enter on an EMPTY facility slot opens Choose Facility: no slot was excavated in Save 27 and
    no engineer was free. Also the grid's own X, and recruit with too few supplies (only the game's
    dialog speaks; Russian `Новобранец нанят: <name>`).
@@ -750,16 +748,9 @@ voices a doubled terminator. Fix each listener when it is retired for a recipe; 
 has no recipe queued, so fix it on its own.
 
 Built (257c7ee): all four join with `AppendPart`; Difficulty's English " selected" is the `Selected`
-word. Hear a colon-ended label on each screen and the geoscape category step.
-
-### NS-052 Dialog recipe caches the newest box
-`fixed-unverified` · `P3` · dialog recipe
-
-It attaches wherever a `UIDialogueBox` shows (deliberate) and caches the newest box, which a
-presentation-layer change could leave stale. Switch to a screen-stack walk (the box IS pushed).
-
-Built (257c7ee): `GameUI::FindDialogScreen` walks the stack top first; the object scan is the
-fallback. Hear the Ironman and tutorial confirm dialogs attach and read.
+word. Heard 2026-11-04: the geoscape category step and the Change Difficulty screen read clean.
+Still unheard: narrative content and key bindings (Options > Interface > Edit keyboard bindings is
+`unavailable` in controller mode, so mouse mode only).
 
 ### NS-053 Pause menu mod rows
 `fixed-unverified` · `P3` · `ActivatePauseMenuItem`
@@ -863,8 +854,10 @@ and live-part changes all map onto `Focus`. Four boot lines in `dllmain.cpp` / `
 queue: it fires only on the tactical layer's falling edge.
 
 Swapped in round 13 (batches DE and DI): `menu_navigator.cpp` and every recipe TU now speak through the
-Narrator (moves and landings `Focus`, on-demand reads `Aid`). Listen for: fast arrowing must not pile
-up stale rows; tooltip and Space reads still speak. A line queued in the frame before a pad press's
+Narrator (moves and landings `Focus`, on-demand reads `Aid`). Round 13 run C: Y reads still speak, and
+a burst of 8 to 12 presses at 25-40 ms puts every row in the ring, the last landing about 1 s after the
+burst (armory soldier list, research list). Unheard: whether the audio drops the stale rows (the ring
+cannot show it). A line queued in the frame before a pad press's
 `TTS::Silence()` now speaks after it (under a frame; accepted).
 
 ## Tooling, process and distribution
