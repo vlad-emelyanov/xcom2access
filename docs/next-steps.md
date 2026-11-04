@@ -34,6 +34,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
+| [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
+| [NS-007](#ns-007-compact-relative-positions) | fixed-unverified | P2 | Compact relative positions |
 | [NS-009](#ns-009-firefight-speech-edge-cases) | fixed-unverified | P2 | Firefight speech edge cases |
 | [NS-010](#ns-010-mission-narration-first-pass) | fixed-unverified | P2 | Mission narration first pass |
 | [NS-011](#ns-011-pod-reveal-and-reinforcement-drop-edge-cases) | fixed-unverified | P2 | Pod reveal and reinforcement drop edge cases |
@@ -51,8 +53,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | open | P2 | One go-there button with shooting spots |
-| [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | open | P2 | Single-press move when the preview has no warning |
-| [NS-007](#ns-007-compact-relative-positions) | open | P2 | Compact relative positions |
 | [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | open | P2 | Evac and the Skyranger call on the pad |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -173,7 +173,7 @@ Built (b67e9b0): Space / pad Y on a HUD ability node and on a promotion rank row
 description. Hear both, a War of the Chosen ability included.
 
 ### NS-006 Single-press move when the preview has no warning
-`open` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
+`fixed-unverified` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
 
 User playtest 2026-11-03. Two presses of A to move is by design: the first press previews the move
 (tiles, dash, path risks such as "breaks concealment", cover at the end, seen-by count), the second
@@ -190,8 +190,13 @@ commits through the same path and guards as today's second press (`CursorMoveTo`
 `BuildMovePreview`, PendingMoveUnitID / PendingRaiseCount). Same behaviour for Backspace in
 mouse/keyboard mode; help pages, `input-map.md` and `surfaces/tactical.md` to follow.
 
+Built (merge after 22fd610): one press moves when nothing warns ("4 tiles, Full cover east. Moving.");
+a warning leads and keeps the confirm ("Dash, No cover, 9 tiles, Press again to move"). Overwatch and
+reaction-fire markers are native-only and not in the list (NS-026). Hear each warning and a planted
+Positions spot.
+
 ### NS-007 Compact relative positions
-`open` · `P2` · `X2AccessTileReader.OffsetWords` and its callers
+`fixed-unverified` · `P2` · `X2AccessTileReader.OffsetWords` and its callers
 
 User playtest 2026-11-03. Offsets are too verbose today: "14 tiles, 3 north, 6 west, 8 down" or
 "2 north, 1 west, 3 up". Wanted: one distance, then one direction — "7 tiles west, down", "3 tiles
@@ -205,6 +210,10 @@ the enemy strip and aim lines in `X2AccessTacticalReader`, `X2AccessTacticalEven
 preview's "4 tiles" is the walk length, not an offset, and stays. Check native (`src/free_aim.cpp`,
 `src/tile_reader.cpp`) for its own offset text. A first agent pass was started and stopped on the
 user's request; nothing from it was merged.
+
+Built (same merge): "7 tiles north-west, 2 floors down"; storeys are Round(|dz| / 4), a bare
+"up" / "down" under half a storey. Hear the scanner, enemy strip, aim and sighting lines, both
+languages, and the diagonal sectors.
 
 ### NS-008 Hacking on the pad
 `fixed-unverified` · `P1` · `hacking_screen.cpp`, Hack pad layer (`input-map.md`), round 8 batch X

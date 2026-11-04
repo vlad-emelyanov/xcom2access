@@ -441,9 +441,9 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
 
             // The strip's marks and the flag's facts, in the order a sighted eye takes them:
             // what it is, the number on it, how exposed it is, how hurt, then the badges, then
-            // the aid last, labelled by its own words ("7 tiles, 3 north, 2 east").
+            // the aid last, labelled by its own words ("7 tiles north-east, 1 floor up").
             const std::string value = JoinParts(rec,
-                {"team", "hit", "cover", "health", "sight", "bonus", "penalty", "dist", "bearing"});
+                {"team", "hit", "cover", "health", "sight", "bonus", "penalty", "bearing"});
             if (!value.empty()) {
                 vt.Announcements.emplace_back(NodeAnnouncement::Static(value));
                 vt.Announcements.back().Kind = AnnouncementKinds::Value;

@@ -60,7 +60,8 @@ Where a direction has to be DECLINED rather than inserted (cover: "с север
 direction — `FullCoverNorth` … `HalfCoverWest` — rather than a template over a compass word.
 The Russian phrases use the game's "Высокое укрытие" / "Низкое укрытие" terminology from
 `XLocalizedData.TargetHighCover` / `TargetLowCover`; the target readout reads those fields directly.
-Bearings (`OffsetNorth` = "<N> north") are templates because the number is the variable part.
+Bearings (`OffsetBearing` = "<N> tiles <direction>", the eight `Compass*` words, `Floors*` and the
+bare `OffsetUpBare` / `OffsetDownBare`) are templates because the number is the variable part.
 
 ## Plurals: the rule vanilla does not have
 
