@@ -56,7 +56,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
-| [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | open | P2 | Narrator adoption in the menu navigator |
+| [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -819,12 +819,18 @@ emergency speech is only "Screen", "Section" or "button". The missing-companion 
 through `Object.Localize` even when the script package fails.
 
 ### NS-064 Narrator adoption in the menu navigator
-`open` · `P2` · `menu_navigator.cpp`, `src/recipes/` (audit 7 item 8)
+`fixed-unverified` · `P2` · `menu_navigator.cpp`, `src/recipes/` (audit 7 item 8)
 
 The navigator and recipe TUs still call `TTS` directly. A plain swap: keypress moves, differ landings
 and live-part changes all map onto `Focus`. Four boot lines in `dllmain.cpp` / `Hooks::Init` stay on
 `TTS` on purpose (init thread, before any producer). Do not rely on `TacticalHUD::OnTick` dropping the
 queue: it fires only on the tactical layer's falling edge.
+
+Swapped (merge after 43d0a49): `menu_navigator.cpp` and every recipe TU except `recipe_strategy.cpp`
+(about 25 calls left: tooltip lambdas to `Aid`, covert-op and policy-card lines to `Focus`), and
+`avenger.cpp` / `game_ui_strategy.*`, which were out of scope that round. Listen for: fast arrowing
+must not pile up stale rows; tooltip and Space reads still speak. A line queued in the frame before a
+pad press's `TTS::Silence()` now speaks after it (under a frame; accepted).
 
 ## Tooling, process and distribution
 
