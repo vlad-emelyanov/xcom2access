@@ -51,12 +51,12 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-042](#ns-042-staffing-built-facilities-and-the-upgrade-screen) | fixed-unverified | P2 | Staffing built facilities and the upgrade screen |
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
+| [NS-081](#ns-081-squad-select-lists-one-soldier-twice) | fixed-unverified | P2 | Squad select lists one soldier twice |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
-| [NS-081](#ns-081-squad-select-lists-one-soldier-twice) | open | P2 | Squad select lists one soldier twice |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -77,6 +77,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | fixed-unverified | P3 | Class-earned popup reads only its title |
+| [NS-082](#ns-082-small-tactical-reports-from-the-round-14-journey) | fixed-unverified | P3 | Small tactical reports from the round 14 journey |
+| [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
 | [NS-061](#ns-061-right-stick-after-the-pad-wakes) | needs-pad | P3 | Right stick after the pad wakes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
@@ -93,8 +95,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-078](#ns-078-armory-reads-ap-) | open | P3 | Armory reads "AP: ??" |
-| [NS-082](#ns-082-small-tactical-reports-from-the-round-14-journey) | open | P3 | Small tactical reports from the round 14 journey |
-| [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | open | P3 | GOps WARNING row launches with no line |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -109,12 +109,14 @@ differ. Doc paths below are relative to `docs/`.
 ## Tactical
 
 ### NS-082 Small tactical reports from the round 14 journey
-`open` · `P3` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `recipe_tactical.cpp`
+`fixed-unverified` · `P3` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessMissionPoll`
 
-Journey 2026-11-04: "Panicked, Panicked" doubled on civilians; the scanner's category order changes
-after each soldier switch, so a category moves under the player; HUD layer A on a no-target ability
-(Reload) now says "Press A again to use" (the game itself takes two presses); the turn
-start sometimes omits the soldier line; a go-there on a Squad entry with no marker says only the name.
+Journey 2026-11-04, built in round 14 (DN, DM). Hear each:
+- "Panicked" once on a panicked civilian (`StatusWords` skips a penalty already named; cause guessed).
+- The Squad ring keeps ObjectID order across E/Q (the ring was nearest-first from the active soldier).
+- The soldier line after the turn-start brief (`X2AccessMissionPoll.bReselectPending`).
+- Go-there on a Squad entry on your own tile says "Your tile".
+- HUD layer A on a no-target ability: "Press A again to use" (the game takes two presses; DM heard it).
 
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
@@ -488,15 +490,21 @@ online daily squad select, the timer colours, the never-pushed medal description
 ## Strategy and Geoscape
 
 ### NS-083 GOps WARNING row launches with no line
-`open` · `P3` · mission blade recipe
+`fixed-unverified` · `P3` · mission blade recipe
 
 Journey 2026-11-04: A on the GOps card's WARNING row went to squad select with no line first.
 
+Built (round 14, DN): the Chosen and retaliation warning rows add "A presses, <launch label>" in
+controller mode. Hear it on a GOps card with a warning.
+
 ### NS-081 Squad select lists one soldier twice
-`open` · `P2` · `X2AccessSquadReader`, squad select recipe
+`fixed-unverified` · `P2` · `X2AccessSquadReader`, squad select recipe
 
 Journey 2026-11-04: squad select read "Corporal, Pan, Specialist" at slots 3 and 6, with four
 soldiers in the squad.
+
+Built (round 14, DN): hidden spare cards are skipped (companion and native). Hear: no duplicate
+soldier, "N of M" counts visible cards.
 
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
