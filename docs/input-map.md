@@ -38,6 +38,17 @@ game's own close key. While focused the navigator's generic set applies (arrows,
 between stops, Enter, Space, Home/End). `E` / `Q` are NOT claimed in either mode: a soldier
 switch made while the graph is focused is the game's own, and the selection poll narrates it.
 
+**Space (pad Y, which arrives as Space in the Hud layer) is the details key, and two surfaces use
+it for an ability's description.** On a HUD-layer ability node it speaks what the ability does, the
+text the ability tooltip shows on hover (`X2AccessTacticalReader.DescribeBarAbilityHelp`:
+`GetUISummary_Ability` description, expanded; War of the Chosen abilities take the same path). On
+the promotion screen it speaks the description of the focused ability cell, or, on a rank row, the
+descriptions of the unlocked abilities that row shows, each under its name; a locked rank's
+placeholder is never read as a description. No new key: the existing Space claim
+(`menu: tooltip`) already covers both, and the help pages (`HelpHud2`, `HelpPadHud2`,
+`HelpMenu2`, `HelpPadMenu2`) now say so. An UNAVAILABLE ability's reason is spoken in its focus
+readout, not behind Space.
+
 **UE3 matches modifiers LENIENTLY.** A `KeyBind`'s `Control`/`Shift`/`Alt` are modifiers the chord
 REQUIRES; modifiers the player merely happens to hold are NOT checked.
 `bIgnoreCtrl`/`bIgnoreShift`/`bIgnoreAlt` are the opt-in SUPPRESSORS — `Input.uc`: *"if true, the bind

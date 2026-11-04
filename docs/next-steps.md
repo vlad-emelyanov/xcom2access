@@ -32,12 +32,15 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
+| [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
+| [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
 | [NS-009](#ns-009-firefight-speech-edge-cases) | fixed-unverified | P2 | Firefight speech edge cases |
 | [NS-010](#ns-010-mission-narration-first-pass) | fixed-unverified | P2 | Mission narration first pass |
 | [NS-011](#ns-011-pod-reveal-and-reinforcement-drop-edge-cases) | fixed-unverified | P2 | Pod reveal and reinforcement drop edge cases |
 | [NS-012](#ns-012-path-hazards-and-sightings-edge-cases) | fixed-unverified | P2 | Path hazards and sightings edge cases |
 | [NS-014](#ns-014-targets-stop-and-the-commands-chosen-gate) | fixed-unverified | P2 | Targets stop and the Commands Chosen gate |
 | [NS-015](#ns-015-chosen-reveal-and-screens-inside-a-cutscene) | fixed-unverified | P2 | Chosen reveal and screens inside a cutscene |
+| [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | fixed-unverified | P2 | Spoken reason on an unavailable ability |
 | [NS-031](#ns-031-round-10-strategy-residual) | fixed-unverified | P2 | Round 10 strategy residual |
 | [NS-032](#ns-032-round-8-strategy-residual) | fixed-unverified | P2 | Round 8 strategy residual |
 | [NS-033](#ns-033-geoscape-clock-kinds-and-locks-in-mouse-mode) | fixed-unverified | P2 | Geoscape clock, kinds and locks in mouse mode |
@@ -47,12 +50,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | open | P2 | One go-there button with shooting spots |
-| [NS-004](#ns-004-flank-state-on-soldier-switch) | open | P2 | Flank state on soldier switch |
-| [NS-005](#ns-005-ability-and-promotion-descriptions) | open | P2 | Ability and promotion descriptions |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | open | P2 | Single-press move when the preview has no warning |
 | [NS-007](#ns-007-compact-relative-positions) | open | P2 | Compact relative positions |
 | [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | open | P2 | Evac and the Skyranger call on the pad |
-| [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | open | P2 | Spoken reason on an unavailable ability |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
@@ -92,12 +92,11 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
+| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | open | P3 | Class-earned popup reads only its title |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
-| [NS-065](#ns-065-worktree-setup-script) | open | process | Worktree setup script |
 | [NS-067](#ns-067-curated-save-library) | open | process | Curated save library |
-| [NS-068](#ns-068-xctl-pad-argument-parsing) | open | process | xctl pad argument parsing |
 | [NS-069](#ns-069-dev-server-resets-connections) | open | process | Dev server resets connections |
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
@@ -148,7 +147,7 @@ view; a stronger "toward the objective" weight belongs in the same rework. Fog r
 visible enemies only.
 
 ### NS-004 Flank state on soldier switch
-`open` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover`
+`fixed-unverified` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover` (merged b67e9b0)
 
 User playtest 2026-11-03. When LB/RB (or Tab/E/Q) switches soldiers, the line should say whether
 that soldier is currently flanked (by a visible enemy) — the same fact the game draws as the
@@ -156,8 +155,11 @@ red/yellow shield on the unit flag. Today the switch reads name, health and acti
 (`X2AccessUnitReader` selection line). Use the tile reader's flank test (`DoesFlankCover`, as the
 move preview's "flanked" does) against visible enemies only.
 
+Built (b67e9b0) with `IsFlanked(, true)`, the flag's own test: it counts flankers the SOLDIER sees,
+so a flanker only a squadmate sees stays silent (a subset of the flag; check against the shield).
+
 ### NS-005 Ability and promotion descriptions
-`open` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
+`fixed-unverified` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
 
 User playtest 2026-11-03. The user could not find how to hear what an ability does — e.g. a War of
 the Chosen ability such as Vengeance/Revenge on the tactical ability bar — nor the description of a
@@ -166,6 +168,9 @@ parity: the text is on screen). Check what the HUD layer's ability nodes and the
 already expose (pad Y / Space reads "details" on menu screens, `HelpPadMenu2`), make the description
 reachable on the pad and keyboard on both surfaces, and make the help pages say how. If it already
 works somewhere, the gap is discoverability: say it in the node hint or the help.
+
+Built (b67e9b0): Space / pad Y on a HUD ability node and on a promotion rank row reads the
+description. Hear both, a War of the Chosen ability included.
 
 ### NS-006 Single-press move when the preview has no warning
 `open` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
@@ -176,7 +181,7 @@ commits — the blind stand-in for a sighted player hovering the path, and a gua
 accidental move that breaks concealment or spends the turn.
 **Decided by the user: single press when the preview has no warnings.** Keep the two-press confirm
 whenever a warning applies, and speak the warning first so the player knows why it asks. Proposed
-warning list (confirm with the user before building; dash is the one judgement call): the path
+warning list (the user confirmed 2026-11-04, a dash included): the path
 breaks concealment or is seen while concealed; any path risk or hazard the preview reports (noise,
 overwatch / reaction-fire markers, fire, acid); the destination has no cover; the destination is
 flanked by a visible enemy; the move is a dash (spends the turn); the clamped "Out of range, nearest
@@ -193,9 +198,8 @@ User playtest 2026-11-03. Offsets are too verbose today: "14 tiles, 3 north, 6 w
 north-west, up", "2 tiles south, down". Proposed design: distance = straight-line horizontal
 distance, Round(Sqrt(dx² + dy²)), at least 1 when there is any horizontal offset; direction = 8-way
 compass from the north/east components (45-degree sectors, keeping `OffsetWords`' NORTH_DX
-calibration); height = just "up" / "down", no number (the user's examples carry none; ask whether a
-floor count such as "2 floors down" is wanted). The one composer is `OffsetWords`, but several
-callers prepend their own separate tile count (object scanner `FormatMarker`, the Positions entries,
+calibration); height = a floor count, "2 floors down", "1 floor up" (the user chose this on 2026-11-04 over a
+bare "up" / "down"). The one composer is `OffsetWords`, but several callers prepend their own separate tile count (object scanner `FormatMarker`, the Positions entries,
 the enemy strip and aim lines in `X2AccessTacticalReader`, `X2AccessTacticalEvents` ~2341, the
 "Nearest" refusal, the grenade "lands ..." line); each must say the distance once. The move
 preview's "4 tiles" is the walk length, not an offset, and stays. Check native (`src/free_aim.cpp`,
@@ -293,10 +297,12 @@ does not attach during the cutscene; Escape mid-cinematic opens a readable pause
 disabled by a Dark Event (`bIgnoreWeaknesses`) get no words: a parity gap, not a defect.
 
 ### NS-016 Spoken reason on an unavailable ability
-`open` · `P2` · `recipe_tactical.cpp`, `AvailableCode`
+`fixed-unverified` · `P2` · `recipe_tactical.cpp`, `AvailableCode`
 
 The HUD ability stop says unavailable without the reason. `AvailableCode` needs companion vocabulary;
 the FName must never be spoken raw.
+
+Built (b67e9b0): the stop adds `GetDisplayStringForAvailabilityCode`. Hear one unavailable ability.
 
 ### NS-017 Tile cursor first passes
 `fixed-unverified` · `P3` · `X2AccessTileReader`, `X2AccessCamera_TileFollow.uc` (`surfaces/tactical.md`, tile cursor)
@@ -572,6 +578,13 @@ mouse-only info button has no node (low value: each sitrep is read inline).
 status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walking pawns: an aid,
 label it as one).
 
+### NS-076 Class-earned popup reads only its title
+`open` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
+
+Round 13 verifier, controller mode: the class-earned popup speaks only "SOLDIER PROMOTED, 1 of 7"
+when it opens; the soldier's name, new class and ability are reachable only by arrowing through
+its lines. The opening line should carry the name and class, as other alerts lead with their body.
+
 ## Avenger and Armory
 
 ### NS-040 Round 12 Avenger and Armory fixes
@@ -815,12 +828,6 @@ queue: it fires only on the tactical layer's falling edge.
 
 ## Tooling, process and distribution
 
-### NS-065 Worktree setup script
-`open` · `process` · `tools/worktree-setup.ps1` (new)
-
-From the 2026-11-03 retrospective. One command that inits the three submodules a worktree needs
-(`deps/prism`, `deps/minhook`, `deps/CodeRed-Generator`), points the build at the main tree's
-`generated_sdk/X2SDK` and configures `build/`. Then the team-lead brief just says "run it".
 
 ### NS-066 Tactical regress scenario
 `blocked` · `process` · `tools/regress.ps1`
@@ -838,11 +845,6 @@ a month-end report, a covert action available with eligible soldiers, Resistance
 progress dialog, Build Facilities with an empty slot, a promotion pending. Lets a verifier reach each
 screen in minutes instead of playing the campaign to it.
 
-### NS-068 xctl pad argument parsing
-`open` · `process` · `tools/xctl.ps1`
-
-From the 2026-11-03 retrospective. Accept PowerShell array arguments (`pad "LT+B",A`) or say so in its
-usage line.
 
 ### NS-069 Dev server resets connections
 `open` · `process` · `dev_server.cpp` (`dev-harness.md`, `/exec`)
