@@ -666,6 +666,25 @@ bool ActivatePauseMenuItem(void* screen, int index)
 
 void* FindDialogScreen()
 {
+    // The box IS a stack entry (AddDialog pushes it once per class), so the stack is the
+    // authority: walk it top first and take the topmost box that is showing something. Nothing is
+    // cached, so a presentation-layer change cannot leave a stale instance answering. The scan
+    // behind FindScreen is the fallback only while the stack holds no live box at all (the window
+    // during a world change, while the stack is being rebuilt).
+    void* screens[kMaxStackScreens] = {};
+    const int count = WalkStackRaw(screens, kMaxStackScreens);
+    bool boxOnStack = false;
+    for (int i = 0; i < count; i++) {
+        if (!screens[i] || !StackEntryLiveRaw(screens[i]))
+            continue;
+        if (!ObjectClassNamedRaw(screens[i], "UIDialogueBox", ClassMatch::Derived))
+            continue;
+        boxOnStack = true;
+        if (DialogShowing(screens[i]))
+            return screens[i];
+    }
+    if (boxOnStack)
+        return nullptr;
     void* box = FindScreen(kScrDialog);
     return DialogShowing(box) ? box : nullptr;
 }
