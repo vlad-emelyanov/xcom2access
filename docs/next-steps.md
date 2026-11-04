@@ -47,6 +47,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-035](#ns-035-dark-events-board-residual) | fixed-unverified | P2 | Dark Events board residual |
 | [NS-042](#ns-042-staffing-built-facilities-and-the-upgrade-screen) | fixed-unverified | P2 | Staffing built facilities and the upgrade screen |
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
+| [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | open | P2 | One go-there button with shooting spots |
@@ -56,7 +57,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
-| [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
