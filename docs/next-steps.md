@@ -31,6 +31,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
+| [NS-084](#ns-084-mission-objective-missing-from-the-scanner-markers) | open | P1 | Mission objective missing from the scanner Markers |
+| [NS-085](#ns-085-tutorial-box-modal-is-silent-and-swallows-the-pad) | open | P1 | Tutorial box modal is silent and swallows the pad |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -56,6 +58,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
+| [NS-086](#ns-086-out-of-ammo-and-fire-availability) | open | P2 | Out of ammo and fire availability |
+| [NS-089](#ns-089-difficulty-page-and-save-name-entry) | open | P2 | Difficulty page and save name entry |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -76,8 +80,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
-| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | fixed-unverified | P3 | Class-earned popup reads only its title |
-| [NS-082](#ns-082-small-tactical-reports-from-the-round-14-journey) | fixed-unverified | P3 | Small tactical reports from the round 14 journey |
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
 | [NS-061](#ns-061-right-stick-after-the-pad-wakes) | needs-pad | P3 | Right stick after the pad wakes |
@@ -92,6 +94,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
+| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | open | P3 | Class-earned popup reads only its title |
+| [NS-087](#ns-087-small-tactical-reports-from-journey-14) | open | P3 | Small tactical reports from journey 14 |
+| [NS-088](#ns-088-small-strategy-reports-from-journey-14) | open | P3 | Small strategy reports from journey 14 |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -105,13 +110,6 @@ differ. Doc paths below are relative to `docs/`.
 
 ## Tactical
 
-### NS-082 Small tactical reports from the round 14 journey
-`fixed-unverified` · `P3` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessMissionPoll`
-
-Heard 2026-11-04 (round 14 verifier, Campaign 5 Gatecrasher): Squad ring order stable across E, the
-soldier line after the turn-start brief, "Your tile" on go-there. Still unheard:
-- "Panicked" once on a panicked civilian (`StatusWords` skips a penalty already named; cause guessed).
-- HUD layer A on a no-target ability: "Press A again to use" (the game takes two presses; DM heard it).
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
 
@@ -123,8 +121,8 @@ marker named "Plant X4". Still unheard:
 - Frozen scanner order: a cycle keeps its starting order, so free aim reaches every enemy.
 - Shot punctuation with several victims (semicolons) and "Blocked, lands" on its own line.
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
-- Loot: "Loot available for pickup, expires in N turns"; the auto-loot toast adds "Collected
-  automatically, nothing to pick up."
+- Loot toast: "Collected automatically, nothing to pick up." (the "Loot available" line was heard
+  in journey 14).
 - All of it in mouse mode.
 
 ### NS-002 Positions ring weights
@@ -420,7 +418,9 @@ will/panic thresholds. Panic, shields and evac events are built but unheard. Eac
 
 Built (round 14, DO): "Reinforcement flare: <offset>." on `ReinforcementSpawnerCreated` (after the
 orientation, countdown > 0); "<SurprisedText>: <roster>." on a reveal; the second panic voice removed
-(the game's toast speaks). Chosen arrival and will thresholds skipped (covered / not drawn).
+(the game's toast speaks). Chosen arrival and will thresholds skipped (covered / not drawn). Journey 14 heard the flare line
+("Reinforcement flare: 21 tiles west, 1 floor up."). Still unheard: the surprised clause, and no
+second voice on a panic.
 
 ### NS-023 Small tactical reports from 2026-11-02
 `open` · `P3` · unknown
@@ -489,6 +489,40 @@ stop reads score and challenge countdown); the scoring dialog before turn 1 (`gr
 after the mission the upgrade pick, squad review, medal and end screen attach in turn; a challenge
 loss header and the offline-hidden leaderboard button. Left out on purpose: the leaderboards, the
 online daily squad select, the timer colours, the never-pushed medal descriptions.
+
+### NS-084 Mission objective missing from the scanner Markers
+`open` · `P1` · `X2AccessObjectScanner`
+
+Journey 14, GOps "Destroy Alien Relay" (Cairo): Markers held only "Objective: Open/Close Door, 35
+tiles south-west"; the relay never appeared, the 7-turn timer ran out and the mission failed. Gatecrasher's
+"Plant X4" marker works, so the source differs per objective kind. Probe which state object or
+objective marker the relay uses before fixing.
+
+### NS-085 Tutorial box modal is silent and swallows the pad
+`open` · `P1` · tactical modal recipes
+
+Journey 14: a `UITutorialBox` ("Target Preview") opened at the start of mission 2. Nothing was
+spoken, the navigator was detached, scanner chords and LT+LB did nothing, and only A closed it. `/tutorial`
+held the text. It should read its title and body on open and name A.
+
+### NS-086 Out of ammo and fire availability
+`open` · `P2` · `X2AccessTacticalReader`, HUD layer
+
+Journey 14: an empty weapon is never announced; the Fire row just vanishes and the first row becomes
+"RELOAD". Y on an empty-ammo Reaper was silent. The scanner showed "HIT 88 percent" on an enemy while the
+HUD said "No targets available" (Chatterjee); the scanner odds must agree with what the HUD can
+fire at, or say why not.
+
+### NS-087 Small tactical reports from journey 14
+`open` · `P3` · `X2AccessObjectScanner`, `recipe_tactical.cpp`
+
+- A go-there spot reads "16 tiles" or "4 tiles" in the list but "14" or "7" in the preview (path
+  length vs straight line; say which, or use one).
+- A after a move says "No move available" (heard about six times); stay silent or say why.
+- RB soldier cycle is silent when there is only one soldier who can act.
+- After RB the scanner category resets to Positions, so LT+B sends the soldier to the wrong thing;
+  keep the category across soldier switches.
+- "Done: A; B" mixes semicolons with commas in the brief.
 
 ## Strategy and Geoscape
 
@@ -627,14 +661,25 @@ status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walk
 label it as one).
 
 ### NS-076 Class-earned popup reads only its title
-`fixed-unverified` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
+`open` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
 
 Round 13 verifier, controller mode: the class-earned popup speaks only "SOLDIER PROMOTED, 1 of 7"
 when it opens; the soldier's name, new class and ability are reachable only by arrowing through
 its lines. The opening line should carry the name and class, as other alerts lead with their body.
 
 Built (7827907, `BuildPopup`): with the 7-line shape the first line is "SOLDIER PROMOTED, <RANK>, <Name>,
-<CLASS>, 1 of 4"; Down reads the ability caption, name and description. Hear one promotion.
+<CLASS>, 1 of 4"; Down reads the ability caption, name and description. Journey 14 heard that line on DUp, but
+nothing was spoken on open, twice, and the same for `UIFactionPopup`: popups that open straight after
+a cinematic are silent until the first arrow (the Start press that skips the cinematic may be
+flushing it). Probe the open path before fixing.
+
+### NS-088 Small strategy reports from journey 14
+`open` · `P3` · alert and research recipes
+
+- "Research / SCIENTISTS: 0" after a research choice is unexplained.
+- New-rookie alerts are listed one per soldier (four for four rookies); one line with the count and
+  names would do.
+- A on the last row of a rumor alert flies the Avenger with no line first; name the departure.
 
 ## Avenger and Armory
 
@@ -797,6 +842,12 @@ accepted). Check: title and message; one "Read: …" row per document; Enter ope
 and reads to the end; OK returns to its row; accept all and decline all; the declined-documents
 dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns are not read.
 
+### NS-089 Difficulty page and save name entry
+`open` · `P2` · shell recipes, text entry
+
+Journey 14: the difficulty page never says X confirms (A only checks a row, Start does nothing).
+The save name box types lowercase only, and Backspace is silent while editing.
+
 ## Input and pad
 
 ### NS-057 Mouse-mode run past the shell
@@ -879,7 +930,6 @@ cannot show it). A line queued in the frame before a pad press's
 
 ## Tooling, process and distribution
 
-
 ### NS-077 Worktree deploy inputs
 `open` · `process` · `tools/worktree-setup.ps1`
 
@@ -902,7 +952,6 @@ project and never the user's own saves: a mission start (concealed), mid-combat 
 a month-end report, a covert action available with eligible soldiers, Resistance Orders open, a
 progress dialog, Build Facilities with an empty slot, a promotion pending. Lets a verifier reach each
 screen in minutes instead of playing the campaign to it.
-
 
 ### NS-069 Dev server resets connections
 `open` · `process` · `dev_server.cpp` (`dev-harness.md`, `/exec`)
