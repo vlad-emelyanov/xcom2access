@@ -482,7 +482,8 @@ online daily squad select, the timer colours, the never-pushed medal description
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
 
 Heard 2026-11-04 in controller mode: landing ("Avenger arrived" leads, no stray "Geoscape" on the
-tray attach after the flight). Still unheard, controller mode then mouse mode:
+tray attach after the flight); pad Y on the tray reads the pin tooltip (fixed and heard in round 13
+batch DD, `X2AccessGeoScanner.DescribePinTooltip`; region pins have no tooltip and read the row). Still unheard, controller mode then mouse mode:
 - Rumor INVESTIGATE (and any other held-title flight): no stray "Geoscape" after the arrival alert.
 - Covert actions: "Covert action started" after launch. Pad X (CONFIRM ACTION) did not fire through the
   virtual pad on 2026-11-04 although the engine's filter counted the press and the button was green
@@ -492,9 +493,6 @@ tray attach after the flight). Still unheard, controller mode then mouse mode:
 - Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
 - Alerts: no colour hex, no gamepad icon tokens ("CIcon"), no stale words from a recycled cache index.
 - A line break inside game text is a phrase boundary, not a bare space.
-- Pad Y on the tray reads the pin's tooltip: BROKEN, it re-speaks the row ("Scan site, REAPER HQ: NEW
-  MEXICO, GAIN INTEL") and never the tooltip body the screen shows ("Scanning at this site provides a
-  steady increase in Intel."); silent on a faction row. Keyboard Space stays the game's scan.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -622,12 +620,11 @@ Heard 2026-11-04 in controller mode: Build Facilities (log `ant farm active`, ev
 room, A on an excavation slot opens its dialog, B leaves), recruit ("Recruited: <name>", list one
 shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sharpshooter Squaddie
 "Squadsight, learned"), B from the Geoscape back to the Avenger speaks "Bridge. top middle". Open:
-1. LT+RB / LT+LB soldier switch is BROKEN on the Armory menu and promotion screen: three presses left
-   Sgt. Thanos on Thanos, log `Avenger: soldier cycle 1 left '<same name>'`, nothing spoken. The same
-   screen's bare E DID switch soldier (Thanos to Mathis Jacobs to Donatella Giordano) but SPOKE
-   nothing, so a switch by E is silent too (the promotion screen then spoke only the popup title).
-   Find why the game refuses the direct `OnUnrealCommand(FXS_BUTTON_RBUMPER)` while Tab reaches the
-   same switch. Unheard: the other families (loadout, weapon upgrades, customize, bonds) and mouse mode.
+1. Soldier switch: fixed and heard on the pad in round 13 batch DD (the bumpers act on the PRESS
+   phase; `SendRowCommand` now sends them on press, speech from a tick watch) on the armory menu,
+   loadout, weapon upgrades, customize, bonds and promotion. Unheard: a real keyboard E / Q (only
+   a `/call` stood in), mouse mode, and that RB / LB section changes on other bumper screens still
+   work now that every bumper row command goes on press.
 2. A or Enter on an EMPTY facility slot opens Choose Facility: no slot was excavated in Save 27 and
    no engineer was free. Also the grid's own X, and recruit with too few supplies (only the game's
    dialog speaks; Russian `Новобранец нанят: <name>`).
