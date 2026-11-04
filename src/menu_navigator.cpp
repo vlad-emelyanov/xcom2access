@@ -1109,6 +1109,9 @@ const Recipe* const kRecipes[] = {&kDialogRecipe, &kPopupRecipe,
     // shares a stack with it, so sitting ahead of that too costs nothing).
     &kModConfigRecipe,
     &kSoundtrackRecipe, &kOptionsRecipe, &kDifficultyRecipe, &kSaveLoadRecipe, &kPauseMenuRecipe,
+    // The photo review: pushed over the Avenger room or the photobooth, raising only its delete
+    // confirmation (a dialog, listed first); it shares a stack with none of the screens below.
+    &kPhotoReviewRecipe,
     // The recruit list: pushed over the Armory room, raising only its own dialog (listed first).
     &kRecruitsRecipe,
     // The upgrade picker beside the facility picker: both are pushed over the room or the grid
@@ -1795,6 +1798,11 @@ bool IsAttached()
 bool OwnsInput()
 {
     return gAttached && gFocused;
+}
+
+void NoteLoadCompleting()
+{
+    Recipes::NoteLoadStarted();
 }
 
 bool MenuAttached()

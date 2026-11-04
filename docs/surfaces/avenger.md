@@ -800,6 +800,41 @@ first pass promotes or demotes it.
 - The flag beside a name is spoken as the country's `DisplayName` — the icon's meaning, not its
   path.
 
+## Photo review
+
+`UIPhotoboothReview`, pushed by `XComHQPresentationLayer.PhotoboothReview()` from the Armory's
+View Photos hotlink (`UIAvengerShortcuts.ViewPostersHotlink`) and from the end of a photobooth shot.
+The `photo review` recipe, native only, built 2026-11-04 from the SDK headers, **not yet run live**.
+`UIPhotoboothReview.uc` is NOT in SrcOrig, so the command mapping (A Open, X Favorite, Y Delete,
+LB Previous, RB Next) and the last-photo delete (does the screen pop itself?) are unverified.
+
+- **One stop, six nodes**: `Photo N of M` (a text node), then Previous, Next, Delete, Favorite and
+  Open in the order the game hands their labels to Flash. Arrows and the pad's D-pad walk them,
+  Enter or A activates. Both input modes read the same screen: the pad's A, X, Y and bumpers are
+  hidden from the game in the menu layer, so the pad reaches the verbs through the recipe, not
+  through the screen's own pad cases.
+- ⛔ **No button is ever clicked.** The five `UIButton`s are built with no label (the words go to
+  Flash through `setScreenData`, so the labels are the screen's `m_str*` fields) and in controller
+  mode the screen `Hide()`s all five, which makes `UIButton.Click` refuse silently. Each verb is
+  the screen's own `OnUnrealCommand` case, which runs in either mode and ends in the game's own
+  handler: Open = `FXS_BUTTON_A`, Favorite = X, Delete = Y, Previous = LB, Next = RB (the
+  bumpers on the press phase, see `kCmdBumperLeft`). Delete therefore raises the game's own
+  confirmation (`m_strDeletePhotoTitle` and body), which the dialog recipe reads; nothing deletes
+  without it.
+- **"Photo N of M"** is `Vocab::PhotoReviewPosition` (the game draws only `N/M`, and has no word
+  for the noun). Previous and Next carry the new place as their `StateText`, so the press answers
+  with it. Under two photos both are spoken `disabled` and do nothing, the game's own guard.
+- **The name** is the game's word for the way in, `UIAvengerShortcuts.LabelBarracks_ViewPosters`
+  ("View Photos"): the screen has no title of its own. The button words are the screen's own
+  localized fields, falling back to the class default.
+- ⚠ **Limits.** The favorite mark is drawn into Flash from the game's photo manager and the screen
+  retains neither it nor the image, so Favorite toggles with no spoken state. Open launches Windows
+  Explorer on the photo folder (`Helpers.OpenWindowsExplorerToPhotos`), as it does for a sighted
+  pad player. After a confirmed delete the cursor returns to Delete and the new count is not
+  spoken until the player moves to the first node.
+- Probed above the Recruits recipe and below the dialog and popup recipes; it shares a stack with
+  none of the screens listed after it.
+
 ## Rewards recap
 
 The post-mission council letter (`UIRewardsRecap`) — the tail of the loot → research-available →

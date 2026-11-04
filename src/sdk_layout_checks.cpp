@@ -241,6 +241,10 @@ static_assert(offsetof(AUITLE_LadderModeMenu, m_NarrativeLaddersHeader) == 0x5C0
 static_assert(offsetof(AUITLENarrativeLadder_ListItem, m_LadderData) == 0x3D8, "ladder row state");
 static_assert(offsetof(AUITLENarrativeLadder_ListItem, m_LadderInprogress) == 0x3E4,
     "ladder row in-progress word (bDisabled dword sits at 0x3E0)");
+// hooks.cpp reads ReadSaveGameComplete's bWasSuccessful as bit 0 of the first word: the block is
+// that one bitfield word (kDialogData is a local, not a parameter).
+static_assert(sizeof(AUILoadGame_execReadSaveGameComplete_Params) == 0x4,
+    "UILoadGame.ReadSaveGameComplete params moved: hooks.cpp reads bit 0 of word 0");
 static_assert(offsetof(AUITLE_LadderModeMenu_execOnSelectedChange_Params, ContainerList) == 0x0
         && offsetof(AUITLE_LadderModeMenu_execOnSelectedChange_Params, ItemIndex) == 0x8,
     "ladder menu OnSelectedChange params");
@@ -321,6 +325,21 @@ static_assert(offsetof(AUIFacilitySummary_HeaderButton_execOnMouseEvent_Params, 
     "facility sort header OnMouseEvent");
 static_assert(offsetof(AUIFacilitySummary_ListItem_execOnUnrealCommand_Params, Arg) == 0x4,
     "facility row OnUnrealCommand (SendRowCommand's block)");
+
+// ---- the photo review (UIPhotoboothReview) ----
+static_assert(offsetof(AUIPhotoboothReview, m_strPrevious) == 0x430, "photo review previous label");
+static_assert(offsetof(AUIPhotoboothReview, m_strNext) == 0x440, "photo review next label");
+static_assert(offsetof(AUIPhotoboothReview, m_strDelete) == 0x450, "photo review delete label");
+static_assert(offsetof(AUIPhotoboothReview, m_strFavorite) == 0x460, "photo review favorite label");
+static_assert(offsetof(AUIPhotoboothReview, m_strOpen) == 0x470, "photo review open label");
+static_assert(offsetof(AUIPhotoboothReview, m_CurrentPosterIndex) == 0x4C8,
+    "photo review current photo");
+static_assert(offsetof(AUIPhotoboothReview, m_MaxPosterIndex) == 0x4CC, "photo review photo count");
+// SendRowCommand's block (Cmd, Arg, then the ReturnValue bitfield at 0x8) against the screen's
+// own OnUnrealCommand.
+static_assert(offsetof(AUIPhotoboothReview_execOnUnrealCommand_Params, Cmd) == 0x0
+        && offsetof(AUIPhotoboothReview_execOnUnrealCommand_Params, Arg) == 0x4,
+    "photo review OnUnrealCommand (SendRowCommand's block)");
 
 // ---- the Tactical Legacy Pack's Skirmish Mode menu (UITLE_SkirmishModeMenu) ----
 static_assert(offsetof(AUITLE_SkirmishModeMenu, List) == 0x420, "skirmish list");

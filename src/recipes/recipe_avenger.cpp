@@ -2715,6 +2715,89 @@ std::string RewardsRecapName()
     return name.empty() ? std::string(Vocab::ScreenRewardsRecapFallback) : name;
 }
 
+// ---- the photo review (UIPhotoboothReview: Armory > View Photos) ----
+//
+// One vertical stop: the photo's place in the set, then the five buttons in the order the game
+// hands its labels to Flash (previous, next, delete, favorite, open). The screen has no title of
+// its own, so the name is the game's own word for the way in (UIAvengerShortcuts, "View Photos").
+// ⛔ Every verb is the SCREEN's own pad case through SendScreenCommand, never a button Click: the
+// screen Hide()s all five buttons in controller mode and UIButton.Click refuses a hidden one.
+// Delete therefore raises the game's own confirmation (the dialog recipe reads it). Previous and
+// Next carry the new place as their StateText, so the press answers with "Photo 3 of 7".
+// ⚠ The favorite mark and the photo itself are drawn only into Flash (the game reads the mark
+// from its photo manager, not from the screen), so Favorite toggles without a spoken state.
+
+std::string PhotoPlace(const GameUI::PhotoReviewView& view)
+{
+    return Vocab::Format(Vocab::PhotoReviewPosition, std::to_string(view.current),
+        std::to_string(view.count));
+}
+
+// The screen's own localized word, or the game's class default when the live field is empty.
+std::string PhotoWord(const std::string& live, const char* property)
+{
+    return live.empty() ? Vocab::GameString("UIPhotoboothReview", property, Vocab::RoleButton)
+                        : live;
+}
+
+void AddPhotoButton(GraphBuilder& b, const char* key, std::string label, bool disabled,
+    bool (*verb)(void*), bool answersPlace)
+{
+    NodeVtable vt;
+    vt.Type = &ButtonType();
+    vt.Announcements.emplace_back(NodeAnnouncement::Static(std::move(label)));
+    vt.Announcements.back().Kind = AnnouncementKinds::Label;
+    if (disabled) {
+        // The game greys Previous and Next under two photos and takes them out of navigation.
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
+        vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
+    } else {
+        vt.OnActivate = [verb]() { verb(gScreen); };
+        if (answersPlace) {
+            vt.StateText = []() {
+                const GameUI::PhotoReviewView now = GameUI::ReadPhotoReview(gScreen);
+                return now.valid ? PhotoPlace(now) : std::string();
+            };
+        }
+    }
+    b.AddItem(ControlId::Structural(std::string("photos/") + key), std::move(vt));
+}
+
+std::unique_ptr<GraphRender> BuildPhotoReview()
+{
+    const GameUI::PhotoReviewView view = GameUI::ReadPhotoReview(gScreen);
+    if (!view.valid)
+        return nullptr; // mid-delete or not inited: treated as closed, focus survives
+
+    GraphBuilder b;
+    b.BeginStop("photos");
+    {
+        NodeVtable vt;
+        vt.Type = &TextType();
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(PhotoPlace(view)));
+        vt.Announcements.back().Kind = AnnouncementKinds::Label;
+        vt.StateText = [place = PhotoPlace(view)]() { return place; };
+        b.AddItem(ControlId::Structural("photos/place"), std::move(vt));
+    }
+    const bool single = view.count < 2;
+    AddPhotoButton(b, "previous", PhotoWord(view.previous, "m_strPrevious"), single,
+        GameUI::PhotoReviewPrevious, true);
+    AddPhotoButton(b, "next", PhotoWord(view.next, "m_strNext"), single, GameUI::PhotoReviewNext,
+        true);
+    AddPhotoButton(b, "delete", PhotoWord(view.remove, "m_strDelete"), false,
+        GameUI::PhotoReviewDelete, false);
+    AddPhotoButton(b, "favorite", PhotoWord(view.favorite, "m_strFavorite"), false,
+        GameUI::PhotoReviewFavorite, false);
+    AddPhotoButton(b, "open", PhotoWord(view.open, "m_strOpen"), false, GameUI::PhotoReviewOpen,
+        false);
+    return b.Build();
+}
+
+std::string PhotoReviewName()
+{
+    return Vocab::GameString("UIAvengerShortcuts", "LabelBarracks_ViewPosters");
+}
+
 } // namespace
 
 // ---- the recipes this file defines ----
@@ -2786,6 +2869,12 @@ const Recipe kBlackMarketRecipe{"black market", ProbeFocused<GameUI::FindBlackMa
 const Recipe kBlackMarketSellRecipe{"black market sell",
     ProbeFocused<GameUI::FindBlackMarketSellScreen>, BuildBlackMarketSell, BlackMarketSellName,
     SetBlackMarketSellListIndex};
+
+// The photo review: pushed over the Avenger room or the photobooth it is opened from (the Armory's
+// View Photos hotlink, or the shot that just finished), raising only its delete confirmation, which
+// the dialog recipe above reads. No SetListIndex: no list, and no navigable widget of its own.
+const Recipe kPhotoReviewRecipe{"photo review", ProbeFocused<GameUI::FindPhotoReviewScreen>,
+    BuildPhotoReview, PhotoReviewName};
 
 // The recruit list: pushed over the Armory room it is opened from, and raising only its own
 // not-enough-supplies dialog, which the dialog recipe resolves first.

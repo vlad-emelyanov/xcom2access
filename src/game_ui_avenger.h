@@ -825,4 +825,33 @@ bool RecruitSelected(const RecruitView& view, int index);
 /// XComHQPresentationLayer.UIRewardsRecap() — the same stack. Game thread only.
 void* FindRewardsRecapScreen();
 
+// ---- the photo review (UIPhotoboothReview: Armory > View Photos, and after a photobooth shot) ----
+//
+// Five UIButtons the screen builds in OnInit WITHOUT a label (the words go to Flash through
+// setScreenData), so the labels are the screen's own localized m_str* fields. ⛔ In controller mode
+// the screen Hide()s all five, so a button pointer proves nothing here: the view carries the two
+// counters and the labels and nothing else, and every verb goes through the SCREEN's own
+// OnUnrealCommand (the pad's A / X / Y / LB / RB cases, which the game runs in either input mode).
+
+struct PhotoReviewView {
+    bool valid = false;
+    int current = 0; // m_CurrentPosterIndex, 1-based
+    int count = 0;   // m_MaxPosterIndex
+    std::string previous, next, remove, favorite, open; // m_strPrevious .. m_strOpen
+};
+
+/// The photo review, when it is the focused stack entry. XComHQPresentationLayer.PhotoboothReview
+/// pushes it. Game thread only.
+void* FindPhotoReviewScreen();
+PhotoReviewView ReadPhotoReview(void* screen);
+
+/// The five verbs, each the screen's own pad case (so Delete raises the game's confirm dialog and
+/// the screen repaints itself): Open (A), Favorite (X), Delete (Y), Previous (LB), Next (RB).
+/// Previous and Next are no-ops under two photos, the game's own guard. Game thread only.
+bool PhotoReviewOpen(void* screen);
+bool PhotoReviewFavorite(void* screen);
+bool PhotoReviewDelete(void* screen);
+bool PhotoReviewPrevious(void* screen);
+bool PhotoReviewNext(void* screen);
+
 } // namespace GameUI
