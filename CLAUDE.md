@@ -498,8 +498,6 @@ how it is gated and armed, the endpoint manual and the `just dev-*` verbs are
   `DevServer::Pump()` on the GAME thread — the outbound-ProcessEvent rule extended to reads. A
   game-thread endpoint timing out means *the game is not running frames*, not that the harness is
   broken.
-- `xctl pad` takes ONE argument: from PowerShell quote the whole list as one string
-  (`pad "LT+B,A"`), because `pad "LT+B",A` passes an array and the parser refuses it.
 - ⛔ Scripts must call curl as `$env:SystemRoot/System32/curl.exe`. Bare `curl` on PATH resolves to
   MSYS2's cygwin build, whose path translation mangles URL arguments into blanks.
 - The harness is how the *our own readout is never evidence* rule gets satisfied: `/flash` and

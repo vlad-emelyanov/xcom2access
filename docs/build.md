@@ -28,6 +28,11 @@ rules extracted from all this — the mandatory `-review` launch flag, the `/MT`
   overridable — hardcoding the current machine's layout had to be undone across CMakeLists, the
   justfile and the dev server (Documents is not `$HOME/Documents` under OneDrive and is not
   necessarily spelled in English; ask Windows via `SHGetKnownFolderPath(FOLDERID_Documents)`).
+- **Worktrees**: `pwsh tools/worktree-setup.ps1 [-Build]`, run from inside the worktree, inits `deps/prism`,
+  `deps/minhook` and `deps/CodeRed-Generator`, finds the main tree (`git worktree list`), configures `build/` with
+  `-DX2ACCESS_SDK_DIR=<main tree>/generated_sdk/X2SDK` (`-SdkDir` overrides) and, with `-Build`, builds target
+  X2Access. cmake comes from PATH, else `C:\Program Files\CMake\bin`. Idempotent, offline, never deploys; it
+  stops with a one-line reason if the main tree has no generated SDK. Runs under PowerShell 7 and 5.1.
 - C++ ASI: `cmake --build build --config Release` → `build/bin/Release/X2Access.asi`. Everything +
   deploy: `--target deploy` (copies the ASI to `Binaries/Win64/scripts/` and chains `build_uscript`,
   which compiles the mod via X2ModBuildCommon and self-deploys to `XComGame/Mods/`).

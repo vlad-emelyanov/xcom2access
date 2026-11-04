@@ -165,12 +165,10 @@ Building a Civ-style regress runner on top of `xctl` is the first tooling worth 
 journey is moving, and it needs the user's agreement first.
 
 **Worktrees start without build inputs.** Neither `generated_sdk/` nor `build/` is in git, and
-submodules are not populated. Put these exact steps in every fix brief so the agent does not
-rediscover them (it cost 10-20 tool calls per agent): `git submodule update --init deps/prism
-deps/minhook deps/CodeRed-Generator`, then configure its own `build/` with
-`-DX2ACCESS_SDK_DIR=<main tree>/generated_sdk/X2SDK` (as `docs/build.md` describes for the release
-tree), then `--build build --config Release --target X2Access`. A one-command setup script is on
-the backlog (`docs/next-steps.md`, NS-065). **Uncommitted files do
+submodules are not populated. Put one command in every fix brief:
+`pwsh tools/worktree-setup.ps1 -Build`. It inits the three submodules, configures the worktree's own
+`build/` against the main tree's `generated_sdk/X2SDK` and builds X2Access (`docs/build.md`);
+doing it by hand cost 10-20 tool calls per agent. **Uncommitted files do
 not reach a worktree.** Check that the audit and any plan change are committed before briefing one,
 and if they are not, ask the user.
 
