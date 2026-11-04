@@ -1373,7 +1373,7 @@ the listener set does not work if any one of them is undone.
   (`AbilityActivated`) and `ELD_OnVisualizationBlockCompleted` for its OUTCOME
   (`UnitTakeEffectDamage`, `UnitDied`), because a listener otherwise fires at state submission,
   seconds ahead of the animation; `ELD_OnStateSubmitted` for structural facts (`PlayerTurnBegun`,
-  concealment, panic, shields, evac), which are tied to no animation and would be dropped entirely
+  concealment, shields, evac, the reinforcement flare), which are tied to no animation and would be dropped entirely
   by a state that never builds a visualization block.
   - **The player-turn alert uses the game's `UISpecialMissionHUD_TurnCounter.m_strPlayerTurnLabel`**
     on both live and replay paths. In Russian its loaded value is "Ваш ход"; the regular
@@ -1457,6 +1457,20 @@ the listener set does not work if any one of them is undone.
       wait for their reveal. `bForceScamper` defaults to false, so a pod that lands out of sight
       never fires `ScamperBegin` at all — which is why the composition is read at the DROP and not
       deferred to the reveal.
+    - **The surprised clause** (round 14): `X2Action_RevealAIBegin.ShowSurprisedFlyover` draws the game's
+      `SurprisedText` over each `SurprisedScamperUnitIDs` unit that is alive and not incapacitated, after the
+      matinee; `BuildRevealLine` appends `Surprised: <roster>.` under the same test, in the same line.
+    - **The reinforcement flare** (`ReinforcementSpawnerCreated`, state-submitted, priority 10 so the spawner's
+      own handler has already chosen the kind): `Reinforcement flare: <offset from the selected soldier>.`
+      Only for a group with a countdown and a kind that draws the flare. The HUD countdown line (WHEN) is
+      the poll's; this is the WHERE. Silent until the orientation line, because the event replays on a load.
+    - **Panic is not narrated by an event**: `X2Effect_Panicked` draws a flyover and a toast the notice poll
+      already speaks, so the old `UnitPanicked` line was a second voice. The Chosen's arrival is covered by
+      the drop line, the turn banner and the `UIChosenReveal` reader. Will has no drawn event of its own.
+    - **A hack's result word is not spoken**: `X2AbilityToHitCalc_Hacking` always writes `eHit_Success`, so
+      `RollsToHit` refuses it; the outcome is the hacking pad's line. `UITacticalHUD_HackingTooltip` is dead
+      in the shipped game (`GetUISummary_HackingBreakdown` is a stub returning -1 that never sets `bShow`),
+      so there is nothing to speak; the odds a sighted player sees are the pad's, which the reader speaks.
     - Both are `Combat`, not `Alert`: the reveal often lands seconds after the concealment-broken
       alert for the same move, the drop after "Enemy turn.", and an alert would cut those short.
 - **HUD facts with no event: the orientation line, the reinforcement countdown, objective ticks**
