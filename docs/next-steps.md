@@ -152,10 +152,11 @@ No cover, 1 shot, Dash, 8 tiles south-east, 3 of 5", about 50 ms from press to s
 427 reachable tiles" spoken on the first step), LT+RB alias, marker (its tile first, then spots), A
 after a plant, no second tile readout. Still unheard: "No spot with a shot on <name> this turn", the
 Positions ring stepped with nothing selected after a soldier switch, and the log line when
-`UITacticalHUD_EnemyPreview.StandardAbilityTarget` is none. **Defect**: a spot read as "Low Cover,
-flanked, 1 shot" previews as "Low cover south. Seen by 1." with no flank (and moved on one press); the
-advisor and `BuildMovePreview` disagree about flanked on the same tile. With an enemy selected, the
-Positions ring is reached by Ctrl+PageDown.
+`UITacticalHUD_EnemyPreview.StandardAbilityTarget` is none. The flank disagreement is fixed (one shared
+test, `surfaces/tactical.md`, "One flank test"); heard 2026-11-04 that spot labels now match the
+preview ("High Cover, not flanked ..." previews "High cover east. Seen by 1"). Still unheard: a spot
+label that says "flanked" (none of the five spots was). With an enemy selected, the Positions ring is
+reached by Ctrl+PageDown.
 
 ### NS-004 Flank state on soldier switch
 `fixed-unverified` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover` (merged b67e9b0)
@@ -166,12 +167,11 @@ red/yellow shield on the unit flag. Today the switch reads name, health and acti
 (`X2AccessUnitReader` selection line). Use the tile reader's flank test (`DoesFlankCover`, as the
 move preview's "flanked" does) against visible enemies only.
 
-Built (b67e9b0) with `IsFlanked(, true)`, the flag's own test: it counts flankers the SOLDIER sees,
-so a flanker only a squadmate sees stays silent (a subset of the flag; check against the shield).
-Heard 2026-11-04: silence on five switches with enemies visible ("Sq. Kras Calopei. 6 of 6 health. 2
-actions. 3 enemies visible"). Never heard "flanked" on a switch. The scanner Squad ring and the Shot
-spots DO say "flanked" for a soldier on a no-cover tile ("Concealed, flanked"), which is not what the
-game's flag means (no cover, no shield); find which test is wrong.
+Built (b67e9b0), then moved onto the shared flank test (`surfaces/tactical.md`, "One flank test"): the
+old `IsFlanked(, true)` counted only flankers the SELECTED soldier sees, so a flanker only a squadmate
+sees kept it silent. Heard 2026-11-04: "Rk. Roberto Fernandez. 5 of 5 health. 2 actions. 2 enemies
+visible. flanked" on loading the Gatecrasher save. Still unheard: a switch (LB/RB) onto a flanked
+soldier, and the Squad ring and selection line agreeing on the same soldier after a move.
 
 ### NS-005 Ability and promotion descriptions
 `fixed-unverified` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
@@ -209,10 +209,10 @@ mouse/keyboard mode; help pages, `input-map.md` and `surfaces/tactical.md` to fo
 Built (merge after 22fd610): one press moves when nothing warns; a warning leads and keeps the confirm.
 Heard 2026-11-04 (controller, Campaign 5 Gatecrasher): a covered tile moves on one A ("1 tile. Low cover
 east. Moving"), a dash and a no-cover tile speak first and need a second A ("Dash. 6 tiles. Low cover
-south. Seen by 1. Press again to move"), no double move. Still unheard: the flanked-tile warning, a
-concealed path ("breaks concealment"), a path hazard. **Defect seen**: the Positions entry "Low Cover,
-flanked, 1 shot, 6 tiles south-east" then committed on ONE press ("6 tiles. Low cover south. Seen by 1.
-Moving"), so the preview's flank test disagrees with the advisor's (see NS-003). Overwatch and
+south. Seen by 1. Press again to move"), no double move. Heard 2026-11-04 after the shared flank test: a flanked cover
+tile warns first and waits ("Seen by 1, flanked. 4 tiles. Low cover north. Press again to move"), its
+unflanked neighbour commits on one press ("4 tiles. Low cover south. Low cover west. Seen by 1.
+Moving"). Still unheard: a concealed path ("breaks concealment"), a path hazard. Overwatch and
 reaction-fire markers are native-only and not in the list (NS-026).
 
 ### NS-007 Compact relative positions
@@ -231,11 +231,11 @@ preview's "4 tiles" is the walk length, not an offset, and stays. Check native (
 `src/tile_reader.cpp`) for its own offset text. A first agent pass was started and stopped on the
 user's request; nothing from it was merged.
 
-Built (same merge): "7 tiles north-west, 2 floors down"; storeys are Round(|dz| / 4), a bare
-"up" / "down" under half a storey. Heard 2026-11-04: scanner, enemy and squad rings, the enemy-moved
-line, "south-east", "north-east", "1 floor up", bare "up" / "down". Still unheard: a plural "N floors"
-and "floors down", both languages, aim and sighting lines. Seen: a cursor two levels up reads "1 floor
-up" (half a storey rounds up) while the level readout says "floor 2" then "floor 3".
+Built (same merge): "7 tiles north-west, 2 floors down"; storeys are (|dz| + 1) / 4 in integers, so 1-2
+levels read a bare "up" / "down" and 3-5 levels "1 floor" (a two-level step used to read "1 floor up").
+Heard 2026-11-04: scanner, enemy and squad rings, the enemy-moved line, "south-east", "north-east", bare
+"up" / "down". Still unheard: the new rounding (a two-level and a three-level step), a plural "N floors"
+and "floors down", both languages, aim and sighting lines.
 
 ### NS-008 Hacking on the pad
 `fixed-unverified` · `P1` · `hacking_screen.cpp`, Hack pad layer (`input-map.md`), round 8 batch X

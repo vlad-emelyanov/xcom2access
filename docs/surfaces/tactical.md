@@ -1831,12 +1831,27 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
 - **Fog**: only enemies `IsRingEnemy` (the squad sees them now); an enemy that is not visible gives no
   spots and falls to the Positions ring.
 
+## One flank test (round 13)
+
+Every surface that says "flanked" asks `X2AccessTileReader.FlankersAtTile` (move preview and its two-press
+warning, Positions and shooting-spot labels, the Squad ring, the selection line on soldier switch); none carries a
+copy. Rule: a visible enemy (the game's enemy set, `bVisibleBasic`, hostile, living, non-cosmetic,
+`CanXComSquadSeeTarget`, so the fog rule holds) flanks a tile that HAS a cover edge when that enemy's
+`VisibilityInfo.TargetCover` for the tile is `CT_None`. A tile with no cover edge says "No cover" and never
+"flanked" (the game's flag paints open ground flanked too; our word for that case is "No cover", and NO_COVER is
+already a move warning). The flank test is a move-preview WARNING: it speaks first and keeps the two-press confirm
+(NS-006). The selection line uses the squad's visibility, not the soldier's own (`IsFlanked(, true)` required the
+soldier to see the flanker). What the game defines: `engine-notes.md`, "What the game calls flanked".
+Earlier tests that disagreed and are gone: the advisor's `GetCoverTypeForTarget` (always `CT_None`), the
+scanner's `IsFlanked(shooter)` for friendlies (flanked on open ground), the selection line's `IsFlanked(, true)`.
+The Positions stage-one proxy still uses `DoesFlankCover` for ranking only, never for a word.
+
 ## Relative positions: one distance, one direction (NS-007, round 13)
 
 `X2AccessTileReader.OffsetWords` is the one composer: "7 tiles west", "3 tiles north-west, 2 floors
 down", "1 floor up". Distance is `Round(Sqrt(dx*dx + dy*dy))`, at least 1 with any horizontal offset;
 direction is the 8-way compass in 45-degree sectors from the north and east components (the
-`NORTH_DX` calibration is unchanged); the floor count is STOREYS, `Round(|dz| / 4)` (four tile levels, from
+`NORTH_DX` calibration is unchanged); the floor count is STOREYS, `(|dz| + 1) / 4` in integers (1-2 levels a bare up or down, 3-5 one floor; four tile levels, from
 `XCom3DCursor.CursorFloorHeight / XComWorldData.WORLD_FloorHeight`); a height that rounds to no storey says a
 bare "up" or "down", zero height says nothing; the cursor's own "Up 4" stays in tile levels. Callers say no tile count of their own:
 the scanner's `FormatMarker` (Positions included), the enemy strip's bearing field (the separate

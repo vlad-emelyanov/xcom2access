@@ -568,22 +568,13 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	return Result;
 }
 
-// The red shield on the soldier's own unit flag (UIUnitFlag.RealizeCover calls
-// UnitState.IsFlanked), in the game's word the move preview and the shot readout use. The flag
-// asks IsFlanked with every flanker counted; this asks with bOnlyVisibleFlankers (the XComGameState_Unit
-// parameter documented as the one that avoids revealing positions of hidden enemies), because the
-// fog rule outranks the flag here: a flanker the squad cannot see is not ours to announce. IsFlanked
-// answers false for a unit that cannot take cover, so a soldier with no cover to lose stays silent,
-// as does every switch with nothing flanking. Empty ref: flanked by anything visible.
+// The red shield on the soldier's own unit flag (UIUnitFlag.RealizeCover calls UnitState.IsFlanked),
+// through the ONE shared flank test (X2AccessTileReader.FlankersAtTile): visible enemies only, per
+// enemy direction, and a soldier on open ground is "No cover", never "flanked". The flag itself
+// counts every flanker, hidden ones included; the fog rule outranks it here.
 private function string DescribeFlankedNow(XComGameState_Unit UnitState)
 {
-	local StateObjectReference NoFlanker;
-
-	if (UnitState == none || !UnitState.IsAlive() || !UnitState.CanTakeCover())
-		return "";
-	if (UnitState.IsFlanked(NoFlanker, true))
-		return class'X2AccessVocab'.default.Flanked;
-	return "";
+	return class'X2AccessTileReader'.static.DescribeUnitFlanked(UnitState);
 }
 
 // Everything the soldier panel and the unit flag show about this unit, in one line.

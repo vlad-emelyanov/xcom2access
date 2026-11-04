@@ -10,7 +10,7 @@
 // test X2AccessObjectScanner.ReachWords and the tile cursor make.
 //
 // The score mirrors XGAIBehavior.FillTileScoreData where the AI has a term (cover against each
-// enemy with line of sight from the tile through XComWorldData.GetCoverTypeForTarget, flanked when
+// enemy with line of sight from the tile (the cover each leaves it is VisibilityInfo.TargetCover through X2AccessTileReader.FlankersAtTile), flanked when
 // that is CT_None, visible enemies from a remote tile through
 // GetVisibilityInfoFromRemoteLocation, height through UnitHeightAdvantage, spread from allies) and
 // adds the player-side terms the AI lacks (one move over a dash, loot in pickup range, concealment).
@@ -439,6 +439,8 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	C.Pos = WorldData.GetPositionFromTileCoordinates(T);
 	C.bHasCover = WorldData.GetCoverPointAtFloor(C.Pos, CP);
 	C.Edge = C.bHasCover ? EdgeCover(CP.Flags) : 0;
+	// A cover point with no cover edge is open ground (the shared flank test reads it the same way).
+	C.bHasCover = C.Edge > 0;
 	bEnemies = EnemyPos.Length > 0;
 
 	// One move over a dash: a dash spends the turn, so with an enemy in view it also spends the shot.
@@ -534,7 +536,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	local TTile T;
 	local vector ShooterPos, TilePos;
 	local float Angle;
-	local int j, Threats, Flankers, Worst, CoverType, Shots, FlankShots, Kind, ActionPoints;
+	local int j, Threats, Seen, Flankers, Worst, CoverType, Shots, FlankShots, Kind, ActionPoints;
 	local bool bEnemies, bSquadsight, bHigh, bBreaks, bCanShoot;
 	local string Label, Detail;
 
@@ -562,23 +564,6 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 			continue;
 		if (!Info.bClearLOS)
 			continue;
-		// A THREAT is an enemy with that line AND the range to see the tile: inside its own sight
-		// radius unless it has squadsight, the AI's test for an enemy that could see a tile
-		// (XGAIBehavior.FillTileScoreData, :2213). Our own distance between the two tile centres,
-		// so the meaning of DefaultTargetDist is not assumed. Our cover against a threat is what
-		// the AI computes for a tile it is weighing (the same function, the remote branch).
-		ShooterPos = EnemyPos[j];
-		if (EnemySquadsight[j] != 0 || VSizeSq(TilePos - ShooterPos) <= EnemySightSq[j])
-		{
-			Threats++;
-			CoverType = class'XComWorldData'.static.GetCoverTypeForTarget(ShooterPos, TilePos,
-				Angle);
-			if (CoverType < Worst)
-				Worst = CoverType;
-			if (CoverType == CT_None)
-				Flankers++;
-		}
-
 		// A shot: inside the soldier's sight radius, or on a clear line through squadsight. The
 		// same two flags the target preview reads off the same query.
 		if (Info.bVisibleBasic || bSquadsight)
@@ -590,6 +575,19 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 				bHigh = true;
 		}
 	}
+
+	// THE FLANK WORD is the shared test (X2AccessTileReader.FlankersAtTile), the same one the move
+	// preview, the squad ring and the selection line ask, so the label cannot disagree with them.
+	// An open tile has no cover to flank: the label says "No cover" there, and the score still
+	// counts every threat against it, as it always did.
+	// A THREAT is an enemy the game draws the eye for: line of sight inside its sight radius
+	// (bVisibleBasic), which is what Seen counts, and Worst is the cover the tile gives against the
+	// worst of them. (The old per-enemy GetCoverTypeForTarget call answered CT_None for every
+	// enemy and tile, live 2026-11-04, so every spot read as flanked.)
+	Flankers = class'X2AccessTileReader'.static.FlankersAtTile(T, TilePos, UnitState, Seen, Worst);
+	Threats = Seen;
+	if (!C.bHasCover)
+		Flankers = Threats;
 
 	C.Score = C.Base;
 	if (Threats > 0)
@@ -636,10 +634,11 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	Detail = "";
 	if (Threats > 0)
 	{
-		if (Flankers == 0)
+		if (Flankers == 0 && C.bHasCover)
 			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosNotFlanked);
 		else if (C.bHasCover)
 			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.Flanked);
+		// (no cover: the label already says "No cover", and that is the whole word for it)
 	}
 	else if (bEnemies)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosOutOfSight);

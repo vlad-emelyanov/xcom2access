@@ -455,3 +455,19 @@ bumpers `FXS_BUTTON_LBUMPER` / `RBUMPER` (330/331) on PRESS (1). Live on `UIArmo
 returned `false` and left the soldier, `arg=1` returned `true` and switched it (`UnitReference` 457 to 6533). A native that sent the
 release phase was swallowed silently and logged "left the same soldier" three times. `SendRowCommand` now treats the bumpers like
 the arrows. A new command the game takes from a pad belongs under the same test before anything else is blamed.
+
+## What the game calls flanked (SrcOrig, measured 2026-11-04)
+
+A unit is flanked when `X2TacticalVisibilityHelpers.GetFlankersOfTarget` (`:692`) finds an enemy that has basic
+visibility of it, can flank (`CanFlank`, the template's `CanFlankUnits`) and leaves it `TargetCover == CT_None`:
+per-enemy DIRECTION cover from `GameRulesCache_VisibilityInfo`, not a cover point's presence. The unit flag
+(`UIUnitFlag.RealizeCover`, `:971`) paints `XComGameState_Unit.IsFlanked()` (all flankers, and not shown for an
+unalerted AI). A unit that `CanTakeCover()` and stands on OPEN ground is flanked by every enemy that sees it, since
+its `TargetCover` is `CT_None` against all of them. A destination is the same test over a location:
+`GetVisibleFlankingEnemiesOfLocation` (`:822`, a native-called event) over `GetAllVisibleEnemiesForLocation`.
+`IsFlanked(, true)` (`:7139`, `GetVisibleFlankersOfTarget`) additionally needs the flanked unit ITSELF to see the
+flanker (`bVisibleGameplay`), so a flanker only a squadmate sees reads false: the selection line was silent on
+a soldier whose own flag was red-shielded. Live: `XComWorldData.GetCoverTypeForTarget(EnemyPos, TilePos, Angle)`
+called as a static answered `CT_None` for all 144 enemy/tile pairs where `TargetCover` said low or high cover, so it
+is not a usable oracle from script; `XGUnitNativeBase.DoesFlankCover(EnemyPos, CoverPoint)` agreed with `TargetCover`
+on all of them (the AI's test, kept out of the speech path anyway).

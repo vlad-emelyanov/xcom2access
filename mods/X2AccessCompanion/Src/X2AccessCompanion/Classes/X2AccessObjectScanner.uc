@@ -899,8 +899,8 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 	local XComGameStateHistory History;
 	local XComGameState_Unit UnitState, ActiveUnit;
 	local X2CharacterTemplate Template;
-	local StateObjectReference NoShooter;
 	local AccessMarker M;
+	local string StrTmp;
 	local int ActiveID;
 
 	History = `XCOMHISTORY;
@@ -946,10 +946,13 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 		class'X2AccessHelper'.static.AppendComma(M.Detail, StatusWords(UnitState));
 
-		// An EMPTY shooter ref on purpose: IsFlanked with no flanker asks "flanked by anything
-		// visible", which is exactly what the cover shield on a soldier's own flag reports.
-		class'X2AccessHelper'.static.AppendComma(M.Detail,
-			class'X2AccessTacticalReader'.static.DescribeTargetCover(UnitState, NoShooter));
+		// The cover shield on a soldier's own flag: "flanked" from the shared flank test
+		// (X2AccessTileReader.FlankersAtTile, visible enemies only), else the cover they stand in,
+		// "No cover" on open ground.
+		StrTmp = class'X2AccessTileReader'.static.DescribeUnitFlanked(UnitState);
+		if (StrTmp == "" && UnitState.CanTakeCover())
+			StrTmp = class'X2AccessTacticalReader'.static.CoverWords(UnitState.GetCoverTypeFromLocation());
+		class'X2AccessHelper'.static.AppendComma(M.Detail, StrTmp);
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
 

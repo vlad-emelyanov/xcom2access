@@ -691,39 +691,28 @@ private function bool TargetPreviewAlwaysOn()
 	return Profile != none && Profile.Data.m_bTargetPreviewAlwaysOn;
 }
 
-// Who would see a soldier standing on Tile, and whether the tile's cover holds against them —
-// the spoken form of two things the game draws the instant the path destination changes
-// (XComPathingPawn.UpdatePathTileData): the EYE every visible enemy's flag gets when that enemy
-// has line of sight to the destination (UIUnitFlagManager.RealizePreviewEndOfMoveLOS; the
-// ShowLOSPreview config ships true, no key held), and the FlankedColor the destination's cover
-// shield takes when a visible enemy would flank it (XComActionIconManager). Both are on screen
-// for every hover, so both ride every step.
+// THE FLANK TEST, one for every surface: the move preview, the Positions advisor, the squad ring and the
+// selection line all ask it, and none may carry a copy. The game's own definition is
+// X2TacticalVisibilityHelpers.GetVisibleFlankingEnemiesOfLocation (the event the path preview runs for
+// the destination's shield colour) and GetFlankersOfTarget (the unit flag, UIUnitFlag.RealizeCover):
+// an enemy flanks a spot when it has line of sight to it and the spot's cover AGAINST THAT ENEMY'S
+// DIRECTION is CT_None (VisibilityInfo.TargetCover, from GetAllEnemiesForLocation). That is per-enemy
+// direction cover, not a cover point's presence, and not XGUnitNativeBase.DoesFlankCover (the AI's
+// own different geometry, which disagreed with the game's draw live).
 //
-// The enemy set is the game's: GetAllEnemiesForLocation is what FillPathTileDataAndVisibleObjects
-// runs per path tile, kept — as the game keeps it — to bVisibleBasic (clear LOS AND inside the
-// enemy's sight radius: the eye means "they would see you", not "there is a line") and to
-// enemies the squad can see. The game's filter for the latter is ObjectsVisibleToPlayer;
-// CanXComSquadSeeTarget is the gate the detection readout and the scanner's enemy ring already
-// use, so three surfaces agree about who counts. IsEnemyUnit is the hostility test rather than
-// a team compare, because the location query returns everyone NOT on the soldier's team —
-// civilians included — while the Lost, on their own team, must count.
+// Fog rule: the enemy set is the game's own, kept to bVisibleBasic (LOS inside the enemy's sight
+// radius), hostile, living, non-cosmetic and CanXComSquadSeeTarget, so an enemy the squad cannot see
+// never counts. IsEnemyUnit is the hostility test rather than a team compare, because the location
+// query returns everyone NOT on the soldier's team (civilians included) while the Lost must count.
 //
-// The flank test is XGUnitNativeBase.DoesFlankCover over the tile's own cover point — the
-// function the AI runs when it weighs a spot (XGAIBehavior.uc:5060), handed the FLANKER's
-// position. The shield's colouring is native and unreadable, so this is the nearest documented
-// oracle rather than a copy of it; a first live pass should shape-count "flanked" against
-// covered tiles, since a clause that fires on every covered tile or on none is this argument
-// order being wrong.
-//
-// Silent at zero: the game draws no eye, and "Seen by 0" on every step of a quiet map is the
-// noise the DescribeVisibleEnemies rule already forbids. "flanked" can only follow a count.
-//
-// Static and public, with an optional ForUnit, because two more surfaces say it about a tile: the
-// arrival line (about the unit that just MOVED, who is not always still the selected one by the time
-// its block completes) and the cover ring (about the entry it announces, from the selected soldier).
-// None of them may word it a second way. ForUnit defaults to the selected soldier.
-static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
-	optional out int bFlankedOut)
+// A tile with NO cover edge never says flanked here: the game's flag does paint open ground flanked,
+// but the word for it is "No cover" (NoCover), spoken by the callers, and flanked means the tile HAS
+// cover and a visible enemy goes around it. Returns the number of flanking enemies (0 with no cover);
+// SeenOut is the number of visible enemies that see the tile at all, WorstCoverOut the lowest
+// ECoverType any of them leaves it (CT_Standing with none). ForUnit defaults to the
+// selected soldier; none of the callers needs the unit for anything but its player and hostility.
+static function int FlankersAtTile(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
+	optional out int SeenOut, optional out int WorstCoverOut)
 {
 	local XComWorldData WorldData;
 	local XComGameStateHistory History;
@@ -731,20 +720,20 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	local X2CharacterTemplate Template;
 	local array<GameRulesCache_VisibilityInfo> Viewers;
 	local XComCoverPoint CP;
-	local bool bHasCover, bFlanked;
-	local int i, Count;
-	local string Result;
+	local bool bHasCover;
+	local int i, Flankers;
 
-	bFlankedOut = 0;
+	SeenOut = 0;
+	WorstCoverOut = CT_Standing;
 	UnitState = ForUnit;
 	if (UnitState == none)
 		UnitState = ActiveUnitState();
 	if (UnitState == none)
-		return "";
+		return 0;
 
 	WorldData = `XWORLD;
 	History = `XCOMHISTORY;
-	bHasCover = WorldData.GetCoverPointAtFloor(TilePos, CP);
+	bHasCover = WorldData.GetCoverPointAtFloor(TilePos, CP) && CoverEdgeWords(CP.Flags) != "";
 
 	class'X2TacticalVisibilityHelpers'.static.GetAllEnemiesForLocation(TilePos,
 		UnitState.ControllingPlayer.ObjectID, Viewers);
@@ -760,19 +749,59 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 			continue;
 		if (!class'X2TacticalVisibilityHelpers'.static.CanXComSquadSeeTarget(Enemy.ObjectID))
 			continue;
-		Count++;
-		if (bHasCover && !bFlanked
-			&& class'XGUnitNativeBase'.static.DoesFlankCover(
-				WorldData.GetPositionFromTileCoordinates(Enemy.TileLocation), CP))
-			bFlanked = true;
+		SeenOut++;
+		if (int(Viewers[i].TargetCover) < WorstCoverOut)
+			WorstCoverOut = int(Viewers[i].TargetCover);
+		if (bHasCover && Viewers[i].TargetCover == CT_None && Enemy.CanFlank()
+			&& Template != none && Template.CanFlankUnits)
+			Flankers++;
 	}
+	return Flankers;
+}
 
+// The unit-flag form of the flank test, for a friendly soldier standing where they stand: the word
+// "flanked" when FlankersAtTile says a visible enemy goes around their cover, empty otherwise. The
+// selection line and the squad ring both speak it, and a soldier on open ground gets nothing here
+// (the ring's cover word says "No cover" for them), so neither surface calls open ground flanked.
+static function string DescribeUnitFlanked(XComGameState_Unit UnitState)
+{
+	if (UnitState == none || !UnitState.IsAlive() || !UnitState.CanTakeCover())
+		return "";
+	if (FlankersAtTile(UnitState.TileLocation,
+		`XWORLD.GetPositionFromTileCoordinates(UnitState.TileLocation), UnitState) > 0)
+		return class'X2AccessVocab'.default.Flanked;
+	return "";
+}
+
+// Who would see a soldier standing on Tile, and whether the tile's cover holds against them: the
+// spoken form of the EYE every visible enemy's flag gets when that enemy has line of sight to the
+// destination (UIUnitFlagManager.RealizePreviewEndOfMoveLOS; ShowLOSPreview ships true) and the
+// FlankedColor the destination's cover shield takes (XComPathingPawn.UpdatePathTileData). Both are
+// on screen for every hover, so both ride every step. The flank half is FlankersAtTile, above.
+//
+// Silent at zero: the game draws no eye, and "Seen by 0" on every step of a quiet map is the
+// noise the DescribeVisibleEnemies rule already forbids. "flanked" can only follow a count.
+//
+// Static and public, with an optional ForUnit, because two more surfaces say it about a tile: the
+// arrival line (about the unit that just MOVED, who is not always still the selected one by the time
+// its block completes) and the cover ring (about the entry it announces, from the selected soldier).
+// None of them may word it a second way. ForUnit defaults to the selected soldier.
+static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
+	optional out int bFlankedOut)
+{
+	local int Count, Flankers;
+	local string Result;
+
+	bFlankedOut = 0;
+	Flankers = FlankersAtTile(Tile, TilePos, ForUnit, Count);
 	if (Count == 0)
 		return "";
 	Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
-	if (bFlanked)
+	if (Flankers > 0)
+	{
 		AppendComma(Result, class'X2AccessVocab'.default.Flanked);
-	bFlankedOut = bFlanked ? 1 : 0;
+		bFlankedOut = 1;
+	}
 	return Result;
 }
 
@@ -1263,8 +1292,8 @@ private function string DescribeOffset(TTile Tile)
 // Distance is the straight horizontal line, Round(Sqrt(dx*dx + dy*dy)), never less than 1 when
 // there is any horizontal offset. Direction is the 8-way compass in 45-degree sectors from the
 // north and east components (the NORTH_DX calibration decides which tile axis is north). The
-// floor count is STOREYS, Round(|dz| / 4) with four tile levels to a storey; a height too small
-// to make one says a bare "up" or "down", and zero height says nothing. The cursor's own "Up 4"
+// floor count is STOREYS, (|dz| + 1) / 4 with four tile levels to a storey (1-2 levels bare, 3-5
+// one floor); a height too small to make one says a bare "up" or "down", and zero height says nothing. The cursor's own "Up 4"
 // readout (HeightWord) stays in tile levels.
 //
 // bOmitVertical drops the floor leg only: the caller's answer to "does the game draw this
@@ -1320,7 +1349,10 @@ static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool b
 		// crate, a low wall, a stair) says a bare up or down, never a number.
 		Levels = Max(1, Round(class'XCom3DCursor'.default.CursorFloorHeight
 			/ class'XComWorldData'.const.WORLD_FloorHeight));
-		Storeys = Round(Abs(DZ) / float(Levels));
+		// Integer rounding to the NEAREST storey with the half rounding down: (|dz| + 1) / 4 gives
+		// 1-2 levels a bare up or down and 3-5 one floor. Round() on a float rounded 2 levels (0.5)
+		// UP to "1 floor", so a two-level step and a four-level one read the same.
+		Storeys = (((DZ > 0) ? DZ : -DZ) + (Levels / 2) - 1) / Levels;
 		if (Storeys <= 0)
 			AppendComma(Result, (DZ > 0) ? class'X2AccessVocab'.default.OffsetUpBare
 				: class'X2AccessVocab'.default.OffsetDownBare);
