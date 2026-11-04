@@ -217,7 +217,7 @@ have a recipe for is the calibration check worth running after any SDK regenerat
 hand-built curl line: `build`, `stop`, `start`, `status`, `key Down,Enter`, `pad A,DDown`, `sr`,
 `wait <regex>`, `log`, `shot`. A press prints the speech it caused as `SR> line` and returns when
 speech goes quiet. Exit 5 means the process is gone or the frame pump has stopped, which includes the
-player choosing Exit to Desktop. `key` refuses the keys that are JAWS commands. ⚠ It never tests
+player choosing Exit to Desktop. `key` and `pad` take their list as `A,DDown`, as a PowerShell array (`pad "LT+B",A`) or space-separated: all are flattened and split on commas and spaces. `-ParseOnly` prints the parsed list and exits without touching the game (how the parsing is tested). `key` refuses the keys that are JAWS commands. ⚠ It never tests
 what a screen reader said: `/speech` is what the mod handed over, whichever backend took it.
 
 ## Speech regression runner

@@ -5,6 +5,8 @@
 #   tools/xctl.ps1 status             game process, frame pump, controller layer, screen stack
 #   tools/xctl.ps1 key Down,Enter     real keypresses; prints the speech each one caused
 #   tools/xctl.ps1 pad A,DDown        virtual controller presses; same output
+#                                     (comma list, PowerShell array `pad "LT+B",A`, or spaces all work;
+#                                     -ParseOnly prints the parsed list and contacts nothing)
 #   tools/xctl.ps1 sr                 speech since the last command
 #   tools/xctl.ps1 wait <regex>       block until a spoken line matches
 #   tools/xctl.ps1 log [tail]         the ASI log
@@ -14,13 +16,29 @@
 # Exit codes: 0 ok, 1 failed or timed out, 5 the game crashed or hung.
 Param(
     [Parameter(Mandatory = $true, Position = 0)] [string] $Command,
-    [Parameter(Position = 1)] [string] $Arg = "",
+    [Parameter(Position = 1, ValueFromRemainingArguments = $true)] [string[]] $Arg = @(),
     [int] $Hold = 80,          # ms a virtual button stays down
     [int] $Settle = 1500,      # longest wait for a press to say something
     [int] $Quiet = 300,        # ms of silence that ends the wait
-    [int] $Timeout = 120
+    [int] $Timeout = 120,
+    [switch] $ParseOnly        # key/pad: print the parsed list and exit, touching nothing
 )
 $ErrorActionPreference = "Stop"
+
+# Every shape of "a list of presses" reaches here as one or more strings: `pad A,DDown` typed in
+# PowerShell is already an array, `pad "LT+B",A` too, `-File ... "A,DDown"` is one comma string.
+function ConvertTo-ArgList([string[]] $Raw) {
+    $items = @()
+    foreach ($r in @($Raw)) { foreach ($p in ($r -split '[,\s]+')) { if ($p) { $items += $p } } }
+    return $items
+}
+$argList = @(ConvertTo-ArgList $Arg)
+$argText = (@($Arg) -join " ").Trim()   # single-value commands (wait <regex>, log <tail>)
+if ($ParseOnly) {
+    if ($Command -notin "key", "pad") { throw "-ParseOnly applies to key and pad" }
+    $argList | ForEach-Object { Write-Output "[$_]" }
+    exit 0
+}
 
 $root = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $root ".env"
@@ -143,12 +161,12 @@ switch ($Command) {
     "key" {
         # Insert and the numpad operators are JAWS commands: NumPad minus turns on the JAWS cursor,
         # after which arrows stop reaching any window, and that outlives a game restart.
-        foreach ($k in ($Arg -split ",")) {
+        foreach ($k in $argList) {
             if ($k -match '^(Insert|Add|Subtract|Multiply|Decimal|NumPad\d)$') { throw "refused, JAWS key: $k" }
         }
         Test-Alive
         [void](Read-Speech)
-        foreach ($k in ($Arg -split ",")) {
+        foreach ($k in $argList) {
             [void](Invoke-Harness "input?keys=$k&hold=150")
             Write-Output "-- $k"
             Show-Speech (Wait-Speech)
@@ -158,7 +176,7 @@ switch ($Command) {
     "pad" {
         Test-Alive
         [void](Read-Speech)
-        foreach ($b in ($Arg -split ",")) {
+        foreach ($b in $argList) {
             $reply = Invoke-Harness "pad?press=$b&hold=$Hold"
             if ($reply -notmatch 'queued') { Write-Output $reply; exit 1 }
             Write-Output "-- $b"
@@ -173,7 +191,7 @@ switch ($Command) {
             Test-Alive
             foreach ($l in @(Read-Speech)) {
                 Write-Output "SR> $l"
-                if ($l -match $Arg) { exit 0 }
+                if ($l -match $argText) { exit 0 }
             }
             Start-Sleep -Milliseconds 250
         }
@@ -181,7 +199,7 @@ switch ($Command) {
         exit 1
     }
     "log" {
-        $tail = if ($Arg) { $Arg } else { "60" }
+        $tail = if ($argText) { $argText } else { "60" }
         Invoke-Harness "log?tail=$tail"
     }
     "shot" { Invoke-Harness "screenshot" 30 }
