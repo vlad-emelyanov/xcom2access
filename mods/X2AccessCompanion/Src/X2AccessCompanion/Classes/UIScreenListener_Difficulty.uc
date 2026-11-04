@@ -30,7 +30,7 @@ const IDX_SECONDWAVE_BASE = 100;
 event OnInit(UIScreen Screen)
 {
 	local UIShellDifficulty DiffScreen;
-	local string DiffName;
+	local string DiffName, Line;
 
 	DiffScreen = UIShellDifficulty(Screen);
 	if (DiffScreen == none)
@@ -47,10 +47,13 @@ event OnInit(UIScreen Screen)
 		DiffName = DiffScreen.m_arrDifficultyTypeStrings[DiffScreen.m_iSelectedDifficulty];
 	}
 
+	Line = DiffScreen.m_strSelectDifficulty;
 	if (DiffName != "")
-		AccessibilityData = DiffScreen.m_strSelectDifficulty $ ". " $ DiffName $ " selected";
-	else
-		AccessibilityData = DiffScreen.m_strSelectDifficulty;
+	{
+		class'X2AccessHelper'.static.AppendPart(Line, DiffName);
+		class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessVocab'.default.Selected);
+	}
+	AccessibilityData = Line;
 
 	// Enable Start button navigation (vanilla disables it — keyboard users need it)
 	if (DiffScreen.m_StartButton != none)
@@ -222,6 +225,7 @@ function string BuildAnnouncement(UIShellDifficulty DiffScreen, int FocusedIdx)
 {
 	local string Label;
 	local string StatusText;
+	local string Line;
 	local int SWIdx;
 	local UIMechaListItem ListItem;
 
@@ -237,9 +241,9 @@ function string BuildAnnouncement(UIShellDifficulty DiffScreen, int FocusedIdx)
 		if (Label == "")
 			return "";
 
-		if (StatusText != "")
-			return Label $ ". " $ StatusText;
-		return Label;
+		Line = Label;
+		class'X2AccessHelper'.static.AppendPart(Line, StatusText);
+		return Line;
 	}
 
 	// Bottom panel items — read labels from localized strings (Desc.Text is empty for these)
@@ -249,14 +253,20 @@ function string BuildAnnouncement(UIShellDifficulty DiffScreen, int FocusedIdx)
 			return DiffScreen.m_strDifficulty_SecondWaveButtonLabel;
 
 		case IDX_TUTORIAL:
-			return DiffScreen.m_strDifficultyEnableTutorial $ ". " $ class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_TutorialMechaItem);
+			Line = DiffScreen.m_strDifficultyEnableTutorial;
+			class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_TutorialMechaItem));
+			return Line;
 
 		case IDX_FIRSTVO:
-			return DiffScreen.m_strDifficultySuppressFirstTimeNarrativeVO $ ". " $ class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_FirstTimeVOMechaItem);
+			Line = DiffScreen.m_strDifficultySuppressFirstTimeNarrativeVO;
+			class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_FirstTimeVOMechaItem));
+			return Line;
 
 		case IDX_SUBTITLES:
 			Label = class'UIOptionsPCScreen'.default.m_strInterfaceLabel_ShowSubtitles;
-			return Label $ ". " $ class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_SubtitlesMechaItem);
+			Line = Label;
+			class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessHelper'.static.GetCheckboxState(DiffScreen.m_SubtitlesMechaItem));
+			return Line;
 
 		case IDX_SOUNDTRACK:
 			return class'UIOptionsPCScreen'.default.m_strAudioLabel_Soundtrack;

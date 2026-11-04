@@ -180,6 +180,7 @@ function string BuildAnnouncement(UIShellNarrativeContent NarrScreen, int Focuse
 	local string Label;
 	local string CheckState;
 	local string Desc;
+	local string Line;
 
 	// WOTC narrative item
 	if (FocusedIdx == IDX_XPACK)
@@ -193,7 +194,10 @@ function string BuildAnnouncement(UIShellNarrativeContent NarrScreen, int Focuse
 
 		if (Label == "")
 			return "";
-		return Label $ ". " $ CheckState $ ". " $ Desc;
+		Line = Label;
+		class'X2AccessHelper'.static.AppendPart(Line, CheckState);
+		class'X2AccessHelper'.static.AppendPart(Line, Desc);
+		return Line;
 	}
 
 	// Start button

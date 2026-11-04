@@ -181,7 +181,8 @@ function StepCategory(int Delta)
 		if (Line != "")
 		{
 			CurCategory = Cat;
-			NativeResult = CategoryName(Cat) $ ". " $ Line;
+			NativeResult = CategoryName(Cat);
+			class'X2AccessHelper'.static.AppendPart(NativeResult, Line);
 			return;
 		}
 	}

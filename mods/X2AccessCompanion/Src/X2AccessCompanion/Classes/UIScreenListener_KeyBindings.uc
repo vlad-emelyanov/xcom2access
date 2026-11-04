@@ -26,6 +26,7 @@ event OnInit(UIScreen Screen)
 	local UIKeybindingsPCScreen KBScreen;
 	local string Title;
 	local string Category;
+	local string Line;
 
 	KBScreen = UIKeybindingsPCScreen(Screen);
 	if (KBScreen == none)
@@ -38,10 +39,12 @@ event OnInit(UIScreen Screen)
 	Title = KBScreen.m_strTitle;
 	Category = GetCategoryName(KBScreen, LastCategory);
 
-	if (Title != "" && Category != "")
-		AccessibilityData = Title $ ". " $ Category;
-	else if (Title != "")
-		AccessibilityData = Title;
+	if (Title != "")
+	{
+		Line = Title;
+		class'X2AccessHelper'.static.AppendPart(Line, Category);
+		AccessibilityData = Line;
+	}
 	else
         AccessibilityData = class'X2AccessVocab'.default.KeyBindingsFallback;
 
