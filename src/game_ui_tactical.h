@@ -141,13 +141,19 @@ bool ActivateMouseControl(void* screen, int index);
 //
 // With a controller as the input device UITacticalHUD.OnInit spawns no mouse-controls strip; it
 // spawns EndTurnButton, SkyrangerButton and CharInfoButton, plain UIButtons on the HUD. (Read from
-// source; not measured live.) The HUD graph's Commands stop is built from EndTurnButton alone: the
-// soldier stop and `;` already carry CharInfo, and the Evac button is left out (the pad path is
-// XComTacticalInput.Stick_R3, a state function that takes an FName this layer cannot build).
+// source; not measured live.) The HUD graph's Commands stop is built from EndTurnButton and, while the
+// game shows it, SkyrangerButton (Evac, drawn with the R3 glyph): the soldier stop and `;` already
+// carry CharInfo. Evac has no slot on the ability bar (a commander ability), so R3 is its only pad
+// path - XComTacticalInput.Stick_R3, a state function taking an FName - and the companion's
+// ActivatePadEvac runs that chain.
 struct PadCommandsView {
     /// m_kMouseControls is null AND EndTurnButton exists — i.e. the controller branch ran.
     bool present = false;
     std::string endTurnLabel; // the button's retained text, else the HUD's m_strNavHelpEndTurn
+    /// SkyrangerButton exists AND is shown: UpdateSkyrangerButton's own verdict (PlaceEvacZone is
+    /// available), the very test Stick_R3 gates on. Mouse mode never reaches this (see present).
+    bool evacVisible = false;
+    std::string evacLabel; // the button's retained text (UITacticalHUD.m_strEvac); may be empty
 };
 
 /// Game thread only. `present` is false whenever the mouse strip exists, by construction.
@@ -164,6 +170,12 @@ enum class PadEndTurn {
 /// It adds no gate of its own for "not your turn" or "a move is running" — the mouse path has none;
 /// XGPlayer.EndTurn submits the skip only for the local player's own action phase. Game thread only.
 PadEndTurn ActivatePadEndTurn(void* screen);
+
+/// Press the Evac button as R3 does: the companion's ActivatePadEvac (visibility gate, input gate,
+/// tutorial gate, DirectConfirmAbility on PlaceEvacZone). `refusal` receives the companion's word
+/// when the game would not (or could not) raise placement. True when placement was raised; the
+/// targeting poll then speaks. Game thread only.
+bool ActivatePadEvac(std::string* refusal);
 
 // ---- the objectives list (UIObjectiveList) ----
 //

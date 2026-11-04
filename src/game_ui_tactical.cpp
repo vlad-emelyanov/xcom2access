@@ -82,6 +82,7 @@ constexpr int kMouseCtlButtonCount = 10;               // ButtonItems.Length, se
 // ---- the controller-mode command buttons (UITacticalHUD, controller branch of OnInit) ----
 // From the generated SDK's dump comments; pinned in sdk_layout_checks.cpp. NOT measured live.
 constexpr int32_t kTacHudEndTurnButtonOffset = 0x4F0; // UITacticalHUD::EndTurnButton (UIButton*)
+constexpr int32_t kTacHudSkyrangerButtonOffset = 0x4F8; // UITacticalHUD::SkyrangerButton (UIButton*)
 constexpr int32_t kTacHudEndTurnHintOffset = 0x540;   // ::m_strNavHelpEndTurn (localized FString)
 constexpr int32_t kPanelPlayerControllerOffset = 0x2C8; // UIPanel::PC (the XComTacticalController)
 // EPlayerEndTurnType_PlayerInput — the value XComTacticalInput.Back_Button and
@@ -453,6 +454,14 @@ PadCommandsView ReadPadCommands(void* screen)
     v.endTurnLabel = ReadFStringField(btn, kButtonTextOffset);
     if (v.endTurnLabel.empty())
         v.endTurnLabel = ReadFStringField(screen, kTacHudEndTurnHintOffset);
+    // SkyrangerButton is spawned hidden and shown by UpdateSkyrangerButton only while the evac
+    // ability is available (AA_Success), so the button's own visible bit is the game's verdict and
+    // the same one Stick_R3 tests. Single player only: multiplayer never spawns it.
+    void* evac = ReadPtrRaw(screen, kTacHudSkyrangerButtonOffset);
+    if (evac && (ReadU32Raw(evac, kPanelFlagsOffset) & kPanelVisible)) {
+        v.evacVisible = true;
+        v.evacLabel = ReadFStringField(evac, kButtonTextOffset);
+    }
     return v;
 }
 
@@ -477,6 +486,19 @@ PadEndTurn ActivatePadEndTurn(void* screen)
     } params{kEndTurnPlayerInput, 0};
     return CallNamedFunction(pc, "PerformEndTurn", &params) ? PadEndTurn::Done
                                                              : PadEndTurn::Failed;
+}
+
+bool ActivatePadEvac(std::string* refusal)
+{
+    // X2AccessTacticalReader.ActivatePadEvac takes no parameters, so the zeroed block CallCompanion
+    // hands a no-parameter function IS the complete parameter set. Its NativeResult is empty on
+    // success and one of our words on a refusal.
+    std::string answer;
+    if (!CallCompanion("X2AccessTacticalReader", "ActivatePadEvac", nullptr, &answer))
+        return false;
+    if (refusal)
+        *refusal = answer;
+    return answer.empty();
 }
 
 // ---- the objectives list (UIObjectiveList) ----

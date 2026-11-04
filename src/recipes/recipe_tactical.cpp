@@ -361,9 +361,8 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
             // UITacticalHUD.OnInit spawns the mouse strip only with the mouse active; otherwise it
             // spawns plain UIButtons on the HUD. (From source; not measured live.) This is the
             // structural ELSE of the strip above: ReadPadCommands refuses whenever the strip
-            // pointer exists, so mouse mode cannot reach it. One node, End Turn. The Evac button is
-            // left out (R3 is XComTacticalInput.Stick_R3, a state function taking an FName this
-            // layer cannot build) and the CharInfo button is the soldier stop's own button.
+            // pointer exists, so mouse mode cannot reach it. End Turn, then Evac while the game shows
+            // it; the CharInfo button is the soldier stop's own button.
             // No key hint: the sighted HUD draws a pad glyph there and the pad is not ours.
             GameUI::PadCommandsView pad = GameUI::ReadPadCommands(gScreen);
             if (pad.present) {
@@ -395,6 +394,31 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                     }
                 };
                 b.AddItem(ControlId::Structural("thud/cmd/pad/endturn/" + name), std::move(vt));
+
+                // Evac: SkyrangerButton, drawn only while the game says PlaceEvacZone is available
+                // (UpdateSkyrangerButton), so a mission without evac builds no node. The game gives
+                // the ability no place on the bar, so R3 was its only pad path; Enter here runs the
+                // same chain through the companion. Spoken with the button's own text. Pad branch
+                // only: mouse mode keeps the strip's slot 6 and never reaches this else-branch, so
+                // the two cannot double up. Activation raises free aim: the layer yields on its next
+                // tick and the targeting poll speaks, so success is silent here.
+                if (pad.evacVisible) {
+                    const std::string evacName
+                        = pad.evacLabel.empty() ? Vocab::CommandFallback(1) : pad.evacLabel;
+                    NodeVtable ev;
+                    ev.Type = &ButtonType();
+                    ev.Announcements.emplace_back(NodeAnnouncement::Static(evacName));
+                    ev.Announcements.back().Kind = AnnouncementKinds::Label;
+                    ev.OnActivate = []() {
+                        std::string refusal;
+                        if (GameUI::ActivatePadEvac(&refusal))
+                            return;
+                        // The game's own refusal is a sound; a pressed key must not be silent.
+                        Narrator::Say(Narrator::Channel::Focus,
+                            refusal.empty() ? Vocab::Disabled : GameUI::CleanText(refusal));
+                    };
+                    b.AddItem(ControlId::Structural("thud/cmd/pad/evac/" + evacName), std::move(ev));
+                }
                 b.EndRow();
                 b.PopContext();
             }
