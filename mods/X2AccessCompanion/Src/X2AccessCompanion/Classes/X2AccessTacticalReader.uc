@@ -1261,7 +1261,7 @@ private function bool BarActionAt(int Index, out AvailableAction Action,
 {
 	local UITacticalHUD HUD;
 	local UITacticalHUD_AbilityContainer Bar;
-	local XComGameState_Ability State;
+	local XComGameState_Ability Candidate;
 	local X2AbilityTemplate AbilityTemplate;
 	local int i, Icon;
 
@@ -1272,20 +1272,20 @@ private function bool BarActionAt(int Index, out AvailableAction Action,
 
 	for (i = 0; i < Bar.m_arrAbilities.Length; i++)
 	{
-		State = XComGameState_Ability(
+		Candidate = XComGameState_Ability(
 			`XCOMHISTORY.GetGameStateForObjectID(Bar.m_arrAbilities[i].AbilityObjectRef.ObjectID));
-		if (State != none)
+		if (Candidate != none)
 		{
-			AbilityTemplate = State.GetMyTemplate();
+			AbilityTemplate = Candidate.GetMyTemplate();
 			if (AbilityTemplate != none && AbilityTemplate.bCommanderAbility)
 				continue;
 		}
 		if (Icon == Index)
 		{
-			if (State == none)
+			if (Candidate == none)
 				return false;
 			Action = Bar.m_arrAbilities[i];
-			AbilityState = State;
+			AbilityState = Candidate;
 			return true;
 		}
 		Icon++;
