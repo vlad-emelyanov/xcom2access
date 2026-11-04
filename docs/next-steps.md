@@ -32,6 +32,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
+| [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -52,7 +53,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
-| [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | open | P2 | One go-there button with shooting spots |
 | [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | open | P2 | Evac and the Skyranger call on the pad |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -130,7 +130,7 @@ building; the user is to judge. Verify: on two or three maps, are the top three 
 sighted player would pick? Keyboard: the apostrophe key does the same.
 
 ### NS-003 One go-there button with shooting spots
-`open` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
+`fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
 
 User playtest 2026-11-03 (controller, Campaign 6); a request, not yet a design.
 LT+B (Positions, which plant the cursor as you step) and LT+RB (plant on any other scanner selection)
@@ -145,6 +145,15 @@ marker, and the marker tile itself as the fallback. The user also asked (same se
 toward the objective: Positions only uses the objective direction as a tie-break with no enemy in
 view; a stronger "toward the objective" weight belongs in the same rework. Fog rule unchanged:
 visible enemies only.
+
+Built (fa3a16b): apostrophe / pad LT+B (LT+RB an alias outside free aim) steps the options of the
+current scanner selection and plants each silently. Enemy: "Shot on <name>, <cover>, ..., <offset>",
+or "No spot with a shot on <name> this turn" (spoken, not planted). Marker: its tile, then spots
+toward it. Nothing selected: Positions. No enemy in view: objective progress weighs Clamp(gain,-12,20)*4.
+Probe cap 240, early stop at 80 shot tiles, loud "checked N of M". Hear: each kind, the refusal, no
+second tile readout on a plant, no hitch on a big map, and the log line when
+`UITacticalHUD_EnemyPreview.StandardAbilityTarget` is none (the final validity test is skipped then).
+With an enemy selected, the Positions ring is reached by Ctrl+PageDown.
 
 ### NS-004 Flank state on soldier switch
 `fixed-unverified` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover` (merged b67e9b0)
