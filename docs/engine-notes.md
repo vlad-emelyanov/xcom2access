@@ -315,7 +315,7 @@ and note that a rule with no measurement under it any more is a rule to delete, 
     per distinct class), and `ResolveBaseClassCached` backs a miss off from 1 s to 60 s. The scan cost
     when a `Derived` entry actually matches a subclass is UNMEASURED: on vanilla none ever did.
     GObjects scanning survives only as a fallback — for screens the stack does not manage
-    (`UIDialogueBox` is permanent and never pushed) and for the window while the stack itself is
+    (`UIDialogueBox` IS pushed: `AddDialog` pushes it once per class, see CLAUDE.md) and for the window while the stack itself is
     being rebuilt — and the first fallback per class is logged, so "not stack-managed" is a fact in
     the log rather than an assumption.
   - Topmost is not reachable: starting a campaign pops the narrative screen and leaves

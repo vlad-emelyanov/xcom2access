@@ -61,6 +61,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
+| [NS-024](#ns-024-tactical-wording-defects) | fixed-unverified | P3 | Tactical wording defects |
 | [NS-029](#ns-029-tactical-legacy-pack-mission-half) | fixed-unverified | P3 | Tactical Legacy Pack mission half |
 | [NS-037](#ns-037-strategy-chains-unexercised-branches) | fixed-unverified | P3 | Strategy chains unexercised branches |
 | [NS-043](#ns-043-avenger-hud-and-ant-farm-residual) | fixed-unverified | P3 | Avenger HUD and ant farm residual |
@@ -69,6 +70,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-046](#ns-046-black-market) | fixed-unverified | P3 | Black market |
 | [NS-047](#ns-047-campaign-endings-and-the-memorial) | fixed-unverified | P3 | Campaign endings and the memorial |
 | [NS-050](#ns-050-save-screen-and-text-entry) | fixed-unverified | P3 | Save screen and text entry |
+| [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | fixed-unverified | P3 | Legacy listeners join with a bare full stop |
+| [NS-052](#ns-052-dialog-recipe-caches-the-newest-box) | fixed-unverified | P3 | Dialog recipe caches the newest box |
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
@@ -77,7 +80,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-022](#ns-022-tactical-narration-gaps) | open | P3 | Tactical narration gaps |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
-| [NS-024](#ns-024-tactical-wording-defects) | open | P3 | Tactical wording defects |
 | [NS-025](#ns-025-hacking-odds-before-commit) | open | P3 | Hacking odds before commit |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
@@ -87,8 +89,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
 | [NS-041](#ns-041-photobooth-review-is-unread) | open | P3 | Photobooth review is unread |
 | [NS-048](#ns-048-main-menu-announced-twice-on-return) | open | P3 | Main menu announced twice on return |
-| [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | open | P3 | Legacy listeners join with a bare full stop |
-| [NS-052](#ns-052-dialog-recipe-caches-the-newest-box) | open | P3 | Dialog recipe caches the newest box |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
@@ -420,10 +420,14 @@ Reported during the Campaign 4 run, not yet confirmed or traced: destroyed cover
 the squad brief's enemy count disagrees with the unit readout's.
 
 ### NS-024 Tactical wording defects
-`open` · `P3` · tile cursor recenter, no-target readout
+`fixed-unverified` · `P3` · tile cursor recenter, no-target readout
 
 The no-target readout doubles a full stop and repeats the same fact in two languages (the localized
 string already ends in a period and carries the meaning). Recentering says the unit's name three times.
+
+Traced offline in round 13 (257c7ee): both already fixed by e1c4ffd / a1bad09 (the shot HUD says only
+the game's sentence; recenter names the unit once, "<floor>. Ally: <name>. Your tile"). Hear both,
+then delete.
 
 ### NS-025 Hacking odds before commit
 `open` · `P3` · hacking reader, `XComGameState_Ability.GetUISummary_HackingBreakdown`
@@ -737,17 +741,23 @@ dialog reads one terminator ("…меню? Все несохраненные…"
 then `grep -aoP 'TTS!?: "\K[^"]*' X2Access.log | grep -P '[.!?;:](\.\s|,\s)' | grep -v '\.\.\.'` is empty.
 
 ### NS-051 Legacy listeners join with a bare full stop
-`open` · `P3` · `UIScreenListener_Difficulty`, `_NarrativeContent`, `_KeyBindings`, `X2AccessGeoScanner`
+`fixed-unverified` · `P3` · `UIScreenListener_Difficulty`, `_NarrativeContent`, `_KeyBindings`, `X2AccessGeoScanner`
 
 They build `Label $ ". " $ Value` instead of `X2AccessHelper.AppendPart`, so a label ending in a colon
 voices a doubled terminator. Fix each listener when it is retired for a recipe; `X2AccessGeoScanner`
 has no recipe queued, so fix it on its own.
 
+Built (257c7ee): all four join with `AppendPart`; Difficulty's English " selected" is the `Selected`
+word. Hear a colon-ended label on each screen and the geoscape category step.
+
 ### NS-052 Dialog recipe caches the newest box
-`open` · `P3` · dialog recipe
+`fixed-unverified` · `P3` · dialog recipe
 
 It attaches wherever a `UIDialogueBox` shows (deliberate) and caches the newest box, which a
 presentation-layer change could leave stale. Switch to a screen-stack walk (the box IS pushed).
+
+Built (257c7ee): `GameUI::FindDialogScreen` walks the stack top first; the object scan is the
+fallback. Hear the Ironman and tutorial confirm dialogs attach and read.
 
 ### NS-053 Pause menu mod rows
 `fixed-unverified` · `P3` · `ActivatePauseMenuItem`
