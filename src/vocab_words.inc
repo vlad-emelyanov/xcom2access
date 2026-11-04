@@ -310,6 +310,7 @@
     "GeoscapeLeaveHintPad",
     "GeoscapeResNetOn",
     "GeoscapeResNetOff",
+    "DifficultyConfirmHintPad",
     "GeoscapeTrayEmpty",
     "GeoscapeUnmetFaction",
     "GeoscapeRegionActions",

@@ -6,6 +6,7 @@
 #include "recipes/recipe_context.h"
 #include "recipes/recipes.h"
 #include "tactical_hud.h"
+#include "text_input.h"
 #include "avenger.h"
 #include "narrator.h"
 #include "ue3_reflection.h"
@@ -1510,7 +1511,9 @@ void Init()
     // own Backspace still reaches screens such as save/load and text entry. CurrentNode reads
     // the already-built graph; activeWhen must not rebuild it inside the window procedure.
     auto secondaryAvailable = []() {
-        if (!gAttached || !gFocused || !gGraph)
+        // Backspace is the field's own while a text box is up: a claim here would swallow it
+        // from the save-name box and run the focused row's action instead.
+        if (!gAttached || !gFocused || !gGraph || TextInput::IsActive())
             return false;
         const GraphNode* node = gGraph->CurrentNode();
         return node && static_cast<bool>(node->Vtable.OnSecondary);

@@ -403,10 +403,19 @@ function GoThere(int Delta)
 }
 
 // The Positions ring as the verb's fallback: the same step the dedicated cycle gave, plus the plant cue.
+//
+// The ring cursor is the PLAYER's category, so the fallback gives it back: a soldier switch changes
+// which entries the selected category lists, the old selection can be gone, and the verb then reads
+// the Positions ring once without turning every later Page key into a Positions key.
 private function GoThroughPositions(int Delta)
 {
+	local int PrevCategory;
+
+	PrevCategory = CurCategory;
 	ScanCategory(CAT_POSITIONS, Delta);
 	bGoReady = bSelValid && CurCategory == CAT_POSITIONS;
+	if (PrevCategory != CAT_POSITIONS && PrevCategory >= 0 && PrevCategory < CAT_COUNT)
+		CurCategory = PrevCategory;
 }
 
 // Asked by native right after GoThere: "1" when the step landed on a tile to plant the cursor on.
@@ -781,6 +790,7 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 	local StateObjectReference ShooterRef;
 	local array<StateObjectReference> MineToSee, ViaSquadsight;
 	local AccessMarker M;
+	local string Hit;
 
 	History = `XCOMHISTORY;
 	ActiveUnit = class'X2AccessTileReader'.static.ActiveUnitState();
@@ -822,9 +832,14 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 		// target (the SpottedBySquad case above) and with no soldier selected: the clause is the
 		// default shot's number or nothing, never a guess. No damage and no ranking — the ring
 		// stays in distance order.
+		// With an empty weapon the odds clause gives way to its reason: the HUD offers no shot.
 		if (ActiveUnit != none)
-			class'X2AccessHelper'.static.AppendComma(M.Detail,
-				class'X2AccessTacticalReader'.static.DescribeTargetHitChance(UnitState));
+		{
+			Hit = class'X2AccessTacticalReader'.static.DescribeTargetHitChance(UnitState);
+			if (Hit == "")
+				Hit = class'X2AccessTacticalReader'.static.DescribeOutOfAmmo(ActiveUnit);
+			class'X2AccessHelper'.static.AppendComma(M.Detail, Hit);
+		}
 
 		// The same words the shot readout uses, from the same functions — see
 		// X2AccessTacticalReader.DescribeTargetCover.

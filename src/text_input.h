@@ -30,4 +30,8 @@ void OnTick();
 /// A multiline input dialog is up (cached flags, safe from any thread). Help context only.
 bool IsMultiLineActive();
 
+/// Any input dialog (the save-name box included) is up (cached, safe from any thread). Keys that
+/// edit text belong to the field then, so a menu claim on one of them stands down.
+bool IsActive();
+
 } // namespace TextInput

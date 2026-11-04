@@ -882,6 +882,24 @@ static function string HitChanceWords(int Hit)
 		@ class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.PercentValue, Hit);
 }
 
+// "Out of ammo" when the unit's primary weapon holds a clip and the clip is empty, else "". An
+// infinite-ammo weapon never answers. This is the reason Fire is gone from the bar while RELOAD
+// leads it, and the reason no shot odds are owed; shared by the soldier line, the reload help and
+// the scanner's enemy entries so the three cannot disagree.
+static function string DescribeOutOfAmmo(XComGameState_Unit Unit)
+{
+	local XComGameState_Item Weapon;
+
+	if (Unit == none)
+		return "";
+	Weapon = Unit.GetPrimaryWeapon();
+	if (Weapon == none || !Weapon.ShouldDisplayWeaponAndAmmo() || Weapon.HasInfiniteAmmo())
+		return "";
+	if (Weapon.Ammo > 0)
+		return "";
+	return class'X2AccessVocab'.default.OutOfAmmo;
+}
+
 // The hit chance the Targets stop would show for this unit, in HitChanceWords, or "" when the
 // selected soldier cannot target it with that ability. The ability is chosen in the order
 // UITacticalHUD_Enemies.GetHitChanceForObjectRef chooses it: the targeting method's own ability when
@@ -931,6 +949,11 @@ static function string DescribeTargetHitChance(XComGameState_Unit TargetUnit)
 				`XCOMHISTORY.GetGameStateForObjectID(DefaultAction.AbilityObjectRef.ObjectID));
 	}
 	if (AbilityState == none || AbilityState.OwnerStateObject.ObjectID != ActiveUnit.ObjectID)
+		return "";
+	// The bar's array can be a refresh behind the weapon: an empty clip or any other live refusal
+	// means the HUD offers no shot, so no odds are owed (the scanner once read HIT 88 percent over
+	// a HUD saying no targets available). CanActivateAbility is the rules' own check, costs included.
+	if (AbilityState.CanActivateAbility(ActiveUnit) != 'AA_Success')
 		return "";
 
 	if (!bFromMethod)
@@ -1323,12 +1346,25 @@ function DescribeBarAbilityHelp(int Index)
 	local AvailableAction Action;
 	local XComGameState_Ability AbilityState;
 	local UISummary_Ability Summary;
+	local string OutText, Joined;
 
 	NativeResult = "";
 	if (!BarActionAt(Index, Action, AbilityState))
 		return;
 	Summary = AbilityState.GetUISummary_Ability();
 	NativeResult = `XEXPAND.ExpandString(Summary.Description);
+	// Y on RELOAD of an empty weapon is where a player asks why the bar changed: lead with it.
+	if (AbilityState.GetMyTemplate() != none && AbilityState.GetMyTemplate().DataName == 'Reload')
+	{
+		OutText = DescribeOutOfAmmo(XComGameState_Unit(
+			`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID)));
+		if (OutText != "")
+		{
+			Joined = OutText;
+			class'X2AccessHelper'.static.AppendPart(Joined, NativeResult);
+			NativeResult = Joined;
+		}
+	}
 }
 
 // Enter on a head: the strip's own click. FXS_L_MOUSE_UP on an icon is SelectEnemyByIndex —

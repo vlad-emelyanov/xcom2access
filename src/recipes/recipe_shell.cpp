@@ -542,7 +542,12 @@ std::unique_ptr<GraphRender> BuildDifficulty()
 std::string DifficultyName()
 {
     std::string title = GameUI::ReadDifficulty(gScreen).title;
-    return title.empty() ? Vocab::ScreenDifficultyFallback : title;
+    if (title.empty())
+        title = Vocab::ScreenDifficultyFallback;
+    // A only checks a row here and the page never says what goes on: X is the game's CONTINUE.
+    if (KeyboardGate::ControllerMode() && !GameUI::ReadDifficulty(gScreen).secondWaveOpen)
+        AppendPhrase(title, std::string(Vocab::DifficultyConfirmHintPad));
+    return title;
 }
 
 // The Ironman choice: a warning and two buttons, nothing else on the screen.
