@@ -246,6 +246,7 @@ var localized string CinematicStart;
 var localized string CinematicStartPad;
 var localized string ScreenMissionBlade;
 var localized string MissionBladeNoText;
+var localized string MissionBladePadA;
 var localized string ReportNoText;
 var localized string LegalDocumentNoText;
 var localized string ScreenResearchUnlocked;

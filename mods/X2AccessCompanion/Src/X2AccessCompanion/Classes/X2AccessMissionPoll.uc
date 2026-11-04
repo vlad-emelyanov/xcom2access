@@ -62,6 +62,11 @@ var config int TurnBriefIndex;
 // short turn-start one (see DeferSquadBrief).
 var config bool bBriefWanted;
 
+// A new XCom turn began with the brief armed: the selection poll must forget who it last announced,
+// so the soldier the turn starts on is read after the brief even when it is the SAME soldier the
+// last turn ended on (the poll speaks only a CHANGE, and nothing changes then). See TakeReselect.
+var config bool bReselectPending;
+
 // Real time when the brief was armed. A long visualization can outlast the idle-poll wait count, so
 // the pending state is also capped by the clock (TURN_BRIEF_REAL_LIMIT seconds).
 var config float TurnBriefStartTime;
@@ -176,6 +181,7 @@ static function EndSession()
 	default.CountdownMemo = "";
 	default.bTurnBriefPending = false;
 	default.bBriefWanted = false;
+	default.bReselectPending = false;
 	default.TurnBriefWaits = 0;
 	default.FirstTurnHoldStart = 0;
 	default.FirstTurnIdleStart = 0;
@@ -259,6 +265,7 @@ static function ArmTurnBrief(int PlayerID)
 		return;
 
 	default.bTurnBriefPending = true;
+	default.bReselectPending = true;
 	default.TurnBriefWaits = 0;
 	default.TurnBriefStartTime = class'WorldInfo'.static.GetWorldInfo().RealTimeSeconds;
 	default.TurnBriefIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
@@ -368,6 +375,16 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 	default.bBriefWanted = false;
 	if (Line != "")
 		class'X2AccessNarrator'.static.Alert(Line);
+}
+
+// True once per armed turn, after the brief has been spoken or dropped: the caller forgets its last
+// announced soldier so the turn's opening selection is read again (NS-082, the missing soldier line).
+static function bool TakeReselect()
+{
+	if (!default.bReselectPending)
+		return false;
+	default.bReselectPending = false;
+	return true;
 }
 
 // True from the moment the XCom turn begins until its brief has been spoken: the window in which the
