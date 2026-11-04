@@ -31,8 +31,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-084](#ns-084-mission-objective-missing-from-the-scanner-markers) | open | P1 | Mission objective missing from the scanner Markers |
-| [NS-085](#ns-085-tutorial-box-modal-is-silent-and-swallows-the-pad) | open | P1 | Tutorial box modal is silent and swallows the pad |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -490,21 +488,6 @@ after the mission the upgrade pick, squad review, medal and end screen attach in
 loss header and the offline-hidden leaderboard button. Left out on purpose: the leaderboards, the
 online daily squad select, the timer colours, the never-pushed medal descriptions.
 
-### NS-084 Mission objective missing from the scanner Markers
-`open` · `P1` · `X2AccessObjectScanner`
-
-Journey 14, GOps "Destroy Alien Relay" (Cairo): Markers held only "Objective: Open/Close Door, 35
-tiles south-west"; the relay never appeared, the 7-turn timer ran out and the mission failed. Gatecrasher's
-"Plant X4" marker works, so the source differs per objective kind. Probe which state object or
-objective marker the relay uses before fixing.
-
-### NS-085 Tutorial box modal is silent and swallows the pad
-`open` · `P1` · tactical modal recipes
-
-Journey 14: a `UITutorialBox` ("Target Preview") opened at the start of mission 2. Nothing was
-spoken, the navigator was detached, scanner chords and LT+LB did nothing, and only A closed it. `/tutorial`
-held the text. It should read its title and body on open and name A.
-
 ### NS-086 Out of ammo and fire availability
 `open` · `P2` · `X2AccessTacticalReader`, HUD layer
 
@@ -668,10 +651,18 @@ when it opens; the soldier's name, new class and ability are reachable only by a
 its lines. The opening line should carry the name and class, as other alerts lead with their body.
 
 Built (7827907, `BuildPopup`): with the 7-line shape the first line is "SOLDIER PROMOTED, <RANK>, <Name>,
-<CLASS>, 1 of 4"; Down reads the ability caption, name and description. Journey 14 heard that line on DUp, but
-nothing was spoken on open, twice, and the same for `UIFactionPopup`: popups that open straight after
-a cinematic are silent until the first arrow (the Start press that skips the cinematic may be
-flushing it). Probe the open path before fixing.
+<CLASS>, 1 of 4"; Down reads the ability caption, name and description.
+
+Probed (DP): journey 14 reported nothing spoken on open for the class-earned `UIAlert` and `UIFactionPopup`
+right after a cinematic. The ASI log of that very session (`X2Access.3.log`) shows the open line handed to
+TTS on attach every time: 12:53:44 "SOLDIER PROMOTED, SQUADDIE, Sq. Moshe Chazan, SHARPSHOOTER, 1 of 4"
+(14.9 s after the detach, i.e. after the movie), 12:55:17 the same for Chatterjee, 13:01:51 "RESISTANCE
+FACTION LOCATED, Reapers". The line repeated 4 to 6 s later is the first arrow. No cinematic flush, no
+suppression on the speech path (`Narrator::Say`/`Flush`/`TTS::Speak` hold no movie or load gate), and the
+navigator's own cinematic gate opens only when the movie is gone. So the mod spoke; the silence the
+journey heard is the harness (a line spoken between two `xctl` calls is printed by whichever call polls next)
+or the reader on the far side. Not fixed, nothing to fix found. Verify with a real reader's ear the next
+time a promotion follows a mission.
 
 ### NS-088 Small strategy reports from journey 14
 `open` · `P3` · alert and research recipes

@@ -821,6 +821,12 @@ rule applies: don't drive a session someone else is driving.
    FriendlyDisplayName → interact ability → IsDoor → MustBeHacked → "object". Worth knowing that
    the targeting layer's `DescribeNonUnitTarget` uses only the last three, so its "Interactive
    object" has the same blind spot and the same fix available.
+   ⚠ 2026-11-04: `Interact_OpenDoor` is the class DEFAULT (`defaultproperties`, `:1228`), so a
+   destroy-only actor with no interaction of its own carries it. The Destroy Alien Relay
+   (`ARC_RelayTransmitter_Anim_T1`, an ObjectiveInfo-owning interactive object, Health 6) read "Open/Close
+   Door" in Markers and looked like a missing objective (NS-084). The ability branch now skips
+   Interact_OpenDoor on a non-door, and an objective target whose label is still the generic fallback
+   takes the mission's display name (heard live: "Objective: Destroy the Alien Relay").
 2. **`GetLootingName()` dereferences `GetVisualizer()` unguarded** — it will crash on an object
    whose visualizer has not been created. Our call site must guard; confirm how often that happens.
 3. **Does a Shift release really cycle the soldier?** ⚠ **PARTLY ANSWERED 2026-08-20 — still open,
