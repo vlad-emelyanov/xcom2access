@@ -73,6 +73,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
+| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | fixed-unverified | P3 | Class-earned popup reads only its title |
 | [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
 | [NS-061](#ns-061-right-stick-after-the-pad-wakes) | needs-pad | P3 | Right stick after the pad wakes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
@@ -90,7 +91,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | open | P3 | Class-earned popup reads only its title |
+| [NS-078](#ns-078-armory-reads-ap-) | open | P3 | Armory reads "AP: ??" |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -610,13 +611,24 @@ status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walk
 label it as one).
 
 ### NS-076 Class-earned popup reads only its title
-`open` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
+`fixed-unverified` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
 
 Round 13 verifier, controller mode: the class-earned popup speaks only "SOLDIER PROMOTED, 1 of 7"
 when it opens; the soldier's name, new class and ability are reachable only by arrowing through
 its lines. The opening line should carry the name and class, as other alerts lead with their body.
 
+Built (7827907, `BuildPopup`): with the 7-line shape the first line is "SOLDIER PROMOTED, <RANK>, <Name>,
+<CLASS>, 1 of 4"; Down reads the ability caption, name and description. Hear one promotion.
+
 ## Avenger and Armory
+
+### NS-078 Armory reads "AP: ??"
+`open` · `P3` · `X2AccessArmoryReader`, armory recipe
+
+Round 13 verifier C, controller mode, Campaign 4: an RB section of the armory speaks `AP: ??`, and the
+same line was spoken once before `Cpl. Jia Li Pan` on LT+RB. Check with `shot` whether the game draws
+"??" there (then it is parity) or our read takes an unset value.
+
 
 ### NS-040 Round 12 Avenger and Armory fixes
 `fixed-unverified` · `P1` · `X2AccessArmoryReader`, `X2AccessPromotionReader`, `X2AccessAvengerReader`, `gamepad.cpp` (merged 5520080, 7b7c1f4 + 1faf299; `surfaces/avenger.md`, `input-map.md`)
