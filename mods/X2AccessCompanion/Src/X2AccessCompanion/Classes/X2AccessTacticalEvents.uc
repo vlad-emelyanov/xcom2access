@@ -249,13 +249,21 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	// BuildVisualizationForConcealmentChanged gives the squad ONE instigator flyover.
 	Template.AddCHEvent('SquadConcealmentEntered', OnSquadConcealmentEntered, ELD_OnStateSubmitted, 50);
 	Template.AddCHEvent('UnitConcealmentEntered', OnUnitConcealmentEntered, ELD_OnStateSubmitted, 45);
-	Template.AddCHEvent('UnitPanicked', OnUnitPanicked, ELD_OnStateSubmitted, 45);
+	// 'UnitPanicked' is deliberately NOT listened to: X2Effect_Panicked draws a flyover and a toast
+	// (the unit is panicked) that PollEventNotices already speaks, so a line of ours was a second voice
+	// for the same fact. The old line also used XComPresentationLayer.m_strUnitPanicked, which only the
+	// legacy XGUnit panicking state shows.
 	// The shield breaking is an OUTCOME of the shot, so it rides the same window as the damage line:
 	// XComGameState_Unit.TakeDamage triggers 'UnitTakeEffectDamage' (:5874) and then 'ShieldsExpended'
 	// (:5884) in one state, and the deferred queue keeps that order. On state submit it was spoken
 	// before the shot's own action line.
 	Template.AddCHEvent('ShieldsExpended', OnShieldsExpended, ELD_OnVisualizationBlockCompleted, 40);
 	Template.AddCHEvent('UnitEvacuated', OnUnitEvacuated, ELD_OnStateSubmitted, 40);
+
+	// The reinforcement flare. The spawner announces itself from OnBeginTacticalPlay, and the spawner's
+	// own handler (default priority 50, same window) selects the pod and submits the state that draws
+	// the flare, so this one runs AFTER it at priority 10 and reads the latest version of the spawner.
+	Template.AddCHEvent('ReinforcementSpawnerCreated', OnReinforcementSpawnerCreated, ELD_OnStateSubmitted, 10);
 
 	// Registration is the one failure mode with no symptom other than silence: an X2EventListener
 	// that the template manager never discovers looks exactly like a mission where nothing
@@ -1467,24 +1475,6 @@ static function string UnitConcealedLine(XComGameState_Unit Unit)
 	return UnitName(Unit) $ ":" @ class'X2StatusEffects'.default.ConcealedFriendlyName $ ".";
 }
 
-static function EventListenerReturn OnUnitPanicked(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
-{
-	local XComGameState_Unit Unit;
-
-	Unit = XComGameState_Unit(EventData);
-	if (!IsNarratable(Unit))
-		return ELR_NoInterrupt;
-
-	if (Unit.IsFriendlyToLocalPlayer())
-		class'X2AccessNarrator'.static.Alert(class'X2AccessVocab'.static.FillS(
-			class'XComPresentationLayer'.default.m_strUnitPanicked, UnitName(Unit)));
-	else
-		class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
-			class'XComPresentationLayer'.default.m_strUnitPanicked, UnitName(Unit)));
-
-	return ELR_NoInterrupt;
-}
-
 static function EventListenerReturn OnUnitEvacuated(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local XComGameState_Unit Unit, Latest;
@@ -1552,6 +1542,61 @@ static function EventListenerReturn OnUnitEvacuated(Object EventData, Object Eve
 // (an Alert at submission) for the same move, and the drop lands after "Enemy turn."; an Alert
 // here would cut those short. The cutscene runs for seconds, so a queued line has the time.
 
+// The flare the game draws where a reinforcement group will land, and pans the camera to
+// (BuildVisualizationForSpawnerCreation: effect at SpawnInfo.SpawnLocation, CenterCameraOnEffectDuration).
+// The HUD countdown ("Reinforcements incoming, 3 turns") is spoken by X2AccessMissionPoll and carries
+// the WHEN; this line carries the WHERE, as the offset from the selected soldier, so the two never say
+// the same fact. Only a group that has a countdown and a kind that builds the flare (the drop itself
+// is the drop line), and only once the mission has been briefed: the event also replays on a load,
+// where the orientation line is the first voice.
+static function EventListenerReturn OnReinforcementSpawnerCreated(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	local XComGameState_AIReinforcementSpawner Spawner, Latest;
+	local XComGameState_Unit Active;
+	local TTile FlareTile;
+	local vector FlarePos;
+	local string Bearing;
+
+	Spawner = XComGameState_AIReinforcementSpawner(EventData);
+	if (Spawner == none)
+		return ELR_NoInterrupt;
+	if (!class'X2AccessMissionPoll'.static.IsBriefed())
+		return ELR_NoInterrupt;
+
+	Latest = XComGameState_AIReinforcementSpawner(`XCOMHISTORY.GetGameStateForObjectID(Spawner.ObjectID));
+	if (Latest == none)
+		Latest = Spawner;
+	if (Latest.Countdown <= 0 || !SpawnKindDrawsFlare(Latest.SpawnVisualizationType))
+		return ELR_NoInterrupt;
+
+	Active = class'X2AccessTileReader'.static.ActiveUnitState();
+	if (Active == none)
+		return ELR_NoInterrupt;
+
+	// Via a local: GetTileCoordinatesFromPosition takes its vector as const out.
+	FlarePos = Latest.SpawnInfo.SpawnLocation;
+	FlareTile = `XWORLD.GetTileCoordinatesFromPosition(FlarePos);
+	Bearing = class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, FlareTile);
+	if (Bearing == "")
+		return ELR_NoInterrupt;
+
+	class'X2AccessNarrator'.static.Combat(class'X2AccessVocab'.static.FillS(
+		class'X2AccessVocab'.default.ReinforcementFlare, Bearing));
+
+	return ELR_NoInterrupt;
+}
+
+// The spawn kinds whose spawner-creation state builds the flare, mirroring
+// XComGameState_AIReinforcementSpawner.OnReinforcementSpawnerCreated (the object scanner holds the
+// same test privately).
+static function bool SpawnKindDrawsFlare(name SpawnVisualizationType)
+{
+	return SpawnVisualizationType != ''
+		&& SpawnVisualizationType != 'TheLostSwarm'
+		&& SpawnVisualizationType != 'ChosenSpecialNoReveal'
+		&& SpawnVisualizationType != 'ChosenSpecialTopDownReveal';
+}
+
 static function EventListenerReturn OnScamperBegin(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	local string Line;
@@ -1593,9 +1638,9 @@ static function string BuildRevealLine(XComGameStateContext_RevealAI RevealConte
 	local XComGameStateHistory History;
 	local XComGameState_Unit Unit;
 	local X2CharacterTemplate FirstSeen;
-	local array<string> Names;
-	local array<int> Counts;
-	local string Line, Roster;
+	local array<string> Names, SurprisedNames;
+	local array<int> Counts, SurprisedCounts;
+	local string Line, Roster, SurprisedRoster, SurprisedWord;
 	local int i;
 
 	if (RevealContext == none || RevealContext.RevealAIEvent != eRevealAIEvent_Begin)
@@ -1620,18 +1665,41 @@ static function string BuildRevealLine(XComGameStateContext_RevealAI RevealConte
 	}
 
 	Roster = JoinRoster(Names, Counts);
-	if (Roster == "")
+
+	// The "Surprised" flyover X2Action_RevealAIBegin.ShowSurprisedFlyover draws over each surprised
+	// scamperer once the matinee ends, under its own test: alive and not incapacitated at this frame.
+	// The word is the game's (the action's localized SurprisedText). It is said even when the drop
+	// already named the pod, because the game draws it then too.
+	SurprisedWord = class'X2Action_RevealAIBegin'.default.SurprisedText;
+	if (SurprisedWord != "")
+	{
+		for (i = 0; i < RevealContext.SurprisedScamperUnitIDs.Length; i++)
+		{
+			Unit = XComGameState_Unit(History.GetGameStateForObjectID(RevealContext.SurprisedScamperUnitIDs[i], , HistoryIndex));
+			if (Unit == none || !Unit.IsAlive() || Unit.IsIncapacitated())
+				continue;
+
+			CountName(UnitName(Unit), SurprisedNames, SurprisedCounts);
+		}
+		SurprisedRoster = JoinRoster(SurprisedNames, SurprisedCounts);
+	}
+
+	if (Roster == "" && SurprisedRoster == "")
 		return "";
 
-	Line = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.EnemySighted, Roster);
+	if (Roster != "")
+		Line = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.EnemySighted, Roster);
 
 	// The game marks the reveal that is this campaign's first look at a type and plays the matinee
 	// on that unit; Central's line follows through the commlink. The template is what the context
 	// stores, so read it there rather than re-asking the HQ, which has already been updated.
 	FirstSeen = RevealContext.FirstEncounterCharacterTemplate;
-	if (FirstSeen != none && FirstSeen.strCharacterName != "")
+	if (Roster != "" && FirstSeen != none && FirstSeen.strCharacterName != "")
 		class'X2AccessHelper'.static.AppendPart(Line, class'X2AccessVocab'.static.FillS(
 			class'X2AccessVocab'.default.NewEnemyType, FirstSeen.strCharacterName));
+
+	if (SurprisedRoster != "")
+		class'X2AccessHelper'.static.AppendPart(Line, SurprisedWord $ ":" @ SurprisedRoster $ ".");
 
 	return Line;
 }
@@ -2511,6 +2579,12 @@ static function string UnitName(XComGameState_Unit Unit)
 static function bool RollsToHit(X2AbilityTemplate AbilityTemplate)
 {
 	if (AbilityTemplate.AbilityToHitCalc == none)
+		return false;
+
+	// A hack always writes eHit_Success into its result (X2AbilityToHitCalc_Hacking.RollForAbilityHit);
+	// the real roll is the hacking pad's, which the hacking reader speaks when the meter stops. A
+	// result word here read "Hit" over a hack that then failed.
+	if (X2AbilityToHitCalc_Hacking(AbilityTemplate.AbilityToHitCalc) != none)
 		return false;
 
 	return X2AbilityToHitCalc_DeadEye(AbilityTemplate.AbilityToHitCalc) == none;

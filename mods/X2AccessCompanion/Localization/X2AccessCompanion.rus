@@ -348,6 +348,7 @@ ReinforcementsTransport="Подкрепления на транспортник�
 ReinforcementsPsiGate="Подкрепления через пси-врата:"
 ReinforcementsDrop="Высадка подкреплений:"
 ChosenArrives="Прибыл Избранный:"
+ReinforcementFlare="Сигнал подкреплений: <XGParam:StrValue0/>."
 NotTargeting="Наведение не активно"
 NoAbilitySelected="Способность не выбрана"
 NoFreeAimBreakdown="При свободном наведении расчёт выстрела недоступен"

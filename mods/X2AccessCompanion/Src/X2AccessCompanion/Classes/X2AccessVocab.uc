@@ -566,6 +566,7 @@ var localized string ReinforcementsTransport;
 var localized string ReinforcementsPsiGate;
 var localized string ReinforcementsDrop;
 var localized string ChosenArrives;
+var localized string ReinforcementFlare;
 
 // Tactical HUD, target strip, shot breakdown and free aim.
 var localized string NotTargeting;
