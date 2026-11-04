@@ -228,6 +228,15 @@ Traps met driving a campaign through `xctl` (2026-11-04):
   with a list, read each `SR>` line before trusting the next press (a list reorders by date).
 - A virtual pad `X` reaches the engine (the filter's virtual counter rises) yet did not fire the
   Covert Actions CONFIRM ACTION; treat a silent pad X as "needs the physical pad", not as proof either way.
+- A worktree has no `.env`, no `deps/X2ModBuildCommon`, no `deps/X2WOTCCommunityHighlander` and no
+  `mods/BuildCache`: `xctl build` needs the first (copy it from the main tree), and the companion's
+  `cmake --target deploy` needs all four. Copy the two submodule trees WITHOUT their `.git` file (a copied
+  `.git` pointer breaks `git status` in the worktree) and copy `mods/BuildCache/*ModShaderCache.upk` with a
+  fresh timestamp; without the cache the build runs the shader precompile (an SDK `XComGame.exe`) which sat
+  at 1 s of CPU for 20 minutes. Kill that process, copy the cache, rerun.
+- A first A on an Avenger room can land on the room's shortcut bar if sent inside a few seconds of the
+  arrival ("Room shortcuts, BRIDGE"), and a second A there flies the Avenger. Wait for the room's first row
+  ("View Photos") before pressing A.
 - `regress.ps1 help` can fail once on a lost first key (`key F24` then `?` passed by hand the same minute).
 
 ## Speech regression runner

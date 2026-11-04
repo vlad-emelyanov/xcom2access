@@ -675,6 +675,14 @@ void Detach()
     if (gAttached && gActive == &kGeoscapeRecipe
         && gState.CurKey.StructuralKey.rfind("geoscape/e", 0) == 0)
         gGeoFocusKey = gState.CurKey.StructuralKey;
+    // A pending load survives its confirmation dialog, and the quiet window restarts when that
+    // dialog goes: the player may read "CONFIRM LOAD GAME" for longer than kLoadStartQuietMs, and
+    // a window that ran from the row press had expired by the confirm (live 2026-11-04: two
+    // minutes on the dialog, then the pause menu was announced again two seconds before the
+    // map travel took it away). A declined load re-attaches the list, which clears the pending
+    // load itself.
+    if (gAttached && gActive == &kDialogRecipe && gLoadStartedMs)
+        gLoadStartedMs = GetTickCount64();
     ParkFocus();
     ClearGeoscapeHover();
     GeoScanner::DisarmRing();

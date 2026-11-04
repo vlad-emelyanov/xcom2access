@@ -2174,7 +2174,8 @@ bool SendRowCommand(void* rowItem, int cmd, bool* handled)
 {
     // Direction commands act on the press phase, everything else on release (see the
     // kActionPress/kActionRelease comment).
-    bool isDirection = cmd == kCmdArrowLeft || cmd == kCmdArrowRight;
+    bool isDirection = cmd == kCmdArrowLeft || cmd == kCmdArrowRight || cmd == kCmdBumperLeft
+        || cmd == kCmdBumperRight;
     struct {
         int32_t Cmd;
         int32_t Arg;

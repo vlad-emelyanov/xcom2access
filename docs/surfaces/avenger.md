@@ -858,3 +858,14 @@ caught their pushes, no empty heading in the speech ring.
   moves the arrow without re-sorting), so Enter on one fires the header's own
   `OnMouseEvent(FXS_L_MOUSE_UP)`: select the column, or flip it when it already sorts. Unflipped
   is ascending for all five — every comparator has the same `A < B → 1` shape.
+
+## The soldier cycle is spoken by a watch, not by the key (round 13)
+
+LT + RB / LT + LB (pad) and E / Q (keyboard) reach the same bumper command, which the game takes on the
+PRESS phase (`engine-notes.md`). The words come from one place: `avenger.cpp` `PollSoldierCycle` calls
+`X2AccessArmoryReader.DescribeCycledSoldier` every tick while an armory-family screen is on top, and the
+companion answers only when the screen's soldier differs from the last poll's (`CycledUnitId`; the first
+sight is a baseline, not news). So the pad, the keyboard and a mouse click all speak the same line once.
+The baseline is dropped only after 10 polls with no armory-family screen on the stack: the promotion
+screen raises a "soldier promoted" popup and re-pushes itself on a cycle, and must not make the watch
+forget who it had.

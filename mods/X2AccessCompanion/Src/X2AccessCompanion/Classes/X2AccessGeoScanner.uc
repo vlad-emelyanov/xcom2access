@@ -719,6 +719,70 @@ function DescribeEntryLead(int ObjectID)
 		`XCOMHISTORY.GetGameStateForObjectID(ObjectID)));
 }
 
+// The text of the tooltip the map draws for this pin, for the tray's Y. UIStrategyMap.ShowTooltip
+// activates the UITextTooltip whose data row has Id == MapItem.CachedTooltipId, and that row's
+// sTitle and sBody are exactly what the tooltip draws ("Scanning at this site provides a steady
+// increase in Intel."). The Resistance HQ pin parks its scan tooltip under ScannerTooltipId
+// instead, so that id is the second try. Empty when the pin owns no tooltip text (a mission pin
+// draws its words on the tray icon, which native already reads).
+function DescribePinTooltip(int ObjectID)
+{
+	local XComGameState_GeoscapeEntity Entity;
+	local UIStrategyMapItem Item;
+	local UIStrategyMapItem_ResistanceHQ Rhq;
+	local XComHQPresentationLayer Pres;
+	local UITextTooltip Tip;
+	local int Id, i;
+
+	NativeResult = "";
+	if (ObjectID == 0)
+	{
+		return;
+	}
+	Entity = XComGameState_GeoscapeEntity(`XCOMHISTORY.GetGameStateForObjectID(ObjectID));
+	if (Entity == none)
+	{
+		return;
+	}
+	Item = UIStrategyMapItem(Entity.GetVisualizer());
+	Pres = `HQPRES;
+	if (Item == none || Pres == none || Pres.m_kTooltipMgr == none)
+	{
+		return;
+	}
+	Tip = Pres.m_kTooltipMgr.TextTooltip;
+	if (Tip == none)
+	{
+		return;
+	}
+
+	Id = Item.CachedTooltipId;
+	Rhq = UIStrategyMapItem_ResistanceHQ(Item);
+	for (i = Tip.TextTooltipData.Length - 1; i >= 0; --i)
+	{
+		if (Tip.TextTooltipData[i].ID == Id)
+		{
+			break;
+		}
+	}
+	if (i < 0 && Rhq != none)
+	{
+		Id = Rhq.ScannerTooltipId;
+		for (i = Tip.TextTooltipData.Length - 1; i >= 0; --i)
+		{
+			if (Tip.TextTooltipData[i].ID == Id)
+			{
+				break;
+			}
+		}
+	}
+	if (i < 0)
+	{
+		return;
+	}
+	NativeResult = Join(Tip.TextTooltipData[i].sTitle, Tip.TextTooltipData[i].sBody);
+}
+
 // kind=scan when A on this tray pin would start or stop the scan rather than click it. The game's
 // own controller A on a tray icon (UIStrategyMap_MissionIcon.OnUnrealCommand, FXS_BUTTON_A) tests
 // exactly this: the Avenger is parked at the pin's site and the site can be scanned, so it calls
