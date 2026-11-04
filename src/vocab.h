@@ -872,6 +872,9 @@ inline constexpr Word GeoscapeLeaveHintPad{"GeoscapeLeaveHintPad"};
 // action but not which way it is currently set, so speech supplies that.
 inline constexpr Word GeoscapeResNetOn{"GeoscapeResNetOn"};
 inline constexpr Word GeoscapeResNetOff{"GeoscapeResNetOff"};
+// Controller mode only: the difficulty page is confirmed with X (the game reads it as CONTINUE and
+// draws the start button with that glyph), and A only checks a row.
+inline constexpr Word DifficultyConfirmHintPad{"DifficultyConfirmHintPad"};
 inline constexpr Word GeoscapeTrayEmpty{"GeoscapeTrayEmpty"};
 inline constexpr Word GeoscapeUnmetFaction{"GeoscapeUnmetFaction"};
 

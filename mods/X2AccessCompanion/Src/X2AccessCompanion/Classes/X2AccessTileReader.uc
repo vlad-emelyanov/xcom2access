@@ -56,6 +56,7 @@ var int PlantedMissionID;
 // Two-press move-to: first press previews the path, second press on the SAME destination
 // commits. Stateless beyond the tile — no timeout; stepping the cursor clears it.
 var bool bMovePending;
+var int NoMoveSaidUnitID;    // the soldier the no-move refusal was last spoken for, 0 once a move was possible
 var TTile PendingMoveTile;
 var int PendingMoveUnitID;
 var int PendingRaiseCount;   // X2AccessTacticalReader.RaiseCount when the preview was made
@@ -393,9 +394,12 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 		bWarn = 1;
 
 	Desc = WarnText;
-	AppendPart(Desc, class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
+	// Labelled as the WALK: the scanner list measures a straight line, the pawn's path bends, and
+	// the two numbers differ ("16 tiles" listed, 14 walked).
+	AppendPart(Desc, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.WalkLength,
+		class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
 		class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-		class'X2AccessVocab'.default.Tiles_Many));
+		class'X2AccessVocab'.default.Tiles_Many)));
 	AppendPart(Desc, Cover);
 	AppendPart(Desc, Sight);
 	if (bWarn != 0)
@@ -438,10 +442,20 @@ function CursorMoveTo()
 	}
 	if (PathingPawn == none || PathingPawn.bHidden)
 	{
-		NativeResult = class'X2AccessVocab'.default.NoMoveAvailable;
+		// The refusal is said once, with its reason when the soldier is simply out of actions, and
+		// then not again: a player who presses A after a move heard it six times in a row.
 		bMovePending = false;
+		if (NoMoveSaidUnitID != UnitState.ObjectID)
+		{
+			if (UnitState.NumAllActionPoints() <= 0)
+				NativeResult = class'X2AccessVocab'.default.NoActionsLeft;
+			else
+				NativeResult = class'X2AccessVocab'.default.NoMoveAvailable;
+		}
+		NoMoveSaidUnitID = UnitState.ObjectID;
 		return;
 	}
+	NoMoveSaidUnitID = 0;
 
 	CursorTile = CurTile();
 	if (SameTile(CursorTile, UnitState.TileLocation))

@@ -301,9 +301,9 @@ static function string BuildSquadBrief(bool bTurnStart)
 		if (UnitState.NumAllActionPoints() > 0 && Down == "")
 		{
 			if (!bTurnStart)
-				class'X2AccessHelper'.static.AppendComma(Ready, class'X2AccessVocab'.static.FillS2(
+				class'X2AccessHelper'.static.AppendJoined(Ready, class'X2AccessVocab'.static.FillS2(
 					class'X2AccessVocab'.default.BriefUnit, ShortName,
-					class'X2AccessHelper'.static.ActionPointWords(UnitState)));
+					class'X2AccessHelper'.static.ActionPointWords(UnitState)), "; ");
 			continue;
 		}
 
@@ -470,6 +470,9 @@ private function string DescribeWeapon(XComGameState_Unit UnitState)
 		class'X2AccessHelper'.static.AppendComma(Result,
 			class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.AmmoOf,
 				Weapon.Ammo, Weapon.GetClipSize()));
+	// An empty weapon is the reason Fire has left the bar and RELOAD leads it: say so in words.
+	if (class'X2AccessTacticalReader'.static.DescribeOutOfAmmo(UnitState) != "")
+		class'X2AccessHelper'.static.AppendComma(Result, class'X2AccessVocab'.default.OutOfAmmo);
 	return Result;
 }
 

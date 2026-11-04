@@ -329,4 +329,9 @@ bool IsMultiLineActive()
     return gScreen && gMultiLine;
 }
 
+bool IsActive()
+{
+    return gScreen != nullptr;
+}
+
 } // namespace TextInput
