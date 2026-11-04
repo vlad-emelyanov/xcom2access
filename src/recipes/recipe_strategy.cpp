@@ -2918,6 +2918,23 @@ std::unique_ptr<GraphRender> BuildPopup()
         alertSlots = std::move(shownSlots);
     }
 
+    // ⛔ NS-076: the promotion family paints UpdateData as title, rank, soldier name, class, the
+    // new-ability caption, ability name, ability description (the headshot and class icon paths are
+    // dropped by the capture). Landing on the title alone said "SOLDIER PROMOTED, 1 of 7" and left
+    // the soldier two arrows away. The opening line is now the title, rank, name and class as ONE
+    // line, in the game's own words; the three lines it absorbed stop being nodes of their own, so
+    // nothing is said twice, and the ability lines keep their per-line arrowing. Guarded on the
+    // exact seven-line shape: a mod or a deduplicated read that changes it keeps the plain lines.
+    if ((alertName == "eAlert_TrainingComplete" || alertName == "eAlert_ClassEarned"
+            || alertName == "eAlert_SoldierPromoted")
+        && lines.size() == 7) {
+        std::string lead = lines[0];
+        for (size_t i = 1; i <= 3; i++)
+            lead = JoinPhrases(lead, lines[i]);
+        lines.erase(lines.begin() + 1, lines.begin() + 4);
+        lines[0] = lead;
+    }
+
     // Identity carries the text, for the dialog recipe's reason: one popup can be replaced by
     // another between two polls (a callback raising the next alert in the queue), and without
     // the words in the key the differ would see the same node and stay silent about a message
