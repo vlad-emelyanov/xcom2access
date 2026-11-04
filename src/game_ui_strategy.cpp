@@ -290,6 +290,12 @@ SquadSelectView ReadSquadSelect(void* screen)
     void* cards[kMaxSquadCards] = {};
     const int count = TakeListItemsRaw("SquadSelect: slot cards", list, cards, kMaxSquadCards);
     for (int i = 0; i < count; i++) {
+        // UISquadSelect.UpdateData Hide()s the spare trailing card ("keep the list aligned with the
+        // pawns") and never gives it a SlotIndex, so its GetUnitRef() answers Squad[0] and it read as
+        // a second copy of the first soldier (NS-081). A hidden card is not on screen: not a slot.
+        // The companion skips the same card; it is always the LAST item, so positions stay aligned.
+        if ((ReadU32Raw(cards[i], kPanelFlagsOffset) & kPanelVisible) == 0)
+            continue;
         SquadSlot slot;
         slot.handle = cards[i];
         slot.slotIndex = ReadI32Raw(cards[i], kCardSlotIndexOffset);

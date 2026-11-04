@@ -76,7 +76,9 @@ function DescribeSquad()
 	for (i = 0; i < Screen.m_kSlotList.ItemCount; ++i)
 	{
 		Card = UISquadSelect_ListItem(Screen.m_kSlotList.GetItem(i));
-		if (Card == none)
+		// The spare trailing card UpdateData hides keeps SlotIndex 0 and so resolves to the first
+		// soldier (NS-081); native skips it too.
+		if (Card == none || !Card.bIsVisible)
 			continue;
 		NativeResult $= REC_SEP $ DescribeCard(Screen, Card, i);
 	}

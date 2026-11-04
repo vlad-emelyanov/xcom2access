@@ -121,6 +121,11 @@ function PollSelection()
 	if (class'X2AccessMissionPoll'.static.TurnBriefPending())
 		return;
 
+	// A new turn re-reads the selected soldier even when it is the one the last turn ended on: the
+	// check below speaks only a CHANGE, and the brief above has just been given without a name.
+	if (class'X2AccessMissionPoll'.static.TakeReselect())
+		LastSelectedID = 0;
+
 	// The mission's first turn arms no brief, but its points are dealt after the opening selection
 	// too: hold the readout until they exist (HoldFirstTurnSelection explains the gate and its cap).
 	if (UnitState.ObjectID != LastSelectedID && class'X2AccessMissionPoll'.static.HoldFirstTurnSelection(UnitState))

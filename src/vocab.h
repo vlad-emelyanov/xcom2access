@@ -349,6 +349,9 @@ inline constexpr Word ScreenMissionBlade{"ScreenMissionBlade"};
 // Same last-resort family as the popup's: a blade whose wire came back empty still holds the
 // keyboard, so the player is told a blade is up and offered the screen's own accept/cancel keys.
 inline constexpr Word MissionBladeNoText{"MissionBladeNoText"};
+// Controller mode: the game gives A on ANY blade row the blade's primary button, so a warning row
+// says so ("A presses" + the button's label) rather than let the press launch unannounced.
+inline constexpr Word MissionBladePadA{"MissionBladePadA"};
 
 // The research report (docs/research-report-recon.md). The screen pushes its own localized
 // "RESEARCH REPORT" and we read that, so the fallback is reached only when the Flash capture

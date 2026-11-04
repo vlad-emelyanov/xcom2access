@@ -3172,9 +3172,23 @@ std::unique_ptr<GraphRender> BuildMissionBlade()
     for (const WireRecord& rec : words) {
         if (RecField(rec, "kind") != "line")
             continue;
-        const std::string text = RecField(rec, "text");
+        std::string text = RecField(rec, "text");
         if (text.empty())
             continue;
+        // NS-083: in controller mode the game answers A on ANY row with the blade's primary button
+        // (UIMission.OnUnrealCommand), so a warning row says what A will do. The primary button is
+        // the first non-selector button on the wire, which is the one OnUnrealCommand fires.
+        if (RecField(rec, "warn") == "1" && KeyboardGate::ControllerMode()) {
+            for (const WireRecord& btn : words) {
+                if (RecField(btn, "kind") != "button" || RecField(btn, "group") == "site")
+                    continue;
+                const std::string label = RecField(btn, "label");
+                if (!label.empty())
+                    text = JoinPhrases(text,
+                        JoinPhrases(std::string(Vocab::MissionBladePadA), label));
+                break;
+            }
+        }
         b.AddLabel(ControlId::Structural(key + "line/" + std::to_string(added)),
             [text]() { return text; });
         added++;

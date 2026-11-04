@@ -502,6 +502,10 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	M.Tile = Sel.Tile;
 	M.Label = Sel.Label;
 	M.Detail = "";
+	// The offset words say nothing on the soldier's own tile, so the selected soldier's own Squad
+	// entry went out as the bare name (NS-082). Every other tile gets its bearing from FormatMarker.
+	if (UnitState != none && class'X2AccessTileReader'.static.SameTile(Sel.Tile, UnitState.TileLocation))
+		M.Detail = class'X2AccessVocab'.default.ReachYourTile;
 	M.Dist = 0;
 	M.bIsDestination = Sel.bIsDestination;
 	GoOptions.AddItem(M);
@@ -956,7 +960,15 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
 
-		InsertByDistance(Origin, M, Entries);
+		// NOT InsertByDistance: the origin is the ACTIVE soldier, so a nearest-first squad ring
+		// reshuffled on every soldier switch and the entry under the player moved (NS-082). History
+		// iterates in ObjectID order, which never changes, so the ring keeps one order for the whole
+		// mission. Dist is still set, for the spoken distance.
+		if (IndexOfKey(Entries, M.Key) == INDEX_NONE)
+		{
+			M.Dist = TileDistance(Origin, M.Tile);
+			Entries.AddItem(M);
+		}
 	}
 }
 
@@ -1004,6 +1016,10 @@ static function string StatusWords(XComGameState_Unit UnitState, optional bool b
 		// An effect with no FriendlyName is one that set bDisplayInUI without setting a word —
 		// skipped rather than emitted, because a bare separator reads as a missing fact.
 		if (Penalties[i].Name == "" || Penalties[i].Name == Lead)
+			continue;
+		// A penalty effect that carries the same word the hand-held pair already said (a civilian
+		// panic effect that does call SetDisplayInfo) read "Panicked, Panicked": one status, once.
+		if (InStr(Caps(Result), Caps(Penalties[i].Name)) != INDEX_NONE)
 			continue;
 		class'X2AccessHelper'.static.AppendComma(Result, Penalties[i].Name);
 	}

@@ -196,6 +196,7 @@
     "CinematicStartPad",
     "ScreenMissionBlade",
     "MissionBladeNoText",
+    "MissionBladePadA",
     "ReportNoText",
     "LegalDocumentNoText",
     "ScreenResearchUnlocked",

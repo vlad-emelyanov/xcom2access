@@ -140,7 +140,7 @@ private function DescribeRetaliation(UIMission_Retaliation Screen)
 {
 	PushHeader("UIMission_Retaliation", Screen.m_strRetaliationMission, Screen.GetRegionName());
 	// The right-hand blade: the warning heading and the expanded flavor text under it.
-	PushPair(Screen.m_strRetaliationWarning, Screen.GetMissionDescString());
+	PushWarningPair(Screen.m_strRetaliationWarning, Screen.GetMissionDescString());
 	PushLine(Screen.GetOpName());
 	PushPair(Screen.m_strMissionObjective, Screen.GetObjectiveString());
 }
@@ -422,7 +422,7 @@ private function PushChosenStrip(UIMission Screen)
 		return;
 
 	PushChosenIdentity(ChosenState);
-	PushPair(Screen.m_strChosenWarning2, Screen.m_strChosenWarning);
+	PushWarningPair(Screen.m_strChosenWarning2, Screen.m_strChosenWarning);
 }
 
 // ---------------------------------------------------------------------------------------
@@ -689,6 +689,22 @@ private function PushPair(string Label, string Value)
 	class'X2AccessHelper'.static.AppendComma(Line, Label);
 	class'X2AccessHelper'.static.AppendComma(Line, Value);
 	PushLine(Line);
+}
+
+// A warning row: the same pair, flagged so the recipe can say what A does there. In controller
+// mode the game takes A itself and UIMission.OnUnrealCommand answers it with the primary button
+// whichever row is read, so a warning that is only read aloud launched the blade with no line
+// first (NS-083).
+private function PushWarningPair(string Label, string Value)
+{
+	local string Line;
+
+	Line = "";
+	class'X2AccessHelper'.static.AppendComma(Line, Label);
+	class'X2AccessHelper'.static.AppendComma(Line, Value);
+	if (Line == "")
+		return;
+	Push("kind=line" $ FLD_SEP $ "text=" $ Line $ FLD_SEP $ "warn=1");
 }
 
 // A pair whose LABEL means nothing without its value — НАГРАДА, СЛОЖНОСТЬ — dropped whole when
