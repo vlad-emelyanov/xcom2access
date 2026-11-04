@@ -31,7 +31,7 @@
 #include "recipes/recipes.h"
 
 #include "objective_reader.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 #include "log.h"
 
@@ -246,7 +246,7 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                 vt.OnTooltip = [tipIndex]() {
                     const std::string help = BarAbilityWords("DescribeBarAbilityHelp", tipIndex);
                     if (!help.empty())
-                        TTS::Speak(help);
+                        Narrator::Say(Narrator::Channel::Aid, help);
                 };
             }
 
@@ -272,7 +272,7 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                     // target. A refusal comes back false and the game is silent about it, so
                     // the answer is owed here.
                     if (!GameUI::ActivateBarAbility(gScreen, index))
-                        TTS::Speak(Vocab::Disabled);
+                        Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
                 };
             }
 
@@ -334,7 +334,7 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                         // owns the refusal sound. False means the call itself could not be
                         // made, and a pressed key must never be silent.
                         if (!GameUI::ActivateMouseControl(gScreen, index)) {
-                            TTS::Speak(Vocab::Disabled);
+                            Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
                             return;
                         }
                         // Slot 0 is m_optEndTurn (UITacticalHUD_MouseControls). Same rule as the
@@ -390,7 +390,7 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                         break;
                     case GameUI::PadEndTurn::Refused:
                     case GameUI::PadEndTurn::Failed:
-                        TTS::Speak(Vocab::Disabled);
+                        Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
                         break;
                     }
                 };
@@ -476,11 +476,11 @@ std::unique_ptr<GraphRender> BuildTacticalHud()
                 std::string answer;
                 if (!GameUI::CallCompanion("X2AccessTacticalReader", "SelectEnemyHead", &params,
                         &answer)) {
-                    TTS::Speak(Vocab::Disabled);
+                    Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
                     return;
                 }
                 if (!answer.empty())
-                    TTS::Speak(GameUI::CleanText(answer));
+                    Narrator::Say(Narrator::Channel::Aid, GameUI::CleanText(answer));
             };
 
             // The ObjectID is the identity: a new enemy is a new node wherever the sort puts it,
@@ -800,7 +800,7 @@ std::unique_ptr<GraphRender> BuildLoot()
         // The description is a mouse-following tooltip in vanilla; here it is the tooltip key.
         const std::string desc = rec ? RecField(*rec, "desc") : std::string();
         if (!desc.empty())
-            vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+            vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
         b.AddItem(ControlId::Referenced(row.handle, "loot/row/" + std::to_string(row.index)),
             std::move(vt));
         shown++;

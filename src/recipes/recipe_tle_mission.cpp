@@ -22,7 +22,7 @@
 #include "game_ui.h"
 #include "game_ui_tle_mission.h"
 #include "log.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 #include <cstdlib>
@@ -253,7 +253,7 @@ std::unique_ptr<GraphRender> BuildLadderUpgrade()
         vt.OnActivate = [handle = btn.handle]() { GameUI::ClickButton(handle); };
         const std::string desc = card ? RecField(*card, "desc") : std::string();
         if (!desc.empty())
-            vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+            vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
         b.AddItem(std::move(id), std::move(vt));
     }
     b.EndRow();

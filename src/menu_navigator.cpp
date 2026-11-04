@@ -7,7 +7,7 @@
 #include "recipes/recipes.h"
 #include "tactical_hud.h"
 #include "avenger.h"
-#include "tts.h"
+#include "narrator.h"
 #include "ue3_reflection.h"
 #include "vocab.h"
 #include "wire_record.hpp"
@@ -180,7 +180,7 @@ std::function<void()> PanelTooltipAction(void* handle)
     return [handle]() {
         std::string tip = GameUI::ReadPanelTooltip(handle);
         if (!tip.empty())
-            TTS::Speak(tip);
+            Narrator::Say(Narrator::Channel::Aid, tip);
     };
 }
 
@@ -194,7 +194,7 @@ std::function<void()> ListItemTooltipAction(void* handle)
     return [handle]() {
         std::string tip = GameUI::ReadListItemTooltip(handle);
         if (!tip.empty())
-            TTS::Speak(tip);
+            Narrator::Say(Narrator::Channel::Aid, tip);
     };
 }
 
@@ -335,7 +335,7 @@ void SpeakArrivalTitle(void* screen, const std::string& title)
 {
     if (title.empty())
         return;
-    TTS::Speak(title);
+    Narrator::Say(Narrator::Channel::Focus, title);
     gTitleSpokenFor = screen;
     LOG_INFO("MenuNavigator: arrival title for %p: %s", screen, title.c_str());
 }
@@ -601,7 +601,7 @@ void WatchLiveParts(const GraphNode* node)
         if (it->second != text) {
             it->second = text;
             if (!text.empty())
-                TTS::Speak(text);
+                Narrator::Say(Narrator::Channel::Aid, text);
         }
     }
 }
@@ -615,7 +615,7 @@ void SpeakMove(const GraphNode* from, const GraphNode* to, const std::string& tr
     ClearActivationQuiet(); // a spoken move ends any post-activation quiet window
     std::string line = GraphAnnouncer::Compose(from, to, transition);
     if (!line.empty())
-        TTS::Speak(line);
+        Narrator::Say(Narrator::Channel::Focus, line);
     gLastSpoken = to->Id;
     RefreshLiveBaseline(to);
 }
@@ -723,17 +723,17 @@ void AnnounceEntry(bool resumed = false, bool quiet = false)
         || (gActive == &kGeoscapeRecipe && gGeoTitleSpokenMap && gGeoTitleSpokenMap == gScreen);
     gTitleSpokenFor = nullptr;
     if (!resumed && !quiet && !titleSpoken)
-        TTS::Speak(gActive->ScreenName());
+        Narrator::Say(Narrator::Channel::Focus, gActive->ScreenName());
     // The Avenger's landing (Attach found it parked somewhere new): after the title, before the
     // pin it lands on, which is the landing site itself whenever the tray holds it.
     if (!gGeoLandingLine.empty() && !quiet)
-        TTS::Speak(gGeoLandingLine);
+        Narrator::Say(Narrator::Channel::Focus, gGeoLandingLine);
     gGeoLandingLine.clear();
     GraphNode* landing = gGraph->CurrentNode();
     if (landing) {
         std::string line = GraphAnnouncer::ComposeFull(landing);
         if (!line.empty() && !quiet)
-            TTS::Speak(line);
+            Narrator::Say(Narrator::Channel::Focus, line);
         gLastSpoken = landing->Id;
         RefreshLiveBaseline(landing);
         WriteBackFocus(landing);
@@ -864,7 +864,7 @@ void Attach()
             const std::string warning = GameUI::LocalizeString(
                 "X2AccessVocab", "CompanionNotLoaded", "X2AccessCompanion");
             if (!warning.empty())
-                TTS::Speak(warning);
+                Narrator::Say(Narrator::Channel::Focus, warning);
             else
                 LOG_ERROR("MenuNavigator: localized companion warning unavailable");
         }
@@ -892,7 +892,7 @@ void EnterAmbientFocus()
     if (!gGraph || !gGraph->Rerender()) {
         // The screen emptied under the attach (should have detached already; the next tick
         // will). A pressed mode key must not be silent about refusing.
-        TTS::Speak(Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
         return;
     }
     gFocused = true;
@@ -933,7 +933,7 @@ void EnterAmbientFocus()
         if (!landing) {
             gFocused = false;
             LOG_WARN("MenuNavigator: tactical HUD holds only End Turn - entry refused");
-            TTS::Speak(Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
+            Narrator::Say(Narrator::Channel::Focus, Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
             return;
         }
         // A COPY: Focus re-renders before it looks, which frees the node the id was read from.
@@ -957,7 +957,7 @@ void ExitAmbientFocus(bool silent)
     // The recipe's own word for what the arrows drive again — two ambient layers exist now, and
     // "Map" said on the Avenger would name the wrong one.
     if (!silent)
-        TTS::Speak((gActive && gActive->ambientExitName)
+        Narrator::Say(Narrator::Channel::Focus, (gActive && gActive->ambientExitName)
             ? std::string(*gActive->ambientExitName) : std::string(Vocab::TacticalWorldMode));
     LOG_INFO("MenuNavigator: %s unfocused (%s)", gActive ? gActive->logName : "?",
         silent ? "yielded to the game" : "player exit");
@@ -972,7 +972,7 @@ void OnLayerEnter()
     if (!gAttached || !gActive->ambient) {
         // Nothing attached to name, so name the layer the player is standing in: the claim is
         // live in exactly two places, and which one is a flag read away.
-        TTS::Speak(Vocab::SurfaceUnavailable(
+        Narrator::Say(Narrator::Channel::Focus, Vocab::SurfaceUnavailable(
             Avenger::IsGridActive() ? Vocab::ScreenAvengerHud : Vocab::ScreenTacticalHud));
         return;
     }
@@ -982,7 +982,7 @@ void OnLayerEnter()
     // test already says so) would announce a landing and then strip its keys 100 ms later.
     // Refuse up front instead, in the same words as any other unavailable surface.
     if (gActive->YieldFocus && gActive->YieldFocus()) {
-        TTS::Speak(Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::SurfaceUnavailable(gActive->ScreenName().c_str()));
         return;
     }
     EnterAmbientFocus();
@@ -1064,7 +1064,7 @@ void SpeakStateAfterChange(const ControlId& activated = {})
     if (node->Vtable.StateText) {
         std::string line = node->Vtable.StateText();
         if (!line.empty())
-            TTS::Speak(line);
+            Narrator::Say(Narrator::Channel::Focus, line);
     }
     RefreshLiveBaseline(node);
 }
@@ -1337,7 +1337,7 @@ void OnTabPage(int dir)
     } else {
         // Focus held (a tab node, or a row both tabs share) — name the new tab explicitly.
         std::string name = GameUI::GetOptionsTabName(gScreen, now);
-        TTS::Speak(name.empty() ? Vocab::TabFallback(now) : name);
+        Narrator::Say(Narrator::Channel::Focus, name.empty() ? Vocab::TabFallback(now) : name);
         if (node)
             RefreshLiveBaseline(node); // new tab under the same id — don't let the watch re-announce
     }
@@ -1718,7 +1718,7 @@ void OnTick()
                 if (idle >= 1500 && (!gLoadSaidMs || now - gLoadSaidMs >= 10000)
                     && GameUI::LoadScreenShowing()) {
                     gLoadSaidMs = now;
-                    TTS::Speak(Vocab::Loading);
+                    Narrator::Say(Narrator::Channel::Focus, Vocab::Loading);
                 }
                 return;
             }

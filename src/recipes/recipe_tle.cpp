@@ -9,7 +9,7 @@
 #include "game_ui.h"
 #include "game_ui_tle.h"
 #include "log.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 #include <cstdlib>
@@ -30,7 +30,7 @@ std::function<void()> SpeakAction(std::string text)
 {
     if (text.empty())
         return nullptr; // no handler → the kernel refuses silently
-    return [text = std::move(text)]() { TTS::Speak(text); };
+    return [text = std::move(text)]() { Narrator::Say(Narrator::Channel::Aid, text); };
 }
 
 // A row's own hover tooltip on Space (the difficulty descriptions).
@@ -39,7 +39,7 @@ std::function<void()> RowTipAction(void* handle)
     return [handle]() {
         std::string tip = GameUI::ReadRowTooltip(handle);
         if (!tip.empty())
-            TTS::Speak(tip);
+            Narrator::Say(Narrator::Channel::Aid, tip);
     };
 }
 

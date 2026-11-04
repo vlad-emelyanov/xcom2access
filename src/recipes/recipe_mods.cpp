@@ -10,7 +10,7 @@
 #include "game_ui.h"
 #include "game_ui_mods.h"
 #include "log.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 #include <memory>
@@ -136,7 +136,7 @@ void AddSettingRow(GraphBuilder& b, const GameUI::ModConfigItem& item, int selec
     vt.OnTooltip = [handle = row.handle]() {
         std::string tip = GameUI::ReadModConfigRowTooltip(handle);
         if (!tip.empty())
-            TTS::Speak(tip);
+            Narrator::Say(Narrator::Channel::Aid, tip);
     };
     vt.Announcements.emplace_back(NodeAnnouncement(
         [sel = (row.index == selectedRow)]() {
