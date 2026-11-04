@@ -356,6 +356,7 @@
     "TutorialDismissPad",
     "PhotoboothLeave",
     "PhotoboothLeavePad",
+    "PhotoReviewPosition",
     "TutorialRejected",
     "TutorialNoMessage",
     "TutorialReaderUnavailable",

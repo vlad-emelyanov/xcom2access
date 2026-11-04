@@ -29,6 +29,12 @@ bool IsAttached();
 /// speaking is not "owning the surface", however long it stays attached.
 bool OwnsInput();
 
+/// The load list's delegate fired (UILoadGame.ReadSaveGameComplete, called by the engine's native
+/// LoadGame): the list pops itself next and the shell menu under it must attach quietly. Same
+/// window as a recipe's own load press, so it covers a mouse click, which reaches
+/// UILoadGame.OnAccept script to script where nothing of ours can see it. Game thread only.
+void NoteLoadCompleting();
+
 /// A NON-AMBIENT recipe is attached — a menu or modal took the surface outright (pause menu,
 /// dialog, hacking never comes here). The tactical layer's own producers (the targeting poll,
 /// free aim) gate on this rather than IsAttached(), because the ambient tactical recipe being

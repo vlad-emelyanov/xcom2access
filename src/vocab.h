@@ -1081,6 +1081,9 @@ inline constexpr Word TutorialDismissPad{"TutorialDismissPad"};
 // The photobooth: how to leave it, keyboard and pad. Its title is the game's own word.
 inline constexpr Word PhotoboothLeave{"PhotoboothLeave"};
 inline constexpr Word PhotoboothLeavePad{"PhotoboothLeavePad"};
+// The photo review (Armory > View Photos): which photo, as the game draws it (N/M). The game has no
+// word for it, so this one is ours. {0} is the photo, {1} the count.
+inline constexpr Word PhotoReviewPosition{"PhotoReviewPosition"};
 
 // The tutorial refused the submission. The game's own answer is a negative sound and NO TEXT at
 // all, so this line is the entire explanation a blind player gets for why nothing happened.

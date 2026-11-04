@@ -191,6 +191,15 @@ static void RegisterEventHandlers() {
         } __except (EXCEPTION_EXECUTE_HANDLER) {}
     });
 
+    // The load list's completion delegate. The engine's native LoadGame calls it (a native to
+    // script dispatch, so the hook sees it), whichever input started the load — the mouse click
+    // included, which the recipe's own press hook cannot see. Handlers run before the function
+    // body, so the quiet window opens before the list pops and uncovers the shell menu.
+    EventDispatch::Register("ReadSaveGameComplete", [](UObject* obj, UFunction*, void*) {
+        if (GameUI::IsScreenKindOf(obj, "UILoadGame"))
+            MenuNavigator::NoteLoadCompleting();
+    });
+
     // X2Access_Speak — fired by the X2AccessCompanion UnrealScript mod
     // when it has text ready for TTS (focus change, screen open, etc.)
     EventDispatch::Register("X2Access_Speak", [](UObject* obj, UFunction*, void*) {
@@ -212,18 +221,18 @@ static void RegisterEventHandlers() {
         // narrative screen's row description ahead of its title; "Main menu. NEW GAME" ahead of
         // the recipe's own "Main menu"), and then the recipe's title and landing as well. The
         // recipe is the one voice for these screens. The listener still runs for its side effects.
-        // The main-menu listener also serves the DEVELOPER shell (UIShell, launched without
-        // -review), which no recipe covers; it is muted only while the UIFinalShell recipe's
-        // screen exists.
+        // The main-menu listener is muted outright (NS-048): it is bound to UIFinalShell, which the
+        // recipe covers, and the old "only while the shell is findable" test leaked — OnReceiveFocus
+        // fires inside the stack's own Pop, when the walk can read blank, so coming back from Load
+        // Game said "Main menu. NEW GAME" and then the recipe's "Main menu" and "NEW GAME, button".
+        // The recipe is the only source of the arrival line, at boot as on every return.
         static const char* const kRecipeCovered[]
             = {"UIScreenListener_Difficulty", "UIScreenListener_NarrativeContent",
-                "UIScreenListener_SoundtrackPicker"};
+                "UIScreenListener_SoundtrackPicker", "UIScreenListener_MainMenu"};
         for (const char* covered : kRecipeCovered) {
             if (GameUI::IsScreenKindOf(obj, covered))
                 return;
         }
-        if (GameUI::IsScreenKindOf(obj, "UIScreenListener_MainMenu") && GameUI::FindMainMenuShell())
-            return;
 
         std::string text = UE3Reflect::ReadStringProperty(obj, "AccessibilityData");
         if (!text.empty()) {

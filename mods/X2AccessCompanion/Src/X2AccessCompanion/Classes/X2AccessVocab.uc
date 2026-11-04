@@ -398,6 +398,7 @@ var localized string TutorialDismiss;
 var localized string TutorialDismissPad;
 var localized string PhotoboothLeave;
 var localized string PhotoboothLeavePad;
+var localized string PhotoReviewPosition;
 var localized string TutorialRejected;
 var localized string TutorialNoMessage;
 var localized string TutorialReaderUnavailable;

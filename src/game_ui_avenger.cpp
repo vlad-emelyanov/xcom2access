@@ -1760,7 +1760,55 @@ void* FindRewardsRecapScreen()
     return (screen && IsFocusedRaw(screen)) ? screen : nullptr;
 }
 
+// ---- the photo review (UIPhotoboothReview) ---------------------------------------------------
+//
+// See the header. Offsets from the generated SDK, each pinned in sdk_layout_checks.cpp.
+
+namespace {
+
+constexpr int32_t kPhotoPreviousOffset = 0x430; // m_strPrevious (FString)
+constexpr int32_t kPhotoNextOffset = 0x440;     // m_strNext
+constexpr int32_t kPhotoDeleteOffset = 0x450;   // m_strDelete
+constexpr int32_t kPhotoFavoriteOffset = 0x460; // m_strFavorite
+constexpr int32_t kPhotoOpenOffset = 0x470;     // m_strOpen
+constexpr int32_t kPhotoCurrentOffset = 0x4C8;  // m_CurrentPosterIndex (int, 1-based)
+constexpr int32_t kPhotoMaxOffset = 0x4CC;      // m_MaxPosterIndex (int)
+constexpr int kPhotoMaxSane = 100000;
+
+} // namespace
+
+void* FindPhotoReviewScreen()
+{
+    static ScreenFinder sFinder{"UIPhotoboothReview"};
+    static bool sReported = false;
+    void* screen = PreferStack("UIPhotoboothReview", sFinder, sReported, ClassMatch::Derived);
+    return (screen && IsFocusedRaw(screen)) ? screen : nullptr;
+}
+
+PhotoReviewView ReadPhotoReview(void* screen)
+{
+    PhotoReviewView v;
+    if (!screen)
+        return v;
+    v.current = ReadI32Raw(screen, kPhotoCurrentOffset);
+    v.count = ReadI32Raw(screen, kPhotoMaxOffset);
+    v.previous = ReadFStringField(screen, kPhotoPreviousOffset);
+    v.next = ReadFStringField(screen, kPhotoNextOffset);
+    v.remove = ReadFStringField(screen, kPhotoDeleteOffset);
+    v.favorite = ReadFStringField(screen, kPhotoFavoriteOffset);
+    v.open = ReadFStringField(screen, kPhotoOpenOffset);
+    v.valid = v.count >= 1 && v.count < kPhotoMaxSane && v.current >= 1 && v.current <= v.count;
+    return v;
+}
+
+bool PhotoReviewOpen(void* screen) { return SendScreenCommand(screen, kCmdButtonA); }
+bool PhotoReviewFavorite(void* screen) { return SendScreenCommand(screen, kCmdButtonX); }
+bool PhotoReviewDelete(void* screen) { return SendScreenCommand(screen, kCmdButtonY); }
+bool PhotoReviewPrevious(void* screen) { return SendScreenCommand(screen, kCmdBumperLeft); }
+bool PhotoReviewNext(void* screen) { return SendScreenCommand(screen, kCmdBumperRight); }
+
 } // namespace GameUI
+
 
 #ifdef _MSC_VER
 #pragma pack(pop)

@@ -95,6 +95,7 @@ extern const Recipe kAvengerHudRecipe; // ambient — the ant farm's Tab layer
 extern const Recipe kBlackMarketRecipe;     // the shop's entry menu (UIBlackMarket)
 extern const Recipe kBlackMarketSellRecipe; // the trading post (UIBlackMarket_Sell)
 extern const Recipe kRecruitsRecipe;        // the Armory's recruit list (UIRecruitSoldiers)
+extern const Recipe kPhotoReviewRecipe;     // Armory > View Photos (UIPhotoboothReview)
 extern const Recipe kRewardsRecapRecipe;    // the post-mission rewards recap (UIRewardsRecap)
 // ---- the Avenger Report (recipe_facility_summary.cpp) ----
 extern const Recipe kFacilitySummaryRecipe; // every facility in one table (UIFacilitySummary)
@@ -107,7 +108,7 @@ extern const Recipe kLootRecipe;     // the mid-mission loot receipt (UIInventor
 extern const Recipe kCharInfoRecipe; // the soldier sheet (UITacticalCharInfoScreen)
 
 // How many of the above kRecipes must list. Pinned by a static_assert next to the array.
-constexpr std::size_t kRecipeCount = 68;
+constexpr std::size_t kRecipeCount = 69;
 
 } // namespace Recipes
 } // namespace MenuNavigator

@@ -70,6 +70,7 @@ priority, or out of scope — is `../ui-inventory.md`, and what is still owed on
 | Weapon upgrades + the pattern picker (`UIArmory_WeaponUpgrade`, `UIArmory_WeaponTrait`) | `game_ui_strategy.cpp` | `X2AccessWeaponUpgradeReader.uc`, `weapon upgrades` | strategy.md | `armory-recon.md` §2 |
 | PCS picker (`UIInventory_Implants`) — the commodity list, plus the implant delta and the cannot-equip word | `game_ui_avenger.cpp` | `X2AccessCommodityReader.ImplantDelta`, `commodity list` | avenger.md | `armory-recon.md` §3 |
 | Recruits (`UIRecruitSoldiers`) | `game_ui_avenger.cpp` | `X2AccessRecruitReader.uc`, `recruits` | avenger.md | `recruit-recap-recon.md` §1 |
+| Photo review (`UIPhotoboothReview`, Armory > View Photos) | `game_ui_avenger.cpp` | — (no companion), `photo review` | avenger.md | — |
 | Post-mission rewards recap (`UIRewardsRecap`) | `game_ui_avenger.cpp` (finder only) | `X2AccessRecapReader.uc`, `rewards recap` | avenger.md | `recruit-recap-recon.md` §2 |
 | Loot receipt (`UIInventoryTactical`) | `game_ui_tactical.cpp` | `X2AccessLootReader.uc`, `loot` | tactical.md | `tactical-modals-recon.md` §1 |
 | Soldier sheet (`UITacticalCharInfoScreen`) + the HUD stop's open verb | `game_ui_tactical.cpp` (widget reads) | `X2AccessCharInfoReader.OpenCharInfo` (the verb only), `soldier info` | tactical.md | `tactical-modals-recon.md` §2 |

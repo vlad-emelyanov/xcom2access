@@ -322,6 +322,21 @@ static_assert(offsetof(AUIFacilitySummary_HeaderButton_execOnMouseEvent_Params, 
 static_assert(offsetof(AUIFacilitySummary_ListItem_execOnUnrealCommand_Params, Arg) == 0x4,
     "facility row OnUnrealCommand (SendRowCommand's block)");
 
+// ---- the photo review (UIPhotoboothReview) ----
+static_assert(offsetof(AUIPhotoboothReview, m_strPrevious) == 0x430, "photo review previous label");
+static_assert(offsetof(AUIPhotoboothReview, m_strNext) == 0x440, "photo review next label");
+static_assert(offsetof(AUIPhotoboothReview, m_strDelete) == 0x450, "photo review delete label");
+static_assert(offsetof(AUIPhotoboothReview, m_strFavorite) == 0x460, "photo review favorite label");
+static_assert(offsetof(AUIPhotoboothReview, m_strOpen) == 0x470, "photo review open label");
+static_assert(offsetof(AUIPhotoboothReview, m_CurrentPosterIndex) == 0x4C8,
+    "photo review current photo");
+static_assert(offsetof(AUIPhotoboothReview, m_MaxPosterIndex) == 0x4CC, "photo review photo count");
+// SendRowCommand's block (Cmd, Arg, then the ReturnValue bitfield at 0x8) against the screen's
+// own OnUnrealCommand.
+static_assert(offsetof(AUIPhotoboothReview_execOnUnrealCommand_Params, Cmd) == 0x0
+        && offsetof(AUIPhotoboothReview_execOnUnrealCommand_Params, Arg) == 0x4,
+    "photo review OnUnrealCommand (SendRowCommand's block)");
+
 // ---- the Tactical Legacy Pack's Skirmish Mode menu (UITLE_SkirmishModeMenu) ----
 static_assert(offsetof(AUITLE_SkirmishModeMenu, List) == 0x420, "skirmish list");
 static_assert(offsetof(AUITLE_SkirmishModeMenu, ContinueButton) == 0x428, "skirmish start button");

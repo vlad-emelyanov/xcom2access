@@ -36,9 +36,18 @@ a reader, not a rescue — deliberately the thinnest recipe in the file.
   NEW GAME, 1 of 9"* as the load began. Keyed on the press, not on the loading overlay; any other
   recipe but a dialog or the popup recipe attaching ends it (the version and DLC warnings' "load
   anyway" pops the list too, and the popup recipe reads the "loading in progress"
-  `UIProgressDialogue`). ⚠ A MOUSE click on a load row is not covered: it reaches
-  `UILoadGame.OnAccept` script-to-script, which the ProcessEvent hook cannot see. Enter and the
-  pad's A go through the recipe and are.
+  `UIProgressDialogue`). A MOUSE click on a load row reaches `UILoadGame.OnAccept`
+  script-to-script, which the ProcessEvent hook cannot see, so the window is also opened by the
+  list's own completion delegate: `ReadSaveGameComplete` is called by the engine's NATIVE
+  `LoadGame`, a native-to-script dispatch the hook does see (`hooks.cpp`, `NoteLoadCompleting`),
+  before the list pops. ⚠ Assumed from the engine, not yet heard: that delegate calls reach the
+  ProcessEvent slot. If they do not, a mouse load still speaks the menu, exactly as before.
+- ⛔ **The main menu's arrival line has ONE source, the recipe.** `UIScreenListener_MainMenu` is
+  bound to `UIFinalShell`, the screen the recipe covers, and its `X2Access_Speak` is muted
+  outright. The old mute (only while `FindMainMenuShell` finds the screen) leaked: the listener's
+  `OnReceiveFocus` fires inside the stack's own Pop, where the walk can read blank, so coming back
+  from Load Game said "Main menu. NEW GAME" and then the recipe's "Main menu" and "NEW GAME,
+  button" (NS-048). The listener still runs for its side effects.
 - **Activation goes through the row's own `AcceptButton.Click()`**, which dispatches
   new-save-rename versus overwrite for free, **after** setting the selection — load-bearing rather
   than tidy: `UISaveGame.OnAccept` and `OnDelete` ignore the control they are handed and act on
