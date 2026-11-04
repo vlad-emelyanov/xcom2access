@@ -197,6 +197,12 @@ inline constexpr int kCmdButtonX = 302;
 // The controller's B (FXS_BUTTON_B). UIAdventOperations closes on this and on nothing keyboard:
 // its OnUnrealCommand has no FXS_KEY_ESCAPE branch, so the key the screen itself offers is B.
 inline constexpr int kCmdButtonB = 301;
+// The bumpers (FXS_BUTTON_LBUMPER / RBUMPER). Unlike A, B, X and Y they act on the PRESS phase:
+// CheckInputIsReleaseOrDirectionRepeat answers false for a bumper with FXS_ACTION_RELEASE, so a
+// release-phase send was swallowed silently (live 2026-11-04, `/call OnUnrealCommand 331` with
+// arg 32 returned false and left the soldier, arg 1 returned true and switched it).
+inline constexpr int kCmdBumperLeft = 330;
+inline constexpr int kCmdBumperRight = 331;
 
 /// Feed one input command to a row (UIMechaListItem.OnUnrealCommand with the release action —
 /// the phase the game's own handlers act on). Game thread only. The return is whether the CALL

@@ -134,7 +134,12 @@ nothing for any of it, the Avenger flying away included.
   it moved since the last attach is a landing — focus goes to the landing site's pin (parked cursor
   included) and "Avenger arrived" (or "... at <site>" when the tray holds no pin for it) leads it.
   Without it the tray came back on the site the player had left and never said the Avenger landed.
-- **Pad Y on the tray reads the pin's tooltip in full.** The keyboard's Space stays the game's scan
+- **Pad Y on the tray reads the tooltip the MAP draws, not the row.** `UIStrategyMap.ShowTooltip` activates the
+  `UITextTooltip` data row whose `Id` is the pin's `CachedTooltipId` (the Resistance HQ pin's scan tooltip lives
+  under `ScannerTooltipId`); that row's `sTitle`/`sBody` are the text ("Scanning at this site provides a
+  steady increase in Intel."), and `X2AccessGeoScanner.DescribePinTooltip` reads it. A pin with no such row
+  (a mission) falls back to the row's own words; an unmet-faction slot, which the game gives no tooltip,
+  re-speaks its label. Old line, still true: The keyboard's Space stays the game's scan
   toggle; the claim takes only the controller's synthetic Space (`InputArbiter::InjectingSynthetic`).
   While the ring is armed (A acts on the ring's selection) Y re-reads that selection instead, as O does.
 - ⛔ **The geoscape object is found by class scan and dropped whenever the map instance changes.** A

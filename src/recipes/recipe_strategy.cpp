@@ -2413,6 +2413,14 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                     NodeAnnouncement::Static(Vocab::GeoscapeUnmetFaction));
                 vt.Announcements.back().Kind = AnnouncementKinds::Value;
             }
+            // Y re-reads what the stop says: the game draws no tooltip for this slot, so the row
+            // IS everything on screen, and a key answered with silence would read as broken.
+            vt.OnTooltip = [label, unmet = !icon.pinHeader.empty()]() {
+                std::string line = label;
+                if (unmet)
+                    AppendPhrase(line, std::string(Vocab::GeoscapeUnmetFaction));
+                TTS::Speak(line);
+            };
         } else {
             // The game's own hover tooltip, verbatim: Title is the site, Body the detail
             // ("НЕПОВРЕЖДЕННЫЕ СТРОЕНИЯ: АФРИКА" / "Новобранцы: 6 дн. осталось"). Read at
@@ -2492,10 +2500,25 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                     }
             };
 
-            // Y (the pad's details key): the pin's hover tooltip in full, re-read live — the
-            // kind and state lead, the site, then the detail line. It is what the stop reads on
-            // arrival, and Y is how a pad player hears it again without leaving the pin.
+            // Y (the pad's details key): the tooltip the map DRAWS beside the pin, a different
+            // text from the row's own words ("Scanning at this site provides a steady increase in
+            // Intel."). The companion reads it from the tooltip manager's data row the screen
+            // itself activates. Only when the pin owns none (a mission pin draws its words on the
+            // tray icon) does Y fall back to re-reading the row, so the key is never silent.
             vt.OnTooltip = [handle, titleFallback, bodyFallback = icon.body, entityId]() {
+                if (entityId != 0) {
+                    struct {
+                        int32_t ObjectID;
+                    } params{entityId};
+                    std::string tip;
+                    if (GameUI::CallCompanion(kGeoScannerClass, "DescribePinTooltip", &params, &tip)) {
+                        tip = GameUI::CleanText(tip);
+                        if (!tip.empty()) {
+                            TTS::Speak(tip);
+                            return;
+                        }
+                    }
+                }
                 GameUI::StrategyMapView live = GameUI::ReadStrategyMap(gScreen);
                 std::string title = titleFallback;
                 std::string body = bodyFallback;

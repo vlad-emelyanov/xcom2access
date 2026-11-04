@@ -446,3 +446,12 @@ FAILS does it hand back a static do-nothing `IDirectInputDevice8W` (derived from
 table cannot be miscounted) and log `NoMouse: no mouse device, stub in place`; a real mouse takes the untouched path. The game
 asks for the wide interface (IID BF798031). Whether the game also makes a keyboard device the same unchecked way was not
 checked; not extended. Pinned in `docs/build.md` only as a normal source file, no build change.
+
+## A bumper command acts on the PRESS phase, not the release (measured 2026-11-04)
+
+`CheckInputIsReleaseOrDirectionRepeat(cmd, arg)` (native, `UIPanel`) decides which phase a screen's `OnUnrealCommand`
+acts on, and the answer is per COMMAND: A, B, X, Y and Enter act on `FXS_ACTION_RELEASE` (32), the arrows on press, and the
+bumpers `FXS_BUTTON_LBUMPER` / `RBUMPER` (330/331) on PRESS (1). Live on `UIArmory_MainMenu`: `/call?fn=OnUnrealCommand&arg=331&arg=32`
+returned `false` and left the soldier, `arg=1` returned `true` and switched it (`UnitReference` 457 to 6533). A native that sent the
+release phase was swallowed silently and logged "left the same soldier" three times. `SendRowCommand` now treats the bumpers like
+the arrows. A new command the game takes from a pad belongs under the same test before anything else is blamed.

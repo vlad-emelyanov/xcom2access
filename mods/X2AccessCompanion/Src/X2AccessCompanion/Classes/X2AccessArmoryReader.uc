@@ -37,6 +37,10 @@ class X2AccessArmoryReader extends Object
 // Written by every entry point; read by native immediately after the ProcessEvent returns.
 var string NativeResult;
 
+// The soldier the armory family showed at the last DescribeCycledSoldier poll, or 0 for none.
+// Value-typed on purpose (a CDO holds no object reference across frames).
+var int CycledUnitId;
+
 const FLD_SEP = "~:~";
 
 // ---------------------------------------------------------------------------------------
@@ -404,9 +408,9 @@ function CycleArmorySoldier(int Direction)
 		Screen.PrevSoldier();
 }
 
-// The soldier the CURRENT armory-family screen shows, for the pad's soldier cycle (native sends
-// the screen its own bumper command and calls this before and after). The same composer the
-// main menu's header uses, so the cycle sounds the same on every screen it works on.
+// Polled by native while an armory-family screen is on top. Empty unless the soldier the screen
+// shows changed since the last poll; then the same composer the main menu's header uses, so a
+// cycle sounds the same on every screen it works on.
 function DescribeCycledSoldier()
 {
 	local UIScreen Current;
@@ -433,7 +437,27 @@ function DescribeCycledSoldier()
 
 	if (Unit == none)
 		return;
+
+	// The first sighting is the baseline, not news: the screen's own arrival line already said
+	// who this is. A later sighting of ANOTHER soldier is a cycle, whoever pressed it (the pad's
+	// LT+RB, a keyboard E or Q, a mouse click), and is said once.
+	if (CycledUnitId == 0)
+	{
+		CycledUnitId = Unit.ObjectID;
+		return;
+	}
+	if (Unit.ObjectID == CycledUnitId)
+		return;
+	CycledUnitId = Unit.ObjectID;
 	NativeResult = class'X2AccessHelper'.static.DescribeArmorySoldier(Unit);
+}
+
+// Called by native when no armory-family screen is on the stack any more, so the next visit starts
+// from its own baseline instead of announcing the soldier it opens on.
+function ResetCycledSoldier()
+{
+	NativeResult = "";
+	CycledUnitId = 0;
 }
 
 // The abilities/traits toggle — a nav-help button on mouse+keyboard, FXS_BUTTON_X on a gamepad,

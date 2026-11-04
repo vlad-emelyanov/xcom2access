@@ -88,12 +88,40 @@ constexpr const char* kArmoryReaderClass = "X2AccessArmoryReader";
 
 bool gSoldierCycleScreen = false; // published from the tick for the claim's activeWhen
 
-std::string CycledSoldier()
+// One poll of the companion's cycle watch, called every tick while an armory-family screen is
+// on top. The companion answers with the new soldier's line only when the soldier changed since
+// its last poll, so this is the ONE place the cycle is spoken, whichever input made it: the pad's
+// LT + RB / LT + LB, a keyboard E / Q, or a mouse click. (The pad's send used to read the screen
+// right after the command and compare; the game switched the soldier, but a keyboard E, which
+// never passed through here, stayed silent.)
+void PollSoldierCycle(bool onScreen)
 {
-    std::string who;
-    if (!GameUI::CallCompanion(kArmoryReaderClass, "DescribeCycledSoldier", nullptr, &who))
-        return {};
-    return GameUI::CleanText(who);
+    // Polls with no armory-family screen anywhere on the stack before the baseline is dropped.
+    // Not one: the stack walk goes blank for a poll or two while a screen re-pushes itself, and
+    // the promotion screen does exactly that on a cycle, so a reset on the first blank poll
+    // forgot the soldier it had just left and the cycle was never said (live 2026-11-04).
+    constexpr int kResetAfterPolls = 10;
+    static int sOffStackPolls = 0;
+    const bool onStack = onScreen || GameUI::SoldierCycleScreenOnStack();
+    if (onScreen) {
+        std::string who;
+        if (GameUI::CallCompanion(kArmoryReaderClass, "DescribeCycledSoldier", nullptr, &who)) {
+            who = GameUI::CleanText(who);
+            if (!who.empty()) {
+                LOG_INFO("Avenger: soldier cycle seen, speaking '%s'", who.c_str());
+                Narrator::Say(Narrator::Channel::Focus, who);
+            }
+        }
+    }
+    if (onStack) {
+        sOffStackPolls = 0;
+    } else if (sOffStackPolls < kResetAfterPolls && ++sOffStackPolls == kResetAfterPolls) {
+        // Every armory-family screen is gone, not just covered by a popup: the next visit starts
+        // from its own baseline instead of announcing the soldier it opens on.
+        LOG_INFO("Avenger: no armory screen on the stack for %d polls, cycle baseline dropped",
+            kResetAfterPolls);
+        GameUI::CallCompanion(kArmoryReaderClass, "ResetCycledSoldier", nullptr, nullptr);
+    }
 }
 
 void OnSoldierCycle(const InputArbiter::KeyEvent& e)
@@ -104,19 +132,13 @@ void OnSoldierCycle(const InputArbiter::KeyEvent& e)
     if (!screen)
         return;
     const int direction = e.vk == kSoldierNextVk ? 1 : -1;
-    const std::string before = CycledSoldier();
-    if (!GameUI::SendSoldierCycle(screen, direction)) {
+    // The game's own bumper command, so every gate it applies stays the game's: one soldier, the
+    // tutorial or an after-action promotion refuse with their own sound and nothing changes. The
+    // switch is spoken by PollSoldierCycle on the next tick, which sees the new soldier.
+    if (!GameUI::SendSoldierCycle(screen, direction))
         LOG_INFO("Avenger: soldier cycle command did not go through");
-        return;
-    }
-    // CycleToSoldier runs inside the command (the promotion screen re-pushes itself there too),
-    // so the screen on top already shows the new soldier. Unchanged means the game refused —
-    // one soldier, the tutorial, an after-action promotion — and answered with its own sound.
-    const std::string after = CycledSoldier();
-    if (!after.empty() && after != before)
-        Narrator::Say(Narrator::Channel::Focus, after);
     else
-        LOG_INFO("Avenger: soldier cycle %d left '%s'", direction, after.c_str());
+        LOG_INFO("Avenger: soldier cycle %d sent", direction);
 }
 
 } // namespace
@@ -150,6 +172,7 @@ void OnTick()
     sLastMs = now;
 
     gSoldierCycleScreen = GameUI::FindSoldierCycleScreen() != nullptr;
+    PollSoldierCycle(gSoldierCycleScreen);
 
     // ⛔ OwnsInput(), not IsAttached() — the gating rule CLAUDE.md states for the tile cursor,
     // now needed here for the same reason: the ant farm's AMBIENT recipe (recipe_avenger.cpp)

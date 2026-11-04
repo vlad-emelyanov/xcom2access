@@ -1010,8 +1010,14 @@ void* FindArmoryMenuScreen();
 /// Game thread only.
 void* FindSoldierCycleScreen();
 
+/// True while any such screen is anywhere on the stack, a popup over it included. The cycle watch
+/// keeps its baseline for as long as this holds: the promotion screen raises a "soldier promoted"
+/// alert on a cycle, and a watch that reset under the alert would miss the cycle that raised it.
+/// Game thread only.
+bool SoldierCycleScreenOnStack();
+
 /// Hand that screen the game's OWN bumper command (FXS_BUTTON_RBUMPER next, LBUMPER previous),
-/// release phase, so every gate the screen applies (tutorial, after-action promotion, squad
+/// press phase (the bumpers act on press, see docs/engine-notes.md), so every gate the screen applies (tutorial, after-action promotion, squad
 /// select, a lone soldier) stays the game's. Game thread only.
 bool SendSoldierCycle(void* screen, int direction);
 
