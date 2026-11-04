@@ -137,8 +137,8 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	local TTile T, Origin, CacheOrigin, LootTile, TargetTile;
 	local float MaxCost, Radius;
 	local string TargetName;
-	local int i, j, Total, Considered, Priced, PoolMax, Dropped, SightTiles;
-	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted;
+	local int i, j, Total, Considered, Priced, PoolMax, Dropped, SightTiles, Probed;
+	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped;
 
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
@@ -279,10 +279,21 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	for (i = 0; i < Pool.Length; i++)
 	{
 		C = Pool[i];
-		if (TargetID != 0 && !HasShotFrom(UnitState, C.Tile, TargetID, Preview))
+		if (TargetID != 0)
 		{
-			Dropped++;
-			continue;
+			// Best first by the stage-one score, and enough is enough: stop probing once SCORE_MAX
+			// tiles have the shot, so one key press never pays for the whole probe pool.
+			if (Ranked.Length >= SCORE_MAX)
+			{
+				bStopped = true;
+				break;
+			}
+			Probed++;
+			if (!HasShotFrom(UnitState, C.Tile, TargetID, Preview))
+			{
+				Dropped++;
+				continue;
+			}
 		}
 		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
 			EnemySquadsight, TargetName);
@@ -318,12 +329,12 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	// refusal). The reach list cut at REACH_MAX always counts. In target mode the probe cap counts
 	// too, because it drops tiles that might have had the shot; in positions mode the score cut is a
 	// ranking cut and stays as it was.
-	if (TargetID != 0 && (bTruncated || bEvicted))
+	if (TargetID != 0 && (bTruncated || bEvicted || bStopped))
 	{
-		`log("X2Access: positions target probe capped at" @ string(SHOT_PROBE_MAX) @ "of"
+		`log("X2Access: positions target probe stopped after" @ string(Probed) @ "of"
 			@ string(Total), , 'X2Access');
 		CapWords = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.PosCapped,
-			SHOT_PROBE_MAX, Total);
+			Probed, Total);
 	}
 	else if (bTruncated)
 	{

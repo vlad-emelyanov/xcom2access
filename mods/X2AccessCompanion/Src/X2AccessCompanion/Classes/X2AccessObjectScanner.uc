@@ -390,10 +390,15 @@ function GoThere(int Delta)
 	Count = GoOptions.Length;
 	if (Count == 0)
 		return;
-	SelX = GoOptions[GoIndex].Tile.X;
-	SelY = GoOptions[GoIndex].Tile.Y;
-	SelZ = GoOptions[GoIndex].Tile.Z;
-	bGoReady = true;
+	// An option flagged Dist -1 is spoken but not planted, and the selection's own tile stays what
+	// the plant would read.
+	if (GoOptions[GoIndex].Dist >= 0)
+	{
+		SelX = GoOptions[GoIndex].Tile.X;
+		SelY = GoOptions[GoIndex].Tile.Y;
+		SelZ = GoOptions[GoIndex].Tile.Z;
+		bGoReady = true;
+	}
 	NativeResult = FormatMarker(GoOptions[GoIndex], Origin, GoIndex + 1, Count, CAT_POSITIONS);
 }
 
@@ -420,6 +425,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	local AccessMarker M;
 	local string CapWords;
 	local int i;
+	local bool bStandable;
 
 	GoOptions.Length = 0;
 	if (UnitState != none)
@@ -450,11 +456,13 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 
 			// No spot: say so, with the cap when it cut the search, and land beside the enemy.
 			M.Key = Sel.Key;
-			M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true);
+			M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true, bStandable);
 			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoShotSpot,
 				Sel.Label);
 			M.Detail = CapWords;
-			M.Dist = 0;
+			// Dist is the no-plant flag here: -1 speaks the line and leaves the cursor, so a refusal
+			// with no free tile beside the enemy never plants on the enemy itself.
+			M.Dist = bStandable ? 0 : -1;
 			M.bIsDestination = false;
 			GoOptions.AddItem(M);
 			return;
@@ -468,10 +476,10 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
 			Labels, Details, CapWords);
 		M.Key = Sel.Key;
-		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false);
+		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
 		M.Label = Sel.Label;
 		M.Detail = CapWords;
-		M.Dist = 0;
+		M.Dist = bStandable ? 0 : -1;   // -1: spoken, never planted (nowhere to stand)
 		M.bIsDestination = true;
 		GoOptions.AddItem(M);
 		for (i = 0; i < Tiles.Length; i++)
@@ -503,13 +511,14 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 // pair of tests the Positions candidates use. Tile itself when nothing qualifies; bSkipCenter leaves
 // the tile itself out of the search, for an enemy's own tile.
 private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile, int Radius,
-	bool bSkipCenter)
+	bool bSkipCenter, out bool bFound)
 {
 	local XComWorldData WorldData;
 	local TTile T, Best;
 	local int DX, DY, AX, AY, D, BestD;
 
 	Best = Tile;
+	bFound = false;
 	WorldData = `XWORLD;
 	if (UnitState == none || WorldData == none)
 		return Best;
@@ -535,6 +544,7 @@ private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile
 				continue;
 			Best = T;
 			BestD = D;
+			bFound = true;
 		}
 	}
 	return Best;
