@@ -65,7 +65,7 @@ Reachable from script as `GetTileData(Tile, Data)` → `Data.StaticFlags` (`XCom
 the transcription is not to be trusted until it has been run against that string on real tiles.
 
 ⚠ `TileDataIsBorderTile*` is the fix waiting for the `world.unexplored` map-edge case
-(`next-steps.md`, live-run debt) if that turns out to be real.
+(`next-steps.md`, NS-017) if that turns out to be real.
 
 ### 2.2 Per-edge cover and climb bits — `TileData.CoverFlags`
 

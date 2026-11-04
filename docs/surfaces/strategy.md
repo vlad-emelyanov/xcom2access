@@ -273,6 +273,12 @@ message written over the meter, the new pips blinking.
   `down 1`); the total is `Vocab::Fraction`, the same words the monthly report reads this meter
   with. Nothing about the alien's next timer, which the game draws nowhere.
 - The once-per-campaign `eAlert_Doom` popup ("Project Progress in <Region>") is the popup recipe's.
+- **The game plays a queued doom change only from the alien HQ's update** — while the map is up,
+  not in flight, and with time running — so a cheat fired under a popup waits until the player is
+  back on the map. Levers through `just dev-exec`: `RemoveFortressDoom N`,
+  `FastForwardFacilityDoomTimer` / `FastForwardFortressDoomTimer` (end the interval; the next update
+  adds the doom), `GiveResource Doom N` (permanent pips; filling the meter puts the alien AI in Lose
+  mode and brings the countdown; a negative N reverses it).
 
 ## Skyranger briefing
 

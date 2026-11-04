@@ -16,7 +16,7 @@ that earned it lives there, not here. Everything that moves lives in `docs/`:
 
 | Where | What |
 |---|---|
-| `docs/next-steps.md` | what is NOT done: first passes owed, unexercised paths, known defects, queued work |
+| `docs/next-steps.md` | what is NOT done: the `NS-0xx` backlog with status and priority, index first |
 | `docs/surfaces/README.md` | the registry of every surface we read — native TU, companion class, rules doc, recon |
 | `docs/surfaces/*.md` | per-surface rules, each earned by a live bug |
 | `docs/*-recon.md` | how a surface was measured BEFORE it was built |
@@ -598,11 +598,12 @@ a runtime edit into the player's profile the moment they press Save and Exit the
 
 ## Current state / next steps
 
-⛔ **The work list lives in `docs/next-steps.md`, not here.** First passes owed, unexercised paths,
-known defects and queued work all belong there; this file keeps only what is already TRUE about the
-mod. When one of those entries is finished, the rule it earned comes back here (or into the
-surface's own `docs/surfaces/*.md`) and the entry is deleted there — a "done" mark is not the
-product.
+⛔ **The work list lives in `docs/next-steps.md`, not here**: one `NS-0xx` item per open job, each
+with a status and a priority, and an index at the top (its own header has the rules). This file
+keeps only what is already TRUE about the mod. An item leaves that file in the same commit that
+verifies it in game, and the rule it earned comes back here (or into the surface's own
+`docs/surfaces/*.md`) — a "done" mark is not the product. Per-round checklists belong in the
+verifier's brief, never there.
 
 ## Research scope
 
