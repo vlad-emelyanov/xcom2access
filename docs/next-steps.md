@@ -100,6 +100,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-069](#ns-069-dev-server-resets-connections) | open | process | Dev server resets connections |
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
+| [NS-077](#ns-077-worktree-deploy-inputs) | open | process | Worktree deploy inputs |
 | [NS-066](#ns-066-tactical-regress-scenario) | blocked | process | Tactical regress scenario |
 <!-- index:end -->
 
@@ -865,6 +866,13 @@ pad press's `TTS::Silence()` now speaks after it (under a frame; accepted).
 
 ## Tooling, process and distribution
 
+
+### NS-077 Worktree deploy inputs
+`open` · `process` · `tools/worktree-setup.ps1`
+
+Round 13 batch DD deployed from a worktree and had to copy the main tree's `.env`,
+`deps/X2ModBuildCommon`, `deps/X2WOTCCommunityHighlander` and the shader cache by hand
+(`dev-harness.md`). The setup script should offer a `-Deploy` switch that does the same.
 
 ### NS-066 Tactical regress scenario
 `blocked` · `process` · `tools/regress.ps1`
