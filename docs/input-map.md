@@ -182,10 +182,10 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
 | LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
-| LT + RB | F14: next soldier on the armory family (below) | | `/` cursor to the scanner's selection (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
+| LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
 | LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
-| LT + B | | | `'` next recommended position (object scanner) | | | |
+| LT + B | | | `'` go there: next option for the scanner's selection (object scanner) | | | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **The pad's soldier switch is LT + RB / LT + LB in the Menu layer**, because the game's own
@@ -456,11 +456,18 @@ targeting, where the game owns the arrows, Tab and F1-F8. That is the whole supp
 `Bindings=` entry in any input section, so they displace nothing and need no leniency argument (the
 only two lines in `DefaultInput.ini` mentioning `Semicolon` are `WidgetInputAliases` character lists
 for the editor's edit boxes, which bind no command). `;` is the selected-unit readout; `'` (and
-`Shift+'`) is the object scanner's **Positions** cycle (`object_scanner.cpp`, `kCatPositions`):
-the recommended places for the selected soldier to stand this turn, best first, gated like every
-scanner key on world mode or free aim. It was earmarked for the vantage read, which is still
-unbuilt and would now go on the ring. The pad reaches it as `LT + B` in World (B alone stays the
-game's). Stepping the Positions ring (its own key, PageUp/PageDown or the right stick while it is the
+`Shift+'`) is the object scanner's one **go-there** verb (`object_scanner.cpp`, `GoThere`; NS-003):
+it cycles the options for the CURRENT scanner selection (shooting spots for an enemy, the marker and
+objective-ward spots for a marker or object, the entry's own tile for anything else) and, with no
+selection or the Positions category selected, the recommended places to stand, best first. Gated like
+every scanner key on world mode or free aim; in free aim it stays the plain Positions cycle with no
+plant. It was earmarked for the vantage read, which is still unbuilt and would now go on the ring.
+The pad reaches it as `LT + B` in World (B alone stays the game's), and **`LT + RB` is its alias** in
+World (it was `/`, plant on the selection; the keyboard `/` is unchanged, and free aim keeps LT + RB as
+`/`, aim at the selection). No new key, so nothing to check for a conflict: both chords were already
+claimed, the apostrophe has no bare binding, and LT + RB in Menu (F14) is another layer. Each step
+plants the tile cursor silently on the option just spoken, so the next Backspace (pad A) previews
+that move. Stepping the Positions ring (its own key, PageUp/PageDown or the right stick while it is the
 current ring) also plants the tile cursor on the spot, so the next Backspace (pad A) previews that
 move (a spot with no warning now moves on that one press, a warned one needs a second); no `/` in between (live 2026-11-03: without the plant, the move
 press acted on the old cursor tile).

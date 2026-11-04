@@ -109,6 +109,30 @@ void ScanAndFollow(int32_t category, int32_t delta)
     FollowPosition();
 }
 
+// The ONE go-there verb (apostrophe, Shift+apostrophe, pad LT + B and its alias LT + RB): the
+// companion cycles the options for the current scanner selection (shooting spots for an enemy, the
+// marker and objective-ward spots for a marker, the entry's own tile otherwise, the Positions ring
+// with no selection), speaks the option, and answers whether the step landed on a tile. When it did
+// the tile cursor is planted there SILENTLY, since the step just spoke the spot itself, so the next
+// Backspace or pad A previews and moves to exactly it. In free aim the scanner aims instead of
+// walking, so there the key stays the plain Positions cycle with no plant.
+void GoThere(int32_t delta)
+{
+    if (FreeAim::IsActive()) {
+        ScanAndFollow(kCatPositions, delta);
+        return;
+    }
+    StepCall("GoThere", delta);
+    if (!GameUI::FindCompanionCDO(kScannerClass))
+        return;
+    int64_t zeros[2] = {};
+    std::string result;
+    if (!GameUI::CallCompanion(kScannerClass, "GoThereReady", zeros, &result))
+        return;
+    if (result == "1")
+        TileReader::PlantOnMarkerSilently();
+}
+
 void StepAndFollow(const char* funcName, int32_t delta)
 {
     StepCall(funcName, delta);
@@ -231,20 +255,23 @@ void Init()
     RegisterClaim({'V', ModShift, active, OnPress([] { ScanCall(kCatExits, -1); }),
         "scanner: previous exit"});
 
-    // ' / Shift+' — POSITIONS: the best places for the selected soldier to stand this turn, best
-    // first, scored by the companion (X2AccessPositionAdvisor) over the soldier's own reachable
-    // tiles and only the enemies the squad can see. A sixth dedicated key because the question it
-    // answers is asked before every move. Unlike the other rings, stepping it also PLANTS the tile
-    // cursor on the spot (FollowPosition), so Backspace (pad A) previews and commits that move.
+    // ' / Shift+' — GO THERE: the one verb that cycles the OPTIONS for whatever the scanner has
+    // selected and plants the tile cursor on each as it is spoken (GoThere above): shooting spots
+    // for an enemy, the marker and objective-ward spots for a marker, the entry's own tile for
+    // anything else, and the recommended-positions ring (X2AccessPositionAdvisor) with no
+    // selection or with the Positions category itself selected. Backspace (pad A) then previews
+    // and commits that move. A sixth dedicated key because the question it answers is asked
+    // before every move.
     //
     // The apostrophe carries no Bindings= entry in any input section (docs/input-map.md), so the
     // claim displaces nothing and the Shift chord has no bare binding to double-fire. The pad
-    // reaches it as LT + B (gamepad.cpp). The scoring runs on the game thread inside this call
-    // and is cached companion-side until the history or the soldier's tile changes.
-    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { ScanAndFollow(kCatPositions, 1); }),
-        "scanner: next position"});
-    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { ScanAndFollow(kCatPositions, -1); }),
-        "scanner: previous position"});
+    // reaches it as LT + B, and LT + RB is its alias (gamepad.cpp). The scoring runs on the game
+    // thread inside this call and is cached companion-side until the history or the soldier's tile
+    // changes.
+    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { GoThere(1); }),
+        "scanner: go there, next option"});
+    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { GoThere(-1); }),
+        "scanner: go there, previous option"});
 
     // Everything else is reached through the RING rather than through a key of its own. The
     // recon doc budgets THREE dedicated keys — markers, enemies, squad — and cover is the one

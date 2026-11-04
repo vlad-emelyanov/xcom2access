@@ -176,6 +176,15 @@ var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID;
 var TTile PosCacheTile;
 var array<AccessMarker> PosCache;
 
+// The go-there verb's option list (GoThere), for the selection it was built for. Valid while the
+// same entry of the same category is selected, the same soldier stands on the same tile in the same
+// mission, and the history has not moved; any change rebuilds it and the next press starts at the
+// first option. Value types only, the CDO rule. bGoReady is native's cue to plant the tile cursor.
+var int GoCat, GoKey, GoIndex, GoUnitID, GoHistory, GoMissionID;
+var TTile GoUnitTile;
+var array<AccessMarker> GoOptions;
+var bool bGoReady;
+
 // The CYCLE ORDER, frozen per category while the player steps through it: "|key|key|" in the order
 // the cycle started with, the origin context it was taken in, and the real time of the last step.
 // Every ring is sorted nearest the scan origin, and in free aim the origin is the aim point, which
@@ -296,7 +305,243 @@ function SelectedCategory()
 		NativeResult = string(CurCategory);
 }
 
-// Called by native ahead of the "go to marker" verb (slash, LT + RB). The selection is a KEY plus the
+// The ONE go-there verb (apostrophe, Shift+apostrophe, pad LT + B, and LT + RB as its alias). It cycles
+// the OPTIONS for the current scanner selection and leaves the selection itself where it is:
+//   an enemy the squad sees   - shooting spots, reachable tiles from which the selected soldier would
+//                               have that enemy as a target (X2AccessPositionAdvisor.BuildShootingSpots);
+//                               none is a spoken refusal and the tile next to the enemy.
+//   a marker or an object     - the marker tile, or the nearest standable tile to it, first; then the
+//                               advisor's objective-ward spots.
+//   anything else             - the entry's own tile, the only option.
+//   nothing, or Positions     - the Positions ring, as it always was.
+// Each step speaks the option and sets SelX/Y/Z to its tile; native then plants the tile cursor there
+// silently (bGoReady, GoThereReady), so the next Backspace or pad A previews and moves to exactly the
+// spot just heard. A selection that no longer exists (the enemy died or left sight) falls to the
+// Positions ring rather than guessing at a stale tile.
+function GoThere(int Delta)
+{
+	local TTile Origin;
+	local array<AccessMarker> Entries;
+	local XComGameState_Unit UnitState;
+	local XComGameState_BattleData BattleData;
+	local int Idx, HistoryIndex, MissionID, Count;
+	local bool bFresh;
+
+	NativeResult = "";
+	bGoReady = false;
+
+	if (!ScanOrigin(Origin))
+	{
+		NativeResult = class'X2AccessVocab'.default.NoScanOrigin;
+		return;
+	}
+
+	if (!bSelValid || CurCategory < 0 || CurCategory >= CAT_COUNT || CurCategory == CAT_POSITIONS)
+	{
+		GoThroughPositions(Delta);
+		return;
+	}
+
+	BuildCategory(CurCategory, Origin, Entries);
+	Idx = IndexOfKey(Entries, SelKeyByCategory[CurCategory]);
+	if (Idx == INDEX_NONE)
+	{
+		GoThroughPositions(Delta);
+		return;
+	}
+
+	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+	BattleData = XComGameState_BattleData(
+		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
+	MissionID = (BattleData != none) ? BattleData.m_iMissionID : -1;
+
+	bFresh = GoOptions.Length == 0 || GoCat != CurCategory || GoKey != Entries[Idx].Key
+		|| GoHistory != HistoryIndex || GoMissionID != MissionID;
+	if (!bFresh)
+	{
+		if (UnitState == none)
+			bFresh = GoUnitID != 0;
+		else
+			bFresh = GoUnitID != UnitState.ObjectID
+				|| !class'X2AccessTileReader'.static.SameTile(GoUnitTile, UnitState.TileLocation);
+	}
+
+	if (bFresh)
+	{
+		GoCat = CurCategory;
+		GoKey = Entries[Idx].Key;
+		GoHistory = HistoryIndex;
+		GoMissionID = MissionID;
+		GoUnitID = (UnitState != none) ? UnitState.ObjectID : 0;
+		if (UnitState != none)
+			GoUnitTile = UnitState.TileLocation;
+		BuildGoOptions(Entries[Idx], CurCategory, UnitState);
+		GoIndex = (Delta < 0) ? GoOptions.Length - 1 : 0;
+	}
+	else
+	{
+		Count = GoOptions.Length;
+		GoIndex = (GoIndex + Delta) % Count;
+		if (GoIndex < 0)
+			GoIndex += Count;
+	}
+
+	Count = GoOptions.Length;
+	if (Count == 0)
+		return;
+	SelX = GoOptions[GoIndex].Tile.X;
+	SelY = GoOptions[GoIndex].Tile.Y;
+	SelZ = GoOptions[GoIndex].Tile.Z;
+	bGoReady = true;
+	NativeResult = FormatMarker(GoOptions[GoIndex], Origin, GoIndex + 1, Count, CAT_POSITIONS);
+}
+
+// The Positions ring as the verb's fallback: the same step the dedicated cycle gave, plus the plant cue.
+private function GoThroughPositions(int Delta)
+{
+	ScanCategory(CAT_POSITIONS, Delta);
+	bGoReady = bSelValid && CurCategory == CAT_POSITIONS;
+}
+
+// Asked by native right after GoThere: "1" when the step landed on a tile to plant the cursor on.
+function GoThereReady()
+{
+	NativeResult = bGoReady ? "1" : "";
+}
+
+// Fill GoOptions for one selected entry. Always leaves at least one option when the entry has a tile.
+private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Unit UnitState)
+{
+	local XComGameState_Unit Target;
+	local XGUnit Unit;
+	local array<TTile> Tiles;
+	local array<string> Labels, Details;
+	local AccessMarker M;
+	local string CapWords;
+	local int i;
+
+	GoOptions.Length = 0;
+	if (UnitState != none)
+		Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
+
+	// An enemy the squad sees: where could the selected soldier shoot it from?
+	if (Category == CAT_ENEMIES && Sel.Key > 0 && Unit != none)
+	{
+		Target = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Sel.Key));
+		if (Target != none && IsRingEnemy(Target))
+		{
+			class'X2AccessPositionAdvisor'.static.BuildShootingSpots(UnitState, Unit, Sel.Key, Tiles,
+				Labels, Details, CapWords);
+			for (i = 0; i < Tiles.Length; i++)
+			{
+				M.Key = Sel.Key;
+				M.Tile = Tiles[i];
+				M.Label = Labels[i];
+				M.Detail = Details[i];
+				M.Dist = 0;
+				M.bIsDestination = false;
+				if (i == 0)
+					AppendComma(M.Detail, CapWords);
+				GoOptions.AddItem(M);
+			}
+			if (GoOptions.Length > 0)
+				return;
+
+			// No spot: say so, with the cap when it cut the search, and land beside the enemy.
+			M.Key = Sel.Key;
+			M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true);
+			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoShotSpot,
+				Sel.Label);
+			M.Detail = CapWords;
+			M.Dist = 0;
+			M.bIsDestination = false;
+			GoOptions.AddItem(M);
+			return;
+		}
+	}
+
+	// A marker or an object: the marker itself (or the nearest tile a soldier can stand on), then the
+	// spots that gain ground toward it.
+	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
+	{
+		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
+			Labels, Details, CapWords);
+		M.Key = Sel.Key;
+		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false);
+		M.Label = Sel.Label;
+		M.Detail = CapWords;
+		M.Dist = 0;
+		M.bIsDestination = true;
+		GoOptions.AddItem(M);
+		for (i = 0; i < Tiles.Length; i++)
+		{
+			if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
+				continue;
+			M.Key = Sel.Key;
+			M.Tile = Tiles[i];
+			M.Label = Labels[i];
+			M.Detail = Details[i];
+			M.Dist = 0;
+			M.bIsDestination = false;
+			GoOptions.AddItem(M);
+		}
+		return;
+	}
+
+	// Everything else has one option: where it is.
+	M.Key = Sel.Key;
+	M.Tile = Sel.Tile;
+	M.Label = Sel.Label;
+	M.Detail = "";
+	M.Dist = 0;
+	M.bIsDestination = Sel.bIsDestination;
+	GoOptions.AddItem(M);
+}
+
+// The nearest tile within Radius of Tile (same floor) the soldier could stand on, by the game's own
+// pair of tests the Positions candidates use. Tile itself when nothing qualifies; bSkipCenter leaves
+// the tile itself out of the search, for an enemy's own tile.
+private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile, int Radius,
+	bool bSkipCenter)
+{
+	local XComWorldData WorldData;
+	local TTile T, Best;
+	local int DX, DY, AX, AY, D, BestD;
+
+	Best = Tile;
+	WorldData = `XWORLD;
+	if (UnitState == none || WorldData == none)
+		return Best;
+	BestD = MaxInt;
+	for (DX = -Radius; DX <= Radius; DX++)
+	{
+		for (DY = -Radius; DY <= Radius; DY++)
+		{
+			if (bSkipCenter && DX == 0 && DY == 0)
+				continue;
+			T.X = Tile.X + DX;
+			T.Y = Tile.Y + DY;
+			T.Z = Tile.Z;
+			if (T.X < 0 || T.Y < 0 || T.X >= WorldData.NumX || T.Y >= WorldData.NumY)
+				continue;
+			AX = (DX < 0) ? -DX : DX;
+			AY = (DY < 0) ? -DY : DY;
+			D = Max(AX, AY);
+			if (D >= BestD)
+				continue;
+			if (!WorldData.IsFloorTileAndValidDestination(T, UnitState)
+				|| !WorldData.CanUnitsEnterTile(T))
+				continue;
+			Best = T;
+			BestD = D;
+		}
+	}
+	return Best;
+}
+
+// Called by native ahead of the "go to marker" verb (slash; on the pad LT + RB only in free aim, where
+// it aims, since in world mode that chord is the go-there verb above). The selection is a KEY plus the
 // tile it had when it was announced, and the ring is rebuilt only on a scan key, so a unit that died
 // since (or moved) left a tile behind that the verb would still act on: a walk cursor sent to an
 // empty spot, or an aim push refused as "Out of range" for a marker that no longer exists. Empty

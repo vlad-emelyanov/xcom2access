@@ -191,10 +191,13 @@ const Mapping kMap[] = {
     // The rest of the keyboard's World claims: the scanner's "cursor to selection" slash, the squad
     // brief / tutorial re-read I, the selected-unit readout semicolon. RT is a trigger, so its hide
     // mask is chord-aware (rtLt): RT alone in World stays the game's ability menu.
-    {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbWorld, kHeld, kPress, VK_OEM_2, kNone, false},
+    // LT+RB is the ALIAS of LT+B below: the scanner's one go-there verb (apostrophe), so the two
+    // chords behave identically. It used to be `/`, plant on the selection; that key stays the
+    // keyboard's bare "cursor to the selection", and free aim keeps LT+RB as `/` (aim at it).
+    {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbWorld, kHeld, kPress, VK_OEM_7, kNone, false},
     {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
     {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
-    // The scanner's Positions key (apostrophe, object_scanner.cpp). B alone stays the game's.
+    // The scanner's go-there key (apostrophe, object_scanner.cpp). B alone stays the game's.
     {"LT+B", kBtn, XINPUT_GAMEPAD_B, kLbWorld, kHeld, kPress, VK_OEM_7, kNone, false},
     // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
     {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK,
