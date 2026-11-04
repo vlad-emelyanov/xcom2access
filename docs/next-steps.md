@@ -31,6 +31,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
+| [NS-079](#ns-079-evac-placement-on-the-pad) | open | P1 | Evac placement on the pad |
+| [NS-080](#ns-080-unwarned-move-arrives-flanked) | open | P1 | Unwarned move arrives flanked |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -56,6 +58,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
+| [NS-081](#ns-081-squad-select-lists-one-soldier-twice) | open | P2 | Squad select lists one soldier twice |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -92,6 +95,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-078](#ns-078-armory-reads-ap-) | open | P3 | Armory reads "AP: ??" |
+| [NS-082](#ns-082-small-tactical-reports-from-the-round-14-journey) | open | P3 | Small tactical reports from the round 14 journey |
+| [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | open | P3 | GOps WARNING row launches with no line |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -105,15 +110,39 @@ differ. Doc paths below are relative to `docs/`.
 
 ## Tactical
 
+### NS-082 Small tactical reports from the round 14 journey
+`open` · `P3` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `recipe_tactical.cpp`
+
+Journey 2026-11-04: "Panicked, Panicked" doubled on civilians; the scanner's category order changes
+after each soldier switch, so a category moves under the player; HUD layer A on a no-target ability
+(Reload) first only re-reads "Reload, 1 of 5", and the second A performs it, with no hint; the turn
+start sometimes omits the soldier line; a go-there on a Squad entry with no marker says only the name.
+
+### NS-080 Unwarned move arrives flanked
+`open` · `P1` · `X2AccessTileReader.BuildMovePreview`, `FlankersAtTile`
+
+Journey 2026-11-04: the preview "5 tiles. High cover south. Moving" committed on one press, and the
+arrival line said "Seen by 1, flanked". Hypothesis, confirm first: an enemy moved or was revealed during
+the move (a pod scamper), so the preview was right when spoken. Else the preview and the arrival line
+disagree, and NS-006's guarantee is broken.
+
+### NS-079 Evac placement on the pad
+`open` · `P1` · `recipe_tactical.cpp`, free aim, `X2AccessTacticalReader.ActivatePadEvac`
+
+Journey 2026-11-04 (controller, Operation Unceasing Mother): A on the CALL SKYRANGER node says
+"Free aim: Call Skyranger, 7 of 6. Arrows to aim" (an index past the count); every tile tried with
+LT+D-pad near the soldier says "Tile is Blocked"; A on one is silent, with no refusal. A blind player
+cannot place the evac zone. Probe first: what the game's evac targeting accepts (`X2TargetingMethod_EvacZone`),
+what our free-aim validity reads, and what A sends.
+
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
 
 Heard 2026-11-04 on a normal mission (Campaign 5 Gatecrasher, controller mode): HUD entry on the first
 ability, aim start line once, bumper target cycle, shot punctuation on a one-victim kill, objective
 marker named "Plant X4". Still unheard:
-- Pod-reveal hold: a move that triggers a reveal speaks the reveal before the arrival line; a group
-  still pending its scamper holds the line too; the 6 s fallback counts only while the visualizer is
-  idle (10 s arrival cap with drop, 40 s overall cap). The one move tried revealed nothing.
+- Pod-reveal hold: heard in the round 14 journey ("Enemy sighted: ADVENT Priest, Advanced Trooper."
+  before the arrival line). Still unheard: the 6 s fallback and the 10 s / 40 s caps.
 - Frozen scanner order: a cycle keeps its starting order, so free aim reaches every enemy.
 - Shot punctuation with several victims (semicolons) and "Blocked, lands" on its own line.
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
@@ -311,8 +340,9 @@ and Enter raises free aim — unheard. Verify both on an evac mission.
 Built (b530c1e): vanilla's only pad path is physical R3 (`Stick_R3`, one button for evac and the
 Skyranger call, `PlaceEvacZone` being a commander ability off the bar). The pad Commands stop now
 has the game's own "CALL SKYRANGER" node after End Turn, only while `SkyrangerButton` is visible;
-A runs Stick_R3's chain (`X2AccessTacticalReader.ActivatePadEvac`). Hear: the node on an evac
-mission, A raises the zone targeting, no node elsewhere, mouse mode keeps slot 6 only.
+A runs Stick_R3's chain (`X2AccessTacticalReader.ActivatePadEvac`). Heard in the round 14 journey:
+the node exists and A raises free aim; placing the zone failed (NS-079). Still unheard: no node on a
+mission without evac, mouse mode keeping slot 6 only.
 
 ### NS-014 Targets stop and the Commands Chosen gate
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.BuildEnemyRecords` / `SelectEnemyHead`, `ChosenActivatedRawCall` in `game_ui_tactical.cpp`
@@ -483,6 +513,17 @@ loss header and the offline-hidden leaderboard button. Left out on purpose: the 
 online daily squad select, the timer colours, the never-pushed medal descriptions.
 
 ## Strategy and Geoscape
+
+### NS-083 GOps WARNING row launches with no line
+`open` · `P3` · mission blade recipe
+
+Journey 2026-11-04: A on the GOps card's WARNING row went to squad select with no line first.
+
+### NS-081 Squad select lists one soldier twice
+`open` · `P2` · `X2AccessSquadReader`, squad select recipe
+
+Journey 2026-11-04: squad select read "Corporal, Pan, Specialist" at slots 3 and 6, with four
+soldiers in the squad.
 
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
