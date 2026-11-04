@@ -238,6 +238,8 @@ Traps met driving a campaign through `xctl` (2026-11-04):
   arrival ("Room shortcuts, BRIDGE"), and a second A there flies the Avenger. Wait for the room's first row
   ("View Photos") before pressing A.
 - `regress.ps1 help` can fail once on a lost first key (`key F24` then `?` passed by hand the same minute).
+- ⛔ A on the main menu's EXIT TO DESKTOP (row 8 of 9, after OPTIONS 6 and CHARACTER POOL 7) quits the game
+  with NO confirm dialog. Read the row before pressing A on the main menu.
 
 ## Speech regression runner
 
