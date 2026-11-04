@@ -1789,8 +1789,9 @@ built warning first (`BuildMovePreview`) and the press commits at once when noth
 `X2AccessTileReader.OffsetWords` is the one composer: "7 tiles west", "3 tiles north-west, 2 floors
 down", "1 floor up". Distance is `Round(Sqrt(dx*dx + dy*dy))`, at least 1 with any horizontal offset;
 direction is the 8-way compass in 45-degree sectors from the north and east components (the
-`NORTH_DX` calibration is unchanged); the floor count is the tile Z delta, the unit of the cursor's
-"Up 4" (a storey is four of them); zero height says nothing. Callers say no tile count of their own:
+`NORTH_DX` calibration is unchanged); the floor count is STOREYS, `Round(|dz| / 4)` (four tile levels, from
+`XCom3DCursor.CursorFloorHeight / XComWorldData.WORLD_FloorHeight`); a height that rounds to no storey says a
+bare "up" or "down", zero height says nothing; the cursor's own "Up 4" stays in tile levels. Callers say no tile count of their own:
 the scanner's `FormatMarker` (Positions included), the enemy strip's bearing field (the separate
 dist field is gone), `RangeWords` and the aim line in `X2AccessTacticalReader`, the sighting line in
 `X2AccessTacticalEvents`, the "Nearest" refusal and the grenade "lands ..." line. The move preview's

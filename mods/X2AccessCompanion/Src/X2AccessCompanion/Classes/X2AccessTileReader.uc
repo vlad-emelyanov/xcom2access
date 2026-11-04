@@ -1263,16 +1263,16 @@ private function string DescribeOffset(TTile Tile)
 // Distance is the straight horizontal line, Round(Sqrt(dx*dx + dy*dy)), never less than 1 when
 // there is any horizontal offset. Direction is the 8-way compass in 45-degree sectors from the
 // north and east components (the NORTH_DX calibration decides which tile axis is north). The
-// floor count is the tile Z delta, the unit HeightWord and the cursor's "Up 4" already use; the
-// game's floors are four tiles tall, so a storey is "4 floors" here and a stair step is one.
-// Zero height says nothing.
+// floor count is STOREYS, Round(|dz| / 4) with four tile levels to a storey; a height too small
+// to make one says a bare "up" or "down", and zero height says nothing. The cursor's own "Up 4"
+// readout (HeightWord) stays in tile levels.
 //
 // bOmitVertical drops the floor leg only: the caller's answer to "does the game draw this
 // tile's elevation" (VerticalDrawn). It is a parameter rather than a second function for the same
 // reason the whole thing is shared: the height clause is composed in exactly one place.
 static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool bOmitVertical)
 {
-	local int DX, DY, DZ, NDX, NDY, EDX, EDY, NorthAmt, EastAmt, AN, AE, Dist;
+	local int DX, DY, DZ, NDX, NDY, EDX, EDY, NorthAmt, EastAmt, AN, AE, Dist, Levels, Storeys;
 	local string Result, Dir;
 
 	DX = ToTile.X - FromTile.X;
@@ -1313,14 +1313,26 @@ static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool b
 				class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
 				class'X2AccessVocab'.default.Tiles_Many), Dir);
 	}
-	if (DZ > 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Count(DZ,
-			class'X2AccessVocab'.default.FloorsUp_One, class'X2AccessVocab'.default.FloorsUp_Few,
-			class'X2AccessVocab'.default.FloorsUp_Many));
-	else if (DZ < 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Count(-DZ,
-			class'X2AccessVocab'.default.FloorsDown_One, class'X2AccessVocab'.default.FloorsDown_Few,
-			class'X2AccessVocab'.default.FloorsDown_Many));
+	if (DZ != 0)
+	{
+		// Storeys, not tile levels: one storey is CursorFloorHeight (256 units) over the world's
+		// WORLD_FloorHeight (64 units), four levels. A step too small to round to one storey (a
+		// crate, a low wall, a stair) says a bare up or down, never a number.
+		Levels = Max(1, Round(class'XCom3DCursor'.default.CursorFloorHeight
+			/ class'XComWorldData'.const.WORLD_FloorHeight));
+		Storeys = Round(float(Abs(DZ)) / float(Levels));
+		if (Storeys <= 0)
+			AppendComma(Result, (DZ > 0) ? class'X2AccessVocab'.default.OffsetUpBare
+				: class'X2AccessVocab'.default.OffsetDownBare);
+		else if (DZ > 0)
+			AppendComma(Result, class'X2AccessVocab'.static.Count(Storeys,
+				class'X2AccessVocab'.default.FloorsUp_One, class'X2AccessVocab'.default.FloorsUp_Few,
+				class'X2AccessVocab'.default.FloorsUp_Many));
+		else
+			AppendComma(Result, class'X2AccessVocab'.static.Count(Storeys,
+				class'X2AccessVocab'.default.FloorsDown_One, class'X2AccessVocab'.default.FloorsDown_Few,
+				class'X2AccessVocab'.default.FloorsDown_Many));
+	}
 	return Result;
 }
 

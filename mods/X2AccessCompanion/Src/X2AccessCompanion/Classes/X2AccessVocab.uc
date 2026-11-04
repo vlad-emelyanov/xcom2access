@@ -437,6 +437,8 @@ var localized string CompassSouth;
 var localized string CompassSouthWest;
 var localized string CompassWest;
 var localized string CompassNorthWest;
+var localized string OffsetUpBare;
+var localized string OffsetDownBare;
 var localized string FloorsUp_One;
 var localized string FloorsUp_Few;
 var localized string FloorsUp_Many;
