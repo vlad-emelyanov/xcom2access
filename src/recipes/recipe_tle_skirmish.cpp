@@ -27,7 +27,7 @@
 #include "game_ui.h"
 #include "game_ui_tle_skirmish.h"
 #include "log.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 #include <cstdlib>
@@ -58,7 +58,7 @@ std::function<void()> SpeakText(std::string text)
 {
     if (text.empty())
         return nullptr;
-    return [text = std::move(text)]() { TTS::Speak(text); };
+    return [text = std::move(text)]() { Narrator::Say(Narrator::Channel::Aid, text); };
 }
 
 // A read-only fact in the details stop: a label part, a value part, optionally a longer text on
@@ -295,7 +295,7 @@ std::unique_ptr<GraphRender> BuildSkirmish()
             tooltip = [handle = row.handle]() {
                 std::string tip = GameUI::ReadRowTooltip(handle);
                 if (!tip.empty())
-                    TTS::Speak(tip);
+                    Narrator::Say(Narrator::Channel::Aid, tip);
             };
         }
         const bool selected = row.index == view.selected;

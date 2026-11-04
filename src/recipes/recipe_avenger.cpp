@@ -10,7 +10,7 @@
 #include "keyboard_gate.h"
 #include "log.h"
 #include "objective_reader.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 // <cstdint> for the int32_t in CallPersonnelVerb's hand-rolled param struct. It used to arrive
@@ -135,7 +135,7 @@ NodeVtable StaffSlotVtable(const WireRecord& rec, std::function<void*()> liveWid
         // The hover tooltip of a slot that can be filled ("Assign an engineer to receive the
         // bonus") is instruction rather than state, so it goes where every other control's
         // game tooltip goes: Space.
-        vt.OnTooltip = [hint]() { TTS::Speak(hint); };
+        vt.OnTooltip = [hint]() { Narrator::Say(Narrator::Channel::Aid, hint); };
     }
 
     vt.OnActivate = [liveWidget]() {
@@ -1002,7 +1002,7 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
             const std::string left = spent ? RecField(*outcome, "left") : std::string();
             if (!left.empty())
                 AppendPhrase(line, Vocab::Format(Vocab::CommodityLeft, left));
-            TTS::Speak(line);
+            Narrator::Say(Narrator::Channel::Focus, line);
             return true;
         }
         // Not started yet. A red or grey row is the game's own refusal (it only plays a sound), so
@@ -1010,7 +1010,7 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
         // spoken from WatchPendingResearch once the research state shows the project running.
         const std::string reasons = before.Reasons();
         if (!reasons.empty()) {
-            TTS::Speak(reasons);
+            Narrator::Say(Narrator::Channel::Aid, reasons);
             LOG_INFO("MenuNavigator: research press refused by the row: %s", name.c_str());
             return false;
         }
@@ -1027,12 +1027,12 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
         const std::string left = spent ? RecField(*outcome, "left") : std::string();
         if (!left.empty())
             AppendPhrase(line, Vocab::Format(Vocab::CommodityLeft, left));
-        TTS::Speak(line);
+        Narrator::Say(Narrator::Channel::Focus, line);
         return true;
     }
     const std::string reasons = before.Reasons();
     if (!reasons.empty())
-        TTS::Speak(reasons);
+        Narrator::Say(Narrator::Channel::Aid, reasons);
     return false;
 }
 
@@ -1102,7 +1102,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
         }
 
         if (!desc.empty())
-            vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+            vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
 
         if (!view.loot) {
             // Activation is offered even on a disabled row, unlike the room menu's. These screens
@@ -2472,7 +2472,7 @@ void RecruitRowAt(int index)
             name = Vocab::SoldierFallback;
         LOG_INFO("MenuNavigator: recruited %s (%d -> %d)", name.c_str(), countBefore,
             after.recruits);
-        TTS::Speak(Vocab::Format(Vocab::RecruitHired, name));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::RecruitHired, name));
     } else {
         LOG_INFO("MenuNavigator: recruit press on %d took nothing (%d -> %d)", index, countBefore,
             after.recruits);
@@ -2904,13 +2904,13 @@ bool AddShortcutStop(GraphBuilder& b)
             // after this render. HotlinkToGeoscape refuses by itself when the bridge is
             // tutorial-locked, silently — so the refusal is owed here.
             if (!GameUI::HotlinkToGeoscape(GameUI::ReadShortcutBar()))
-                TTS::Speak(Vocab::Disabled);
+                Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
         };
         // Space: the hover text AddLeftHelp registered for this button — TooltipGeoscape with
         // the player's own binding resolved. Static, so the render's copy is the answer.
         if (!bar.geoscapeTooltip.empty()) {
             const std::string tip = bar.geoscapeTooltip;
-            vt.OnTooltip = [tip]() { TTS::Speak(tip); };
+            vt.OnTooltip = [tip]() { Narrator::Say(Narrator::Channel::Aid, tip); };
         }
         b.AddItem(ControlId::Structural("ahud/sc/geoscape"), std::move(vt));
     }
@@ -2937,7 +2937,7 @@ bool AddShortcutStop(GraphBuilder& b)
         const int index = c.index;
         vt.OnActivate = [index]() {
             if (!GameUI::SelectShortcutCategory(GameUI::ReadShortcutBar(), index))
-                TTS::Speak(Vocab::Disabled);
+                Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
         };
         // Space: a CALLBACK tooltip (SetTooltipWIthCallback) — the words exist only once the
         // hover delegate has run, so it is read at keypress through ReadCallbackTooltip on a
@@ -2949,7 +2949,7 @@ bool AddShortcutStop(GraphBuilder& b)
                     continue;
                 const std::string tip = GameUI::ReadCallbackTooltip(lc.button);
                 if (!tip.empty())
-                    TTS::Speak(tip);
+                    Narrator::Say(Narrator::Channel::Aid, tip);
                 return;
             }
         };
@@ -2996,7 +2996,7 @@ bool AddToDoStop(GraphBuilder& b)
             }
             if (!msg.description.empty()) {
                 const std::string desc = msg.description;
-                vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+                vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
             }
             const int category = cat.index;
             const int index = static_cast<int>(m);
@@ -3005,7 +3005,7 @@ bool AddToDoStop(GraphBuilder& b)
                 // pushes a screen (a room, the research picker, the personnel list), and the
                 // grid going not-current detaches this layer for that screen's own recipe.
                 if (!GameUI::ActivateToDoMessage(GameUI::ReadToDoWidget(), category, index))
-                    TTS::Speak(Vocab::Disabled);
+                    Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
             };
             // Label in the identity: the strip is recomputed on every grid visit and a message
             // that changed (a different soldier due a promotion) must read as a new node.
@@ -3064,7 +3064,7 @@ bool AddEventStop(GraphBuilder& b)
         // rows register no tooltip and stay silent, as they are for a sighted player.
         if (!e.tooltip.empty()) {
             const std::string tip = e.tooltip;
-            vt.OnTooltip = [tip]() { TTS::Speak(tip); };
+            vt.OnTooltip = [tip]() { Narrator::Say(Narrator::Channel::Aid, tip); };
         }
         // Title in the identity: the queue re-sorts as projects finish, and row i becoming a
         // different project is a new node, not a relabel.
@@ -3081,7 +3081,7 @@ bool AddEventStop(GraphBuilder& b)
             // ToggleExpanded respawns the rows through ShowEventQueue; the differ picks up the
             // new set on the next tick and the button's own label flips with bIsExpanded.
             if (!GameUI::ToggleEventQueue(GameUI::ReadEventQueue()))
-                TTS::Speak(Vocab::Disabled);
+                Narrator::Say(Narrator::Channel::Focus, Vocab::Disabled);
         };
         // ⛔ ONE identity for both faces of the button, and the new face is the StateText. The
         // first live run had the label in the id, on the theory that the differ would land on
@@ -3173,7 +3173,7 @@ void WatchPendingResearch()
     const std::string name = gPendingResearch.name;
     gPendingResearch = {};
     if (ResearchStartedNow()) {
-        TTS::Speak(Vocab::Format(Vocab::CommodityResearchStarted, name));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::CommodityResearchStarted, name));
         LOG_INFO("MenuNavigator: research started after the dialog: %s", name.c_str());
     } else {
         LOG_INFO("MenuNavigator: research list left without the project starting: %s",
