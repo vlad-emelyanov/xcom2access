@@ -41,6 +41,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-010](#ns-010-mission-narration-first-pass) | fixed-unverified | P2 | Mission narration first pass |
 | [NS-011](#ns-011-pod-reveal-and-reinforcement-drop-edge-cases) | fixed-unverified | P2 | Pod reveal and reinforcement drop edge cases |
 | [NS-012](#ns-012-path-hazards-and-sightings-edge-cases) | fixed-unverified | P2 | Path hazards and sightings edge cases |
+| [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | fixed-unverified | P2 | Evac and the Skyranger call on the pad |
 | [NS-014](#ns-014-targets-stop-and-the-commands-chosen-gate) | fixed-unverified | P2 | Targets stop and the Commands Chosen gate |
 | [NS-015](#ns-015-chosen-reveal-and-screens-inside-a-cutscene) | fixed-unverified | P2 | Chosen reveal and screens inside a cutscene |
 | [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | fixed-unverified | P2 | Spoken reason on an unavailable ability |
@@ -53,7 +54,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
-| [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | open | P2 | Evac and the Skyranger call on the pad |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
@@ -287,12 +287,18 @@ reveal speaks through the replay branch (else check `RevealAIEvent`); a first-of
    visibility record, keeping tutorial sightings silent. Run the tutorial to find out.
 
 ### NS-013 Evac and the Skyranger call on the pad
-`open` · `P2` · `recipe_tactical.cpp` (Commands stop), `surfaces/tactical.md`
+`fixed-unverified` · `P2` · `recipe_tactical.cpp` (Commands stop), `surfaces/tactical.md`
 
 Evac is unreachable on a pad (needs an FName and `Stick_R3`, a state function), and so is the
 Skyranger call; live, `SkyrangerButton` was visible ("CALL SKYRANGER"), so it is a real gap. Needs a
 companion function. Mouse mode: on a mission with evac, Commands slot 6 ("Place evac zone") appears
 and Enter raises free aim — unheard. Verify both on an evac mission.
+
+Built (b530c1e): vanilla's only pad path is physical R3 (`Stick_R3`, one button for evac and the
+Skyranger call, `PlaceEvacZone` being a commander ability off the bar). The pad Commands stop now
+has the game's own "CALL SKYRANGER" node after End Turn, only while `SkyrangerButton` is visible;
+A runs Stick_R3's chain (`X2AccessTacticalReader.ActivatePadEvac`). Hear: the node on an evac
+mission, A raises the zone targeting, no node elsewhere, mouse mode keeps slot 6 only.
 
 ### NS-014 Targets stop and the Commands Chosen gate
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.BuildEnemyRecords` / `SelectEnemyHead`, `ChosenActivatedRawCall` in `game_ui_tactical.cpp`
