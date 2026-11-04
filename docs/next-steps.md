@@ -44,7 +44,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | fixed-unverified | P2 | Evac and the Skyranger call on the pad |
 | [NS-014](#ns-014-targets-stop-and-the-commands-chosen-gate) | fixed-unverified | P2 | Targets stop and the Commands Chosen gate |
 | [NS-015](#ns-015-chosen-reveal-and-screens-inside-a-cutscene) | fixed-unverified | P2 | Chosen reveal and screens inside a cutscene |
-| [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | fixed-unverified | P2 | Spoken reason on an unavailable ability |
 | [NS-031](#ns-031-round-10-strategy-residual) | fixed-unverified | P2 | Round 10 strategy residual |
 | [NS-032](#ns-032-round-8-strategy-residual) | fixed-unverified | P2 | Round 8 strategy residual |
 | [NS-033](#ns-033-geoscape-clock-kinds-and-locks-in-mouse-mode) | fixed-unverified | P2 | Geoscape clock, kinds and locks in mouse mode |
@@ -148,13 +147,15 @@ view; a stronger "toward the objective" weight belongs in the same rework. Fog r
 visible enemies only.
 
 Built (fa3a16b): apostrophe / pad LT+B (LT+RB an alias outside free aim) steps the options of the
-current scanner selection and plants each silently. Enemy: "Shot on <name>, <cover>, ..., <offset>",
-or "No spot with a shot on <name> this turn" (spoken, not planted). Marker: its tile, then spots
-toward it. Nothing selected: Positions. No enemy in view: objective progress weighs Clamp(gain,-12,20)*4.
-Probe cap 240, early stop at 80 shot tiles, loud "checked N of M". Hear: each kind, the refusal, no
-second tile readout on a plant, no hitch on a big map, and the log line when
-`UITacticalHUD_EnemyPreview.StandardAbilityTarget` is none (the final validity test is skipped then).
-With an enemy selected, the Positions ring is reached by Ctrl+PageDown.
+current scanner selection and plants each silently. Heard 2026-11-04: enemy ("Shot on ADVENT Trooper,
+No cover, 1 shot, Dash, 8 tiles south-east, 3 of 5", about 50 ms from press to speech, "checked 237 of
+427 reachable tiles" spoken on the first step), LT+RB alias, marker (its tile first, then spots), A
+after a plant, no second tile readout. Still unheard: "No spot with a shot on <name> this turn", the
+Positions ring stepped with nothing selected after a soldier switch, and the log line when
+`UITacticalHUD_EnemyPreview.StandardAbilityTarget` is none. **Defect**: a spot read as "Low Cover,
+flanked, 1 shot" previews as "Low cover south. Seen by 1." with no flank (and moved on one press); the
+advisor and `BuildMovePreview` disagree about flanked on the same tile. With an enemy selected, the
+Positions ring is reached by Ctrl+PageDown.
 
 ### NS-004 Flank state on soldier switch
 `fixed-unverified` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover` (merged b67e9b0)
@@ -167,6 +168,10 @@ move preview's "flanked" does) against visible enemies only.
 
 Built (b67e9b0) with `IsFlanked(, true)`, the flag's own test: it counts flankers the SOLDIER sees,
 so a flanker only a squadmate sees stays silent (a subset of the flag; check against the shield).
+Heard 2026-11-04: silence on five switches with enemies visible ("Sq. Kras Calopei. 6 of 6 health. 2
+actions. 3 enemies visible"). Never heard "flanked" on a switch. The scanner Squad ring and the Shot
+spots DO say "flanked" for a soldier on a no-cover tile ("Concealed, flanked"), which is not what the
+game's flag means (no cover, no shield); find which test is wrong.
 
 ### NS-005 Ability and promotion descriptions
 `fixed-unverified` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
@@ -180,7 +185,8 @@ reachable on the pad and keyboard on both surfaces, and make the help pages say 
 works somewhere, the gap is discoverability: say it in the node hint or the help.
 
 Built (b67e9b0): Space / pad Y on a HUD ability node and on a promotion rank row reads the
-description. Hear both, a War of the Chosen ability included.
+description. Heard 2026-11-04: pad Y on Fire Weapon, Hunker Down, Frag Grenade in the HUD layer. Still
+unheard: a War of the Chosen ability, and a promotion rank row.
 
 ### NS-006 Single-press move when the preview has no warning
 `fixed-unverified` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
@@ -200,10 +206,14 @@ commits through the same path and guards as today's second press (`CursorMoveTo`
 `BuildMovePreview`, PendingMoveUnitID / PendingRaiseCount). Same behaviour for Backspace in
 mouse/keyboard mode; help pages, `input-map.md` and `surfaces/tactical.md` to follow.
 
-Built (merge after 22fd610): one press moves when nothing warns ("4 tiles, Full cover east. Moving.");
-a warning leads and keeps the confirm ("Dash, No cover, 9 tiles, Press again to move"). Overwatch and
-reaction-fire markers are native-only and not in the list (NS-026). Hear each warning and a planted
-Positions spot.
+Built (merge after 22fd610): one press moves when nothing warns; a warning leads and keeps the confirm.
+Heard 2026-11-04 (controller, Campaign 5 Gatecrasher): a covered tile moves on one A ("1 tile. Low cover
+east. Moving"), a dash and a no-cover tile speak first and need a second A ("Dash. 6 tiles. Low cover
+south. Seen by 1. Press again to move"), no double move. Still unheard: the flanked-tile warning, a
+concealed path ("breaks concealment"), a path hazard. **Defect seen**: the Positions entry "Low Cover,
+flanked, 1 shot, 6 tiles south-east" then committed on ONE press ("6 tiles. Low cover south. Seen by 1.
+Moving"), so the preview's flank test disagrees with the advisor's (see NS-003). Overwatch and
+reaction-fire markers are native-only and not in the list (NS-026).
 
 ### NS-007 Compact relative positions
 `fixed-unverified` · `P2` · `X2AccessTileReader.OffsetWords` and its callers
@@ -222,8 +232,10 @@ preview's "4 tiles" is the walk length, not an offset, and stays. Check native (
 user's request; nothing from it was merged.
 
 Built (same merge): "7 tiles north-west, 2 floors down"; storeys are Round(|dz| / 4), a bare
-"up" / "down" under half a storey. Hear the scanner, enemy strip, aim and sighting lines, both
-languages, and the diagonal sectors.
+"up" / "down" under half a storey. Heard 2026-11-04: scanner, enemy and squad rings, the enemy-moved
+line, "south-east", "north-east", "1 floor up", bare "up" / "down". Still unheard: a plural "N floors"
+and "floors down", both languages, aim and sighting lines. Seen: a cursor two levels up reads "1 floor
+up" (half a storey rounds up) while the level readout says "floor 2" then "floor 3".
 
 ### NS-008 Hacking on the pad
 `fixed-unverified` · `P1` · `hacking_screen.cpp`, Hack pad layer (`input-map.md`), round 8 batch X
@@ -320,14 +332,6 @@ traits, WEAKNESSES and traits, the rival faction, one button; an unrevealed trai
 "unknown" wording; the log shows `cinematic mode on` without a layer-wide `UI gated`; the tactical HUD
 does not attach during the cutscene; Escape mid-cinematic opens a readable pause menu. Weaknesses
 disabled by a Dark Event (`bIgnoreWeaknesses`) get no words: a parity gap, not a defect.
-
-### NS-016 Spoken reason on an unavailable ability
-`fixed-unverified` · `P2` · `recipe_tactical.cpp`, `AvailableCode`
-
-The HUD ability stop says unavailable without the reason. `AvailableCode` needs companion vocabulary;
-the FName must never be spoken raw.
-
-Built (b67e9b0): the stop adds `GetDisplayStringForAvailabilityCode`. Hear one unavailable ability.
 
 ### NS-017 Tile cursor first passes
 `fixed-unverified` · `P3` · `X2AccessTileReader`, `X2AccessCamera_TileFollow.uc` (`surfaces/tactical.md`, tile cursor)
@@ -426,9 +430,9 @@ the squad brief's enemy count disagrees with the unit readout's.
 The no-target readout doubles a full stop and repeats the same fact in two languages (the localized
 string already ends in a period and carries the meaning). Recentering says the unit's name three times.
 
-Traced offline in round 13 (257c7ee): both already fixed by e1c4ffd / a1bad09 (the shot HUD says only
-the game's sentence; recenter names the unit once, "<floor>. Ally: <name>. Your tile"). Hear both,
-then delete.
+Traced offline in round 13 (257c7ee): both already fixed by e1c4ffd / a1bad09. Heard 2026-11-04: recenter
+names the unit once ("Ally: Roberto Fernández. High cover east. Your tile"). Still unheard: the no-target
+readout (one full stop, one language).
 
 ### NS-025 Hacking odds before commit
 `open` · `P3` · hacking reader, `XComGameState_Ability.GetUISummary_HackingBreakdown`
