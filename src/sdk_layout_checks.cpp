@@ -241,6 +241,10 @@ static_assert(offsetof(AUITLE_LadderModeMenu, m_NarrativeLaddersHeader) == 0x5C0
 static_assert(offsetof(AUITLENarrativeLadder_ListItem, m_LadderData) == 0x3D8, "ladder row state");
 static_assert(offsetof(AUITLENarrativeLadder_ListItem, m_LadderInprogress) == 0x3E4,
     "ladder row in-progress word (bDisabled dword sits at 0x3E0)");
+// hooks.cpp reads ReadSaveGameComplete's bWasSuccessful as bit 0 of the first word: the block is
+// that one bitfield word (kDialogData is a local, not a parameter).
+static_assert(sizeof(AUILoadGame_execReadSaveGameComplete_Params) == 0x4,
+    "UILoadGame.ReadSaveGameComplete params moved: hooks.cpp reads bit 0 of word 0");
 static_assert(offsetof(AUITLE_LadderModeMenu_execOnSelectedChange_Params, ContainerList) == 0x0
         && offsetof(AUITLE_LadderModeMenu_execOnSelectedChange_Params, ItemIndex) == 0x8,
     "ladder menu OnSelectedChange params");

@@ -195,9 +195,15 @@ static void RegisterEventHandlers() {
     // script dispatch, so the hook sees it), whichever input started the load — the mouse click
     // included, which the recipe's own press hook cannot see. Handlers run before the function
     // body, so the quiet window opens before the list pops and uncovers the shell menu.
-    EventDispatch::Register("ReadSaveGameComplete", [](UObject* obj, UFunction*, void*) {
-        if (GameUI::IsScreenKindOf(obj, "UILoadGame"))
-            MenuNavigator::NoteLoadCompleting();
+    // A failed read (bWasSuccessful false) loads nothing: the list stays up with the game's error
+    // dialog, so no quiet window opens, or backing out to the main menu inside it would be silent.
+    EventDispatch::Register("ReadSaveGameComplete", [](UObject* obj, UFunction*, void* params) {
+        if (!params || !GameUI::IsScreenKindOf(obj, "UILoadGame"))
+            return;
+        // bWasSuccessful is bit 0 of the block's first word (pinned in sdk_layout_checks.cpp).
+        if ((*static_cast<const uint32_t*>(params) & 1u) == 0)
+            return;
+        MenuNavigator::NoteLoadCompleting();
     });
 
     // X2Access_Speak — fired by the X2AccessCompanion UnrealScript mod

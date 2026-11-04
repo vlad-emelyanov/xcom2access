@@ -804,7 +804,9 @@ first pass promotes or demotes it.
 
 `UIPhotoboothReview`, pushed by `XComHQPresentationLayer.PhotoboothReview()` from the Armory's
 View Photos hotlink (`UIAvengerShortcuts.ViewPostersHotlink`) and from the end of a photobooth shot.
-The `photo review` recipe, native only, built 2026-11-04 from source; **not yet run live**.
+The `photo review` recipe, native only, built 2026-11-04 from the SDK headers, **not yet run live**.
+`UIPhotoboothReview.uc` is NOT in SrcOrig, so the command mapping (A Open, X Favorite, Y Delete,
+LB Previous, RB Next) and the last-photo delete (does the screen pop itself?) are unverified.
 
 - **One stop, six nodes**: `Photo N of M` (a text node), then Previous, Next, Delete, Favorite and
   Open in the order the game hands their labels to Flash. Arrows and the pad's D-pad walk them,
