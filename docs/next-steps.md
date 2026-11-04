@@ -862,11 +862,10 @@ and live-part changes all map onto `Focus`. Four boot lines in `dllmain.cpp` / `
 `TTS` on purpose (init thread, before any producer). Do not rely on `TacticalHUD::OnTick` dropping the
 queue: it fires only on the tactical layer's falling edge.
 
-Swapped (merge after 43d0a49): `menu_navigator.cpp` and every recipe TU except `recipe_strategy.cpp`
-(about 25 calls left: tooltip lambdas to `Aid`, covert-op and policy-card lines to `Focus`), and
-`avenger.cpp` / `game_ui_strategy.*`, which were out of scope that round. Listen for: fast arrowing
-must not pile up stale rows; tooltip and Space reads still speak. A line queued in the frame before a
-pad press's `TTS::Silence()` now speaks after it (under a frame; accepted).
+Swapped in round 13 (batches DE and DI): `menu_navigator.cpp` and every recipe TU now speak through the
+Narrator (moves and landings `Focus`, on-demand reads `Aid`). Listen for: fast arrowing must not pile
+up stale rows; tooltip and Space reads still speak. A line queued in the frame before a pad press's
+`TTS::Silence()` now speaks after it (under a frame; accepted).
 
 ## Tooling, process and distribution
 
