@@ -51,7 +51,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-042](#ns-042-staffing-built-facilities-and-the-upgrade-screen) | fixed-unverified | P2 | Staffing built facilities and the upgrade screen |
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
-| [NS-081](#ns-081-squad-select-lists-one-soldier-twice) | fixed-unverified | P2 | Squad select lists one soldier twice |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
@@ -70,7 +69,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-045](#ns-045-chosen-dossier-and-bond-screens) | fixed-unverified | P3 | Chosen dossier and bond screens |
 | [NS-046](#ns-046-black-market) | fixed-unverified | P3 | Black market |
 | [NS-047](#ns-047-campaign-endings-and-the-memorial) | fixed-unverified | P3 | Campaign endings and the memorial |
-| [NS-048](#ns-048-main-menu-announced-twice-on-return) | fixed-unverified | P3 | Main menu announced twice on return |
 | [NS-050](#ns-050-save-screen-and-text-entry) | fixed-unverified | P3 | Save screen and text entry |
 | [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | fixed-unverified | P3 | Legacy listeners join with a bare full stop |
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
@@ -94,7 +92,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-078](#ns-078-armory-reads-ap-) | open | P3 | Armory reads "AP: ??" |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -111,13 +108,10 @@ differ. Doc paths below are relative to `docs/`.
 ### NS-082 Small tactical reports from the round 14 journey
 `fixed-unverified` · `P3` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessMissionPoll`
 
-Journey 2026-11-04, built in round 14 (DN, DM). Hear each:
+Heard 2026-11-04 (round 14 verifier, Campaign 5 Gatecrasher): Squad ring order stable across E, the
+soldier line after the turn-start brief, "Your tile" on go-there. Still unheard:
 - "Panicked" once on a panicked civilian (`StatusWords` skips a penalty already named; cause guessed).
-- The Squad ring keeps ObjectID order across E/Q (the ring was nearest-first from the active soldier).
-- The soldier line after the turn-start brief (`X2AccessMissionPoll.bReselectPending`).
-- Go-there on a Squad entry on your own tile says "Your tile".
 - HUD layer A on a no-target ability: "Press A again to use" (the game takes two presses; DM heard it).
-
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
 
@@ -497,15 +491,6 @@ Journey 2026-11-04: A on the GOps card's WARNING row went to squad select with n
 Built (round 14, DN): the Chosen and retaliation warning rows add "A presses, <launch label>" in
 controller mode. Hear it on a GOps card with a warning.
 
-### NS-081 Squad select lists one soldier twice
-`fixed-unverified` · `P2` · `X2AccessSquadReader`, squad select recipe
-
-Journey 2026-11-04: squad select read "Corporal, Pan, Specialist" at slots 3 and 6, with four
-soldiers in the squad.
-
-Built (round 14, DN): hidden spare cards are skipped (companion and native). Hear: no duplicate
-soldier, "N of M" counts visible cards.
-
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
 
@@ -644,14 +629,6 @@ Built (7827907, `BuildPopup`): with the 7-line shape the first line is "SOLDIER 
 
 ## Avenger and Armory
 
-### NS-078 Armory reads "AP: ??"
-`open` · `P3` · `X2AccessArmoryReader`, armory recipe
-
-Round 13 verifier C, controller mode, Campaign 4: an RB section of the armory speaks `AP: ??`, and the
-same line was spoken once before `Cpl. Jia Li Pan` on LT+RB. Check with `shot` whether the game draws
-"??" there (then it is parity) or our read takes an unset value.
-
-
 ### NS-040 Round 12 Avenger and Armory fixes
 `fixed-unverified` · `P1` · `X2AccessArmoryReader`, `X2AccessPromotionReader`, `X2AccessAvengerReader`, `gamepad.cpp` (merged 5520080, 7b7c1f4 + 1faf299; `surfaces/avenger.md`, `input-map.md`)
 
@@ -660,24 +637,21 @@ room, A on an excavation slot opens its dialog, B leaves), recruit ("Recruited: 
 shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sharpshooter Squaddie
 "Squadsight, learned"), B from the Geoscape back to the Avenger speaks "Bridge. top middle". Open:
 1. Soldier switch: heard on the pad and on a real keyboard E / Q (round 13), and RB / LB change one
-   section per press on armory, research, options and room screens. Unheard: mouse mode. Low defect
-   seen: a fourth armory section speaks `AP: ??` (also once on LT+RB, before the new soldier).
+   section per press on armory, research, options and room screens. Unheard: mouse mode.
 2. A or Enter on an EMPTY facility slot opens Choose Facility: no slot was excavated in Save 27 and
    no engineer was free. Also the grid's own X, and recruit with too few supplies (only the game's
    dialog speaks; Russian `Новобранец нанят: <name>`).
 3. Promotion class row for a Psi Operative (first earned ability or the locked placeholder).
 
 ### NS-041 Photobooth review is unread
-`fixed-unverified` · `P3` · `menu_navigator.cpp` (`kRecipes`), new recipe
+`fixed-unverified` · `P3` · `recipe_avenger.cpp` (photo review)
 
-`UIPhotoboothReview` (Armory > View Photos) has no recipe. Its five `UIButton`s (previous, next,
-delete, favorite, open) and `m_CurrentPosterIndex` / `m_MaxPosterIndex` are retained, so a small
-recipe is possible.
-
-Built (round 14, DL): `photo review` recipe, "Photo N of M" plus the five buttons through the
-screen's `OnUnrealCommand`. The mapping is unverified (no SrcOrig file), and so is the last-photo
-delete. Hear on pad and keyboard.
-
+Heard 2026-11-04 on the pad: "Photo 7 of 7, 1 of 6", the six nodes, A on NEXT wraps ("Photo 1 of 7"),
+DELETE raises "DELETE PHOTO?" with YES first and B cancels, B leaves. The recipe's mapping matches the
+game's hints (A open, X favorite, Y delete, LB previous, RB next). Still open:
+- Pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them; the NEXT and
+  PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims.
+- OPEN, FAVORITE and a confirmed delete (of the last photo especially); keyboard.
 ### NS-042 Staffing built facilities and the upgrade screen
 `fixed-unverified` · `P2` · `X2AccessStaffSlots`, room recipe (`surfaces/avenger.md`, "Inside a room", "Facility upgrades")
 
@@ -757,17 +731,6 @@ pool; labels in the game's language. Also single-line save naming and the crash 
 
 ## Shell and menus
 
-### NS-048 Main menu announced twice on return
-`fixed-unverified` · `P3` · `UIScreenListener_MainMenu`, main menu recipe
-
-Coming back from Load Game can say "Main menu. NEW GAME", then "Main menu" and "NEW GAME, button":
-the listener speaks before the recipe attaches. Seen on the pad's B; the listener also speaks at
-boot. Separately, a mouse-click load still speaks the main menu during the load (no hook).
-
-Built (round 14, DL): the listener is muted, the recipe is the one arrival voice at boot and on
-return; a successful `UILoadGame.ReadSaveGameComplete` opens the load quiet window, so a mouse-click
-load no longer speaks the menu. Hear: return from Load Game by B (once), boot (once), a mouse load.
-
 ### NS-049 Shell dialogs on the pad
 `needs-pad` · `P3` · `gamepad.cpp`, dialog recipe
 
@@ -827,7 +790,7 @@ dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns a
 ### NS-057 Mouse-mode run past the shell
 `open` · `P2` · whole mod (`input-map.md`, `dev-harness.md`)
 
-Mouse mode has passed the shell only (load rows, Enter loads the right row). Owed: Avenger
+Mouse mode has passed the shell only (load rows, Enter loads the right row). Owed: a mouse-click load must not speak the main menu during the load (the quiet window on UILoadGame.ReadSaveGameComplete); Avenger
 Tab/arrows/Escape/rooms; the HUD (Commands stop, ability names, E/Q, shot and Escape, grenade Enter);
 end turn and enemy-turn narration; no pad layer and `/pad` says none past the shell; `KeyboardGate`
 never logs `controller mode`. Keys: E/Q switch soldiers in world mode, Tab enters the HUD layer once,
