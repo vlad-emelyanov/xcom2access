@@ -424,13 +424,25 @@ var localized string ReachYourTile;
 var localized string ViaSquadsight;
 var localized string Flanked;
 
-// A bearing from the soldier or the scan origin, one leg each; the legs are comma-joined.
-var localized string OffsetNorth;
-var localized string OffsetSouth;
-var localized string OffsetEast;
-var localized string OffsetWest;
-var localized string OffsetUp;
-var localized string OffsetDown;
+// A bearing from the soldier or the scan origin: ONE distance and ONE direction ("7 tiles west"),
+// then the floors up or down when there are any. The distance phrase is Tiles_*, the direction one
+// of the eight compass words, joined by the OffsetBearing template (StrValue0 distance, StrValue1
+// direction) so a translator can move either.
+var localized string OffsetBearing;
+var localized string CompassNorth;
+var localized string CompassNorthEast;
+var localized string CompassEast;
+var localized string CompassSouthEast;
+var localized string CompassSouth;
+var localized string CompassSouthWest;
+var localized string CompassWest;
+var localized string CompassNorthWest;
+var localized string FloorsUp_One;
+var localized string FloorsUp_Few;
+var localized string FloorsUp_Many;
+var localized string FloorsDown_One;
+var localized string FloorsDown_Few;
+var localized string FloorsDown_Many;
 
 // Interactive objects the game left unnamed, and their state.
 var localized string Door;

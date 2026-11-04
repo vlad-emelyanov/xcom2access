@@ -196,7 +196,7 @@ void Init()
         "tile cursor: re-announce"});
     RegisterClaim({VK_BACK, ModNone, active,
         OnPress([] { SimpleCall("CursorMoveTo", Narrator::Channel::Aid); }),
-        "tile cursor: move to (press twice)"});
+        "tile cursor: move to (one press, two when the preview warns)"});
 
     // Left Alt: the game's own target preview, spoken — which enemies could be shot from the
     // cursor tile, which only via squadsight, which would be flanked from there. The game

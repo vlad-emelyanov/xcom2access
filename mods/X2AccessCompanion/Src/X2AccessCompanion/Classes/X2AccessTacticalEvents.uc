@@ -2316,30 +2316,20 @@ static function bool IsGoneNow(int UnitID)
 	return Present == none || !Present.IsAlive() || Present.bRemovedFromPlay;
 }
 
-// "Muton in view, 8 tiles, 3 north, 7 east" — the object scanner's enemy words (name, tile count,
-// compass offset), measured from the selected soldier. Short on purpose: a big enemy turn queues
+// "Muton in view, 8 tiles north-east, 2 floors up" — the object scanner's enemy words (name, then
+// the distance and compass offset in one clause), measured from the selected soldier. Short on purpose: a big enemy turn queues
 // one of these per visible move and every one is spoken.
 static function SpeakSighting(string Template, XComGameState_Unit Unit, bool bWithPlace)
 {
 	local XComGameState_Unit Active;
 	local string Line;
-	local int Dist, DX, DY, DZ;
 
 	Line = class'X2AccessVocab'.static.FillS(Template, Unit.GetName(eNameType_Full));
 
 	Active = class'X2AccessTileReader'.static.ActiveUnitState();
 	if (bWithPlace && Active != none)
-	{
-		DX = Abs(Active.TileLocation.X - Unit.TileLocation.X);
-		DY = Abs(Active.TileLocation.Y - Unit.TileLocation.Y);
-		DZ = Abs(Active.TileLocation.Z - Unit.TileLocation.Z);
-		Dist = Max(DX, DY) + DZ;
-		class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessVocab'.static.Count(Dist,
-			class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-			class'X2AccessVocab'.default.Tiles_Many));
 		class'X2AccessHelper'.static.AppendComma(Line,
 			class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, Unit.TileLocation));
-	}
 
 	class'X2AccessNarrator'.static.Combat(Line $ ".");
 }

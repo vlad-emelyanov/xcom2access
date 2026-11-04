@@ -352,35 +352,62 @@ function CursorAnnounce()
 	AppendPart(NativeResult, DescribeTile(Tile, true));
 }
 
-// The first-press move preview for a destination: tile count, dash, path risks, hazards, cover
-// edges, sight, then the commit prompt. One builder for the exact-tile press and the clamped one.
+// The move preview for a destination, WARNING FIRST: the game's dash word, the path risks and
+// hazards, no cover at the end, a visible enemy flanking it; then the walk length, the cover edges,
+// who sees the soldier there, and, only when a warning applies, the commit prompt. bWarn says a
+// warning applied, which is what keeps the two-press confirm: with none the preview is the short
+// "4 tiles, High cover east" and CursorMoveTo commits on the same press. One builder for the
+// exact-tile press and the clamped one. A clamped destination (the "Out of range, nearest ..."
+// refusal) is a warning of its own, passed in as bClamped.
 private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit ActiveUnit,
-	XComGameState_Unit UnitState, XComWorldData WorldData, TTile Dest)
+	XComGameState_Unit UnitState, XComWorldData WorldData, TTile Dest, bool bClamped,
+	out bool bWarn)
 {
 	local float Cost;
-	local string Desc;
+	local vector DestPos;
+	local string WarnText, Desc, Cover, Sight;
+	local bool bFlanked;
 
-	Desc = class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
-		class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
-		class'X2AccessVocab'.default.Tiles_Many);
+	bWarn = bClamped;
+	DestPos = WorldData.GetPositionFromTileCoordinates(Dest);
+
 	Cost = ActiveUnit.m_kReachableTilesCache.GetPathCostToTile(Dest);
 	if (Cost >= 0 && Cost > ActiveUnit.GetMobility())
-		AppendComma(Desc, class'X2AccessVocab'.default.ReachDash);
+		AppendComma(WarnText, class'X2AccessVocab'.default.ReachDash);
 	// The path-marker warnings, BEFORE the commit prompt: a blind player must hear "breaks
 	// concealment" while the second press is still theirs to withhold.
-	class'X2AccessHelper'.static.AppendComma(Desc, DescribePathRisks(PathingPawn, UnitState));
-	class'X2AccessHelper'.static.AppendComma(Desc, DescribePathHazards(PathingPawn, UnitState));
-	AppendPart(Desc, DescribeCoverEdges(WorldData.GetPositionFromTileCoordinates(Dest), true));
+	class'X2AccessHelper'.static.AppendComma(WarnText, DescribePathRisks(PathingPawn, UnitState));
+	class'X2AccessHelper'.static.AppendComma(WarnText, DescribePathHazards(PathingPawn, UnitState));
+
+	Cover = DescribeCoverEdges(DestPos, false);
+	if (Cover == "")
+		AppendComma(WarnText, class'X2AccessVocab'.default.NoCover);
 	// Who would see the soldier there and whether the cover holds.
-	AppendPart(Desc, DescribeSight(Dest, WorldData.GetPositionFromTileCoordinates(Dest)));
-	AppendPart(Desc, class'X2AccessVocab'.default.PressAgainToMove);
+	Sight = DescribeSight(Dest, DestPos, none, bFlanked);
+	if (bFlanked)
+	{
+		AppendComma(WarnText, Sight);
+		Sight = "";
+	}
+	if (WarnText != "")
+		bWarn = true;
+
+	Desc = WarnText;
+	AppendPart(Desc, class'X2AccessVocab'.static.Count(Max(PathingPawn.PathTiles.Length - 1, 0),
+		class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
+		class'X2AccessVocab'.default.Tiles_Many));
+	AppendPart(Desc, Cover);
+	AppendPart(Desc, Sight);
+	if (bWarn)
+		AppendPart(Desc, class'X2AccessVocab'.default.PressAgainToMove);
 	return Desc;
 }
 
-// Two-press guarded move order. First press: path preview (tiles, action cost, destination
-// cover). Second press on the same destination: the game's own click-to-move
-// (XComTacticalInput.ClickToPath — includes the end-of-move melee behavior a real click has).
-// Refuses, with the reason spoken, when the destination is out of range: a blind player must
+// Guarded move order. With no warning (BuildMovePreview) ONE press speaks the short preview and
+// commits through the game's own click-to-move (XComTacticalInput.ClickToPath, which includes the
+// end-of-move melee behavior a real click has). With any warning (dash, path risk or hazard, no
+// cover, a flanking enemy, the clamped nearest-tile case) the first press speaks the warning and
+// the preview and the second press on the same destination commits. Refuses, with the reason spoken, when the destination is out of range: a blind player must
 // never issue a move that lands anywhere other than the tile they just heard.
 function CursorMoveTo()
 {
@@ -393,6 +420,7 @@ function CursorMoveTo()
 	local XComGameState_Unit UnitState;
 	local TTile CursorTile, Dest;
 	local string Desc, Refusal;
+	local bool bWarn;
 
 	NativeResult = "";
 	if (!GetContext(TC, Cursor, WorldData))
@@ -467,25 +495,34 @@ function CursorMoveTo()
 	{
 		// First press: preview. The path is the one the pathing pawn already built for this
 		// cursor position, exactly what the game would run.
-		Desc = BuildMovePreview(PathingPawn, ActiveUnit, UnitState, WorldData, Dest);
+		Desc = BuildMovePreview(PathingPawn, ActiveUnit, UnitState, WorldData, Dest,
+			Refusal != "", bWarn);
 		NativeResult = Refusal;
 		AppendPart(NativeResult, Desc);
-		bMovePending = true;
-		PendingMoveTile = Dest;
-		PendingMoveUnitID = UnitState.ObjectID;
-		PendingRaiseCount = class'X2AccessTacticalReader'.default.RaiseCount;
-		return;
+		if (bWarn)
+		{
+			// A warning applies: speak it and wait for the second press.
+			bMovePending = true;
+			PendingMoveTile = Dest;
+			PendingMoveUnitID = UnitState.ObjectID;
+			PendingRaiseCount = class'X2AccessTacticalReader'.default.RaiseCount;
+			return;
+		}
+		// No warning: the same press commits, below. The preview is spoken ahead of the result.
 	}
 
-	// Second press: commit through the game's own click path. Its own guards (visualizer
-	// busy, melee-from-move, path validity) all still apply.
+	// Commit through the game's own click path. Its own guards (visualizer busy,
+	// melee-from-move, path validity) all still apply. Reached on the second press of a warned
+	// move, or on the one press of an unwarned one. The native claim swallows the key (not a
+	// pass-through) and pad A reaches here only as the mapped Backspace, so the game never sees
+	// the same press and cannot move twice.
 	bMovePending = false;
 	LastStepPreview = "";
 	TacInput = XComTacticalInput(TC.PlayerInput);
 	if (TacInput != none && TacInput.ClickToPath())
-		NativeResult = class'X2AccessVocab'.default.Moving;
+		AppendPart(NativeResult, class'X2AccessVocab'.default.Moving);
 	else
-		NativeResult = class'X2AccessVocab'.default.CannotMoveThere;
+		AppendPart(NativeResult, class'X2AccessVocab'.default.CannotMoveThere);
 }
 
 // Left Alt — the game's target preview, spoken (DescribeTargetPreview has the parity case). The
@@ -685,7 +722,8 @@ private function bool TargetPreviewAlwaysOn()
 // arrival line (about the unit that just MOVED, who is not always still the selected one by the time
 // its block completes) and the cover ring (about the entry it announces, from the selected soldier).
 // None of them may word it a second way. ForUnit defaults to the selected soldier.
-static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit)
+static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
+	optional out bool bFlankedOut)
 {
 	local XComWorldData WorldData;
 	local XComGameStateHistory History;
@@ -697,6 +735,7 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	local int i, Count;
 	local string Result;
 
+	bFlankedOut = false;
 	UnitState = ForUnit;
 	if (UnitState == none)
 		UnitState = ActiveUnitState();
@@ -733,6 +772,7 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
 	if (bFlanked)
 		AppendComma(Result, class'X2AccessVocab'.default.Flanked);
+	bFlankedOut = bFlanked;
 	return Result;
 }
 
@@ -1189,7 +1229,7 @@ private function string DescribePathHazards(XComPathingPawn PathingPawn, XComGam
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PathHazards, Kinds);
 }
 
-// Offset from the active unit in compass words ("3 north, 2 east, 1 up"). Always spoken — it
+// Offset from the active unit in compass words ("3 tiles north-east, 1 floor up"). Always spoken — it
 // proves the step registered even when the tile itself has nothing to say.
 private function string DescribeOffset(TTile Tile)
 {
@@ -1212,18 +1252,28 @@ private function string DescribeOffset(TTile Tile)
 	return OffsetWords(UnitState.TileLocation, Tile, !VerticalDrawn(`XWORLD, Tile));
 }
 
-// The compass words for one tile relative to another ("3 north, 2 east, 1 up"); empty when the
-// two are the same tile. Public and static because the object scanner speaks the same bearings
-// about the same world — sharing this keeps ONE calibration of NORTH_DX/EAST_DX (see the header),
-// so the two surfaces can never drift into disagreeing about which way north is.
+// One tile relative to another as ONE distance and ONE direction, then the height: "7 tiles west",
+// "3 tiles north-west, 2 floors down", "1 floor up"; empty when the two are the same tile.
+// Public and static because the object scanner, the Positions ring, the enemy strip, the aim line
+// and the sighting line speak the same bearings about the same world. Sharing this keeps ONE
+// calibration of NORTH_DX/EAST_DX (see the header), so the surfaces can never drift into
+// disagreeing about which way north is, and keeps the tile count said ONCE: callers must not
+// prepend a count of their own.
 //
-// bOmitVertical drops the up/down leg only — the caller's answer to "does the game draw this
+// Distance is the straight horizontal line, Round(Sqrt(dx*dx + dy*dy)), never less than 1 when
+// there is any horizontal offset. Direction is the 8-way compass in 45-degree sectors from the
+// north and east components (the NORTH_DX calibration decides which tile axis is north). The
+// floor count is the tile Z delta, the unit HeightWord and the cursor's "Up 4" already use; the
+// game's floors are four tiles tall, so a storey is "4 floors" here and a stair step is one.
+// Zero height says nothing.
+//
+// bOmitVertical drops the floor leg only: the caller's answer to "does the game draw this
 // tile's elevation" (VerticalDrawn). It is a parameter rather than a second function for the same
-// reason the whole thing is shared: the vertical clause is composed in exactly one place.
+// reason the whole thing is shared: the height clause is composed in exactly one place.
 static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool bOmitVertical)
 {
-	local int DX, DY, DZ, NDX, NDY, EDX, EDY, NorthAmt, EastAmt;
-	local string Result;
+	local int DX, DY, DZ, NDX, NDY, EDX, EDY, NorthAmt, EastAmt, AN, AE, Dist;
+	local string Result, Dir;
 
 	DX = ToTile.X - FromTile.X;
 	DY = ToTile.Y - FromTile.Y;
@@ -1235,24 +1285,42 @@ static function string OffsetWords(TTile FromTile, TTile ToTile, optional bool b
 		return "";
 	NorthAmt = DX * NDX + DY * NDY;
 	EastAmt = DX * EDX + DY * EDY;
+	AN = Abs(NorthAmt);
+	AE = Abs(EastAmt);
 
 	Result = "";
-	if (NorthAmt > 0)
-		Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.OffsetNorth, NorthAmt);
-	else if (NorthAmt < 0)
-		Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.OffsetSouth, -NorthAmt);
-	if (EastAmt > 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.OffsetEast, EastAmt));
-	else if (EastAmt < 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.OffsetWest, -EastAmt));
+	if (AN != 0 || AE != 0)
+	{
+		Dist = Max(Round(Sqrt(float(AN * AN + AE * AE))), 1);
+
+		// tan(22.5 degrees) is 0.4142: inside it the minor axis is noise and the bearing is a
+		// pure compass point, outside it (both ways) the bearing is a diagonal.
+		if (AE * 1000 <= AN * 414)
+			Dir = (NorthAmt > 0) ? class'X2AccessVocab'.default.CompassNorth
+				: class'X2AccessVocab'.default.CompassSouth;
+		else if (AN * 1000 <= AE * 414)
+			Dir = (EastAmt > 0) ? class'X2AccessVocab'.default.CompassEast
+				: class'X2AccessVocab'.default.CompassWest;
+		else if (NorthAmt > 0)
+			Dir = (EastAmt > 0) ? class'X2AccessVocab'.default.CompassNorthEast
+				: class'X2AccessVocab'.default.CompassNorthWest;
+		else
+			Dir = (EastAmt > 0) ? class'X2AccessVocab'.default.CompassSouthEast
+				: class'X2AccessVocab'.default.CompassSouthWest;
+
+		Result = class'X2AccessVocab'.static.FillS2(class'X2AccessVocab'.default.OffsetBearing,
+			class'X2AccessVocab'.static.Count(Dist,
+				class'X2AccessVocab'.default.Tiles_One, class'X2AccessVocab'.default.Tiles_Few,
+				class'X2AccessVocab'.default.Tiles_Many), Dir);
+	}
 	if (DZ > 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.OffsetUp, DZ));
+		AppendComma(Result, class'X2AccessVocab'.static.Count(DZ,
+			class'X2AccessVocab'.default.FloorsUp_One, class'X2AccessVocab'.default.FloorsUp_Few,
+			class'X2AccessVocab'.default.FloorsUp_Many));
 	else if (DZ < 0)
-		AppendComma(Result, class'X2AccessVocab'.static.Fill1(
-			class'X2AccessVocab'.default.OffsetDown, -DZ));
+		AppendComma(Result, class'X2AccessVocab'.static.Count(-DZ,
+			class'X2AccessVocab'.default.FloorsDown_One, class'X2AccessVocab'.default.FloorsDown_Few,
+			class'X2AccessVocab'.default.FloorsDown_Many));
 	return Result;
 }
 

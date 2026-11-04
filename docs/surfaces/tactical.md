@@ -13,7 +13,7 @@ screens is here.
 The RT TileExplorer port, deliberately OUTSIDE the Graph kernel (the map is not a
 widget tree). C++ owns keys and speech — arrows (world-absolute: Up is always north, so the
 camera's yaw plays no part in stepping; the rotation now lives on Ctrl+Q/E), `Ctrl+,`/`Ctrl+.`
-floors, `C` recenter, `Delete` re-announce, `Backspace` two-press move-to. Each
+floors, `C` recenter, `Delete` re-announce, `Backspace` move-to (one press, two when warned). Each
 press makes one outbound call to the companion CDO (`GameUI::FindCompanionCDO` +
 `CallScriptFunction`) and speaks the `NativeResult` reflected back. Script drives
 the game's OWN `XCom3DCursor` (`CursorSetLocation`/`CursorSnapToFloor`/`MoveToUnit`
@@ -329,8 +329,8 @@ sits.
   flank and sight clauses say "visible enemies" because that is all they can know. Distance and
   bearing are ALWAYS from the soldier's tile, free aim included (`FormatMarker` overrides the scan
   origin for this category), and the ring takes part in the frozen cycle order like every other. Planting is the
-  ordinary `/`, so the move flow after it is the tile cursor's (Backspace or pad A previews, the
-  second press commits) and no cycle key moves the cursor — the rule below holds unchanged.
+  ordinary `/`, so the move flow after it is the tile cursor's (Backspace or pad A moves: a planted spot with no
+  warning goes on the one press, a warned one previews first and the second press commits) and no cycle key moves the cursor — the rule below holds unchanged.
   - **Candidates** are the active unit's own `XGUnit.m_kReachableTilesCache`
     (`UpdateTileCacheIfNeeded`, then `GetAllPathableTiles`), the cache the move highlight, the
     tile cursor's reach words and `ReachWords` read; dash is `GetPathCostToTile > GetMobility()`, the
@@ -1761,3 +1761,35 @@ future speech-scrollback key.
   cover category only), never during the rebuild: one `DescribeSight` per press. Same fog gate as the
   cursor (a never-seen tile gets none). The clause describes the chosen entry and reorders nothing;
   ranking by it stays refused (see the cover section).
+
+
+## Move-to: one press unless the preview warns (NS-006, round 13)
+
+`X2AccessTileReader.CursorMoveTo` (Backspace in keyboard mode, pad A in World, which the pad table
+maps to Backspace) used to preview on the first press and commit on the second. Now the preview is
+built warning first (`BuildMovePreview`) and the press commits at once when nothing warns.
+
+- **Warnings** (any one keeps the two-press confirm, and is spoken before the tile count): the
+  game's dash word, then path risks (breaks concealment, noise), path hazards (fire, poison, acid),
+  "No cover" at the destination, a visible enemy flanking the destination ("Seen by 1, flanked"),
+  and the clamped "Out of range, nearest ..." refusal. The overwatch and reaction-fire markers are
+  native-only and are not claimed (see `DescribePathHazards`).
+- **No warning**: one press speaks the short preview ("4 tiles, Full cover east. Moving.") and
+  commits through the same `ClickToPath` and the same guards, PendingMoveUnitID and
+  PendingRaiseCount included. Warned example: "Dash, No cover, 9 tiles, Press again to move."
+- **No double fire**: the Backspace claim swallows the key and pad A reaches the script only as
+  that mapped Backspace, so the game never sees the same press.
+- **Positions ring**: planting a spot and pressing A moves at once when it has no warning. That is
+  intended; a spot that warns (a dash, no cover) still previews first.
+
+## Relative positions: one distance, one direction (NS-007, round 13)
+
+`X2AccessTileReader.OffsetWords` is the one composer: "7 tiles west", "3 tiles north-west, 2 floors
+down", "1 floor up". Distance is `Round(Sqrt(dx*dx + dy*dy))`, at least 1 with any horizontal offset;
+direction is the 8-way compass in 45-degree sectors from the north and east components (the
+`NORTH_DX` calibration is unchanged); the floor count is the tile Z delta, the unit of the cursor's
+"Up 4" (a storey is four of them); zero height says nothing. Callers say no tile count of their own:
+the scanner's `FormatMarker` (Positions included), the enemy strip's bearing field (the separate
+dist field is gone), `RangeWords` and the aim line in `X2AccessTacticalReader`, the sighting line in
+`X2AccessTacticalEvents`, the "Nearest" refusal and the grenade "lands ..." line. The move preview's
+"4 tiles" is the walk length and stays.
