@@ -228,7 +228,7 @@ Traps met driving a campaign through `xctl` (2026-11-04):
   with a list, read each `SR>` line before trusting the next press (a list reorders by date).
 - A virtual pad `X` reaches the engine (the filter's virtual counter rises) yet did not fire the
   Covert Actions CONFIRM ACTION; treat a silent pad X as "needs the physical pad", not as proof either way.
-- A worktree has no `.env`, no `deps/X2ModBuildCommon`, no `deps/X2WOTCCommunityHighlander` and no
+- `pwsh tools/worktree-setup.ps1 -Deploy` does the copying below for you (it prepares only, never deploys). A worktree has no `.env`, no `deps/X2ModBuildCommon`, no `deps/X2WOTCCommunityHighlander` and no
   `mods/BuildCache`: `xctl build` needs the first (copy it from the main tree), and the companion's
   `cmake --target deploy` needs all four. Copy the two submodule trees WITHOUT their `.git` file (a copied
   `.git` pointer breaks `git status` in the worktree) and copy `mods/BuildCache/*ModShaderCache.upk` with a

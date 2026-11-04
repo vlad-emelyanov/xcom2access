@@ -168,7 +168,9 @@ journey is moving, and it needs the user's agreement first.
 submodules are not populated. Put one command in every fix brief:
 `pwsh tools/worktree-setup.ps1 -Build`. It inits the three submodules, configures the worktree's own
 `build/` against the main tree's `generated_sdk/X2SDK` and builds X2Access (`docs/build.md`);
-doing it by hand cost 10-20 tool calls per agent. **Uncommitted files do
+doing it by hand cost 10-20 tool calls per agent. A brief that has the agent run `xctl build` or the companion
+`deploy` target adds `-Deploy`: it copies `.env`, the two X2 submodule trees and the shader cache, and only
+prepares (`docs/dev-harness.md`). **Uncommitted files do
 not reach a worktree.** Check that the audit and any plan change are committed before briefing one,
 and if they are not, ask the user.
 

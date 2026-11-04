@@ -11,7 +11,7 @@
 #include "geo_scanner.h"
 #include "keyboard_gate.h"
 #include "log.h"
-#include "tts.h"
+#include "narrator.h"
 #include "vocab.h"
 
 #include <algorithm>
@@ -550,7 +550,7 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
             }
             // Space / Y re-reads the soldier the control belongs to - the card heading, which
             // is otherwise spoken only on entering the card.
-            vt.OnTooltip = [cardHeading]() { TTS::Speak(cardHeading); };
+            vt.OnTooltip = [cardHeading]() { Narrator::Say(Narrator::Channel::Aid, cardHeading); };
             if (!control.disabled) {
                 // Re-read the screen at activation: the handler runs from the input drain, a
                 // frame or more after this render, and the cards are rebuilt on every change.
@@ -1014,7 +1014,7 @@ std::unique_ptr<GraphRender> BuildArmoryLoadout()
         // DelayedShowTooltip is called only under `ISCONTROLLERACTIVE.
         const std::string detail = RecField(rec, "detail");
         if (!detail.empty())
-            vt.OnTooltip = [detail]() { TTS::Speak(detail); };
+            vt.OnTooltip = [detail]() { Narrator::Say(Narrator::Channel::Aid, detail); };
         if (!row.disabled) {
             // Selection FIRST, then OnAccept — it reads ActiveList.SelectedIndex and ignores
             // everything else, so a one-frame disagreement equips the wrong item.
@@ -1826,7 +1826,7 @@ NodeVtable CustomizeRowVtable(const GameUI::OptionRow& row)
     vt.OnTooltip = [handle = row.handle]() {
         std::string tip = GameUI::ReadRowTooltip(handle);
         if (!tip.empty())
-            TTS::Speak(tip);
+            Narrator::Say(Narrator::Channel::Aid, tip);
     };
     return vt;
 }
@@ -2419,7 +2419,7 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                 std::string line = label;
                 if (unmet)
                     AppendPhrase(line, std::string(Vocab::GeoscapeUnmetFaction));
-                TTS::Speak(line);
+                Narrator::Say(Narrator::Channel::Aid, line);
             };
         } else {
             // The game's own hover tooltip, verbatim: Title is the site, Body the detail
@@ -2514,7 +2514,7 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                     if (GameUI::CallCompanion(kGeoScannerClass, "DescribePinTooltip", &params, &tip)) {
                         tip = GameUI::CleanText(tip);
                         if (!tip.empty()) {
-                            TTS::Speak(tip);
+                            Narrator::Say(Narrator::Channel::Aid, tip);
                             return;
                         }
                     }
@@ -2533,7 +2533,7 @@ std::unique_ptr<GraphRender> BuildGeoscape()
                 std::string line = JoinPhrases(GeoEntryLead(entityId), title);
                 AppendPhrase(line, body);
                 if (!line.empty())
-                    TTS::Speak(line);
+                    Narrator::Say(Narrator::Channel::Aid, line);
             };
         }
 
@@ -3739,11 +3739,11 @@ void CovertSlotPress(int index)
     if (label.empty())
         return;
     if (kind == "staff" && state == "good" && stateNow != "good")
-        TTS::Speak(Vocab::Format(Vocab::CovertSlotCleared, label));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::CovertSlotCleared, label));
     else if (kind == "cost" && state != "good" && stateNow == "good")
-        TTS::Speak(Vocab::Format(Vocab::CovertCostPaid, label));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::CovertCostPaid, label));
     else if (kind == "cost" && state == "good" && stateNow != "good")
-        TTS::Speak(Vocab::Format(Vocab::CovertCostRefunded, label));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::CovertCostRefunded, label));
 }
 
 // Back from the picker: the slot now names the soldier, or is still empty (the player backed out).
@@ -3764,7 +3764,7 @@ void SpeakPendingCovertSlot(const GameUI::CovertActionsView& view,
     gPendingCovertSlot = {};
     const std::string label = RecField(*rec, "label");
     if (RecField(*rec, "state") == "good" && !label.empty()) {
-        TTS::Speak(Vocab::Format(Vocab::CovertSlotAssigned, label));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::CovertSlotAssigned, label));
         LOG_INFO("MenuNavigator: covert slot assigned: %s", label.c_str());
     } else {
         LOG_INFO("MenuNavigator: covert picker closed without an assignment");
@@ -4128,7 +4128,7 @@ const WireRecord* FindPolicyColumn(const std::vector<WireRecord>& words, int ind
 // drop targets) is usually on other nodes.
 void PolicyCancelHold()
 {
-    TTS::Speak(Vocab::PolicyPutBack);
+    Narrator::Say(Narrator::Channel::Focus, Vocab::PolicyPutBack);
     CallPolicyVerb("ClearPolicySelection", 0, 0);
 }
 
@@ -4233,7 +4233,7 @@ void PolicySelectCard(int column, int slot)
             refusal = &Vocab::PolicyCantMove;
     }
     if (refusal)
-        TTS::Speak(std::string(*refusal));
+        Narrator::Say(Narrator::Channel::Focus, std::string(*refusal));
     CallPolicyVerb("SelectPolicyCard", column, slot);
     if (refusal || !live.canPlay)
         return;
@@ -4242,24 +4242,24 @@ void PolicySelectCard(int column, int slot)
     const int heldAfter = after.inspectingId;
     if (!holding) {
         if (heldAfter != 0 && !targetName.empty())
-            TTS::Speak(Vocab::Format(Vocab::PolicyPickedUp, targetName));
+            Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyPickedUp, targetName));
         return;
     }
     if (heldAfter == heldId) {
         // Nothing moved and nothing was predicted to refuse: the game's own silent no.
-        TTS::Speak(Vocab::PolicyCantPlace);
+        Narrator::Say(Narrator::Channel::Focus, Vocab::PolicyCantPlace);
         return;
     }
     if (heldAfter != 0) {
         // Another hand card taken up in place of the first (SelectCard's hand-to-hand branch).
         if (!targetName.empty())
-            TTS::Speak(Vocab::Format(Vocab::PolicyPickedUp, targetName));
+            Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyPickedUp, targetName));
         return;
     }
     if (heldName.empty())
         return;
     if (column == heldColumn && slot == heldSlot) {
-        TTS::Speak(Vocab::PolicyPutBack); // Enter on the held card itself puts it down
+        Narrator::Say(Narrator::Channel::Focus, Vocab::PolicyPutBack); // Enter on the held card itself puts it down
         return;
     }
     const GameUI::PolicyCard* landed = FindLivePolicyCardById(after, heldId);
@@ -4270,23 +4270,23 @@ void PolicySelectCard(int column, int slot)
     if (column < 0 && heldColumn >= 0 && target && target->cardId != 0) {
         const GameUI::PolicyCard* played = FindLivePolicyCardById(after, target->cardId);
         if (played && played->column >= 0 && !targetName.empty())
-            TTS::Speak(PolicyPlacedLine(words, targetName, played->column, played->slot));
+            Narrator::Say(Narrator::Channel::Focus, PolicyPlacedLine(words, targetName, played->column, played->slot));
     }
     if (landed && heldColumn >= 0 && landed->column == heldColumn && landed->slot == heldSlot) {
         // Still where it was: the hold was only cleared (a controller-mode hand press the game
         // refused to play), so nothing moved.
-        TTS::Speak(Vocab::PolicyPutBack);
+        Narrator::Say(Narrator::Channel::Focus, Vocab::PolicyPutBack);
     } else if (landed && landed->column < 0) {
-        TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
     } else if (landed) {
-        TTS::Speak(PolicyPlacedLine(words, heldName, landed->column, landed->slot));
+        Narrator::Say(Narrator::Channel::Focus, PolicyPlacedLine(words, heldName, landed->column, landed->slot));
     } else if (column >= 0) {
         // The board was not readable yet; the drop target is where a play or swap lands it.
-        TTS::Speak(PolicyPlacedLine(words, heldName, column, slot));
+        Narrator::Say(Narrator::Channel::Focus, PolicyPlacedLine(words, heldName, column, slot));
     } else if (heldColumn >= 0) {
         // A hand card was pressed: every branch of SelectCard for that case sends the held
         // slotted card back to the hand.
-        TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyReturnedToHand, heldName));
     }
     // A slotted card pressed with another card held: the held card took its slot and the card
     // that was there moved — back to the hand, or into the held card's old slot on a swap. The
@@ -4296,9 +4296,9 @@ void PolicySelectCard(int column, int slot)
         && !targetName.empty()) {
         const GameUI::PolicyCard* displaced = FindLivePolicyCardById(after, target->cardId);
         if (displaced && displaced->column < 0)
-            TTS::Speak(Vocab::Format(Vocab::PolicyReturnedToHand, targetName));
+            Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyReturnedToHand, targetName));
         else if (displaced && (displaced->column != column || displaced->slot != slot))
-            TTS::Speak(PolicyPlacedLine(words, targetName, displaced->column, displaced->slot));
+            Narrator::Say(Narrator::Channel::Focus, PolicyPlacedLine(words, targetName, displaced->column, displaced->slot));
     }
 }
 
@@ -4317,7 +4317,7 @@ void PolicyRemoveCard(int column, int slot)
     const GameUI::StrategyPolicyView after = GameUI::ReadStrategyPolicy(gScreen);
     const GameUI::PolicyCard* now = FindLivePolicyCard(after, column, slot);
     if (!now || now->cardId != cardId)
-        TTS::Speak(Vocab::Format(Vocab::PolicyRemoved, name));
+        Narrator::Say(Narrator::Channel::Focus, Vocab::Format(Vocab::PolicyRemoved, name));
 }
 
 // One card, whether it is an order, a locked slot or an empty one. The three read completely
@@ -4358,7 +4358,7 @@ NodeVtable PolicyCardNode(const GameUI::PolicyCard& card, const WireRecord* rec,
         }
         const std::string quote = RecField(*rec, "quote");
         if (!quote.empty())
-            vt.OnTooltip = [quote]() { TTS::Speak(quote); };
+            vt.OnTooltip = [quote]() { Narrator::Say(Narrator::Channel::Aid, quote); };
     }
 
     // ⛔ A plain Value part, NOT AnnouncementKinds::Selected — see the section header.
@@ -4570,7 +4570,7 @@ void WatchPendingCovertLaunch()
     }
     std::string line = Vocab::Format(Vocab::CovertActionStarted, name);
     AppendPhrase(line, JoinParts(*rec, {"durlabel", "duration"}));
-    TTS::Speak(line);
+    Narrator::Say(Narrator::Channel::Focus, line);
     LOG_INFO("MenuNavigator: covert action started: %s", name.c_str());
 }
 
@@ -4916,7 +4916,7 @@ std::unique_ptr<GraphRender> BuildPromotion()
             // every arrow press a paragraph, so it stays behind the tooltip key like every other
             // description in the layer.
             if (!desc.empty()) {
-                vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+                vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
                 // A locked rank's placeholder text is not a description, and its name stays
                 // unspoken (the existing rule), so only unlocked cells ride the row's Space.
                 if (state != "locked") {
@@ -4965,7 +4965,7 @@ std::unique_ptr<GraphRender> BuildPromotion()
         // under its own name. Without it Space on the row was silent and the descriptions were
         // reachable only by stepping into a cell nobody was told to look for.
         if (!rowDescriptions.empty())
-            primary.OnTooltip = [rowDescriptions]() { TTS::Speak(rowDescriptions); };
+            primary.OnTooltip = [rowDescriptions]() { Narrator::Say(Narrator::Channel::Aid, rowDescriptions); };
 
         // The screen highlights this rank and banners m_strNewRank over it — a whole affordance
         // carried by a colour and a badge.
@@ -5021,7 +5021,7 @@ std::unique_ptr<GraphRender> BuildPromotion()
         vt.Announcements.emplace_back(NodeAnnouncement::Static(name));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
         if (!desc.empty())
-            vt.OnTooltip = [desc]() { TTS::Speak(desc); };
+            vt.OnTooltip = [desc]() { Narrator::Say(Narrator::Channel::Aid, desc); };
         // Indexed, not named: two abilities really can share a display name, and a duplicate
         // structural key would silently merge them into one node.
         b.AddItem(
@@ -5106,7 +5106,7 @@ std::function<void()> SpeakAgain(const std::string& text)
 {
     if (text.empty())
         return nullptr;
-    return [text]() { TTS::Speak(text); };
+    return [text]() { Narrator::Say(Narrator::Channel::Aid, text); };
 }
 
 // The Continue node the dossier ends on: the SCREEN's own input path (OnUnrealCommand →

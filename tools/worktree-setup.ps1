@@ -3,15 +3,18 @@ One command that gives a fresh git worktree what the build needs, run from insid
 
   pwsh tools/worktree-setup.ps1            init the submodules, configure build/
   pwsh tools/worktree-setup.ps1 -Build     ... and build target X2Access (Release)
+  pwsh tools/worktree-setup.ps1 -Deploy    ... and prepare what `xctl build` and the companion `deploy`
+                                           target need (.env, the two X2 submodule trees, the shader cache)
 
 Neither generated_sdk/ nor build/ is in git and submodules start empty, so a worktree cannot build
 until: deps/prism, deps/minhook and deps/CodeRed-Generator are populated, and build/ is configured
 with -DX2ACCESS_SDK_DIR pointing at the MAIN tree's generated_sdk/X2SDK. Safe to re-run. Offline:
-it never contacts the game and never deploys. Works under PowerShell 7 and Windows PowerShell 5.1.
+it never contacts the game and never deploys (-Deploy only PREPARES; it runs no deploy target). Works under PowerShell 7 and Windows PowerShell 5.1.
 #>
 [CmdletBinding()]
 Param(
     [switch] $Build,
+    [switch] $Deploy,         # prepare .env, X2ModBuildCommon, the Highlander and the shader cache
     [string] $SdkDir = ""      # override the main tree's generated_sdk/X2SDK
 )
 $ErrorActionPreference = "Stop"
@@ -47,6 +50,49 @@ foreach ($m in $mods) {
 }
 Write-Output "submodules ready: $($mods -join ', ')"
 
+# 1b. -Deploy: the inputs `xctl build` and the companion `deploy` target need. Prepares only.
+if ($Deploy -and -not $isMain) {
+    # .env: per-machine paths, untracked.
+    $envSrc = Join-Path $main ".env"; $envDst = Join-Path $top ".env"
+    if (Test-Path $envDst) { Write-Output ".env present" }
+    elseif (Test-Path $envSrc) { Copy-Item $envSrc $envDst; Write-Output "copied .env from the main tree" }
+    else { Fail "no .env in the main tree ($envSrc); copy env.example there first" }
+
+    # The two companion submodules. Prefer the main tree's populated copy (offline, no clone of the
+    # Highlander), WITHOUT its .git pointer file (a copied pointer breaks git status here); else init.
+    foreach ($m in "deps/X2ModBuildCommon", "deps/X2WOTCCommunityHighlander") {
+        $dst = Join-Path $top $m; $src = Join-Path $main $m
+        $have = Get-ChildItem $dst -Force -ErrorAction Ignore | Where-Object { $_.Name -ne ".git" } | Select-Object -First 1
+        if ($have) { Write-Output "$m present"; continue }
+        $srcHas = Get-ChildItem $src -Force -ErrorAction Ignore | Where-Object { $_.Name -ne ".git" } | Select-Object -First 1
+        if ($srcHas) {
+            New-Item -ItemType Directory -Force $dst | Out-Null
+            & robocopy $src $dst /E /XF .git /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { Fail "robocopy $m failed ($LASTEXITCODE)" }
+            $global:LASTEXITCODE = 0
+            Write-Output "copied $m from the main tree"
+        } else {
+            [void](Invoke-Git submodule update --init $m)
+            Write-Output "initialised submodule $m"
+        }
+        if (-not (Get-ChildItem $dst -Force -ErrorAction Ignore | Where-Object { $_.Name -ne ".git" } | Select-Object -First 1)) { Fail "$m is still empty" }
+    }
+
+    # Shader cache: without it the build runs the shader precompile and sits for 20 minutes.
+    # Copied with a fresh timestamp so it reads as newer than the sources.
+    $cacheDst = Join-Path $top "mods/BuildCache"
+    $caches = @(Get-ChildItem (Join-Path $main "mods/BuildCache") -Filter "*ModShaderCache.upk" -ErrorAction Ignore)
+    if (-not $caches) { Write-Output "warning: no mods/BuildCache/*ModShaderCache.upk in the main tree; run a build there once" }
+    New-Item -ItemType Directory -Force $cacheDst | Out-Null
+    foreach ($c in $caches) {
+        $d = Join-Path $cacheDst $c.Name
+        if (-not (Test-Path $d)) { Copy-Item $c.FullName $d }
+        (Get-Item $d).LastWriteTime = Get-Date
+    }
+    Write-Output "deploy inputs ready (prepared only; no deploy target was run)"
+} elseif ($Deploy) {
+    Write-Output "-Deploy: this is the main tree, nothing to prepare"
+}
 # 2. The SDK lives in the main tree only.
 if (-not $SdkDir) { $SdkDir = Join-Path $main "generated_sdk/X2SDK" }
 if (-not (Test-Path $SdkDir -PathType Container)) {
