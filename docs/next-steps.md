@@ -496,29 +496,24 @@ Journey 14: an empty weapon is never announced; the Fire row just vanishes and t
 HUD said "No targets available" (Chatterjee); the scanner odds must agree with what the HUD can
 fire at, or say why not.
 
-Built (DQ): the soldier line's weapon fact adds "Out of ammo" after "ammo 0 of N" (`DescribeOutOfAmmo`, one
-oracle for three readers); Y on the RELOAD row leads with it; the scanner's enemy entry says it where the
-odds would be. `DescribeTargetHitChance` now also requires the rules' own `CanActivateAbility` to pass, so a
+Heard (verifier E, journey 13 save, empty Cannon): the soldier stop reads "Cannon, ammo 0 of 3, Out of
+ammo"; Y on RELOAD says "Out of ammo. Reload your primary weapon."; Fire reads "unavailable, Insufficient
+ammo". Built (DQ), NOT yet heard: the scanner's enemy entry says "Out of ammo" where the odds would be
+(no enemy was in view in that save, so the Enemies category was absent). `DescribeTargetHitChance` now also requires the rules' own `CanActivateAbility` to pass, so a
 bar array a refresh behind the weapon cannot yield odds the HUD will not fire. The exact cause of the
 Chatterjee "HIT 88 percent" over "No targets available" was not reproduced offline (stale bar vs empty clip
-are both closed; line of sight and range are not separately checked). Hear it on an empty weapon: soldier
-line, Y on RELOAD, scanner enemies.
+are both closed; line of sight and range are not separately checked). Hear it with an empty weapon and an enemy in view: scanner
+enemies.
 
 ### NS-087 Small tactical reports from journey 14
 `fixed-unverified` · `P3` · `X2AccessObjectScanner`, `X2AccessTileReader`, `X2AccessUnitReader`
 
-- A go-there spot reads "16 tiles" or "4 tiles" in the list but "14" or "7" in the preview (path
-  length vs straight line; say which, or use one).
-- A after a move says "No move available" (heard about six times); stay silent or say why.
 - RB soldier cycle is silent when there is only one soldier who can act.
-- After RB the scanner category resets to Positions, so LT+B sends the soldier to the wrong thing;
-  keep the category across soldier switches.
 - "Done: A; B" mixes semicolons with commas in the brief.
 
-Built (DQ): the move preview's length reads "walk N tiles" (the list is a straight line; the label tells
-them apart). The no-move refusal is said once per soldier, and says "No actions left" when that is why. LT+B
-falling back to Positions no longer moves the ring cursor off the player's category (the likely cause of
-the reset after RB; not reproduced offline). Ready now uses the same "; " as Done. NOT done: RB with one
+Heard (verifier E): the preview says "walk 7 tiles"; A with no actions left says "No actions left" once and
+then nothing; the scanner's Squad category survives RB. Built (DQ), not yet heard: Ready now uses the same
+"; " as Done. NOT done: RB with one
 actable soldier is the game's own key (unclaimed in the world layer), so saying so needs a claim or
 observer on RB; left for a pass with the game running.
 
@@ -851,11 +846,10 @@ dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns a
 ### NS-089 Difficulty page and save name entry
 `fixed-unverified` · `P2` · shell recipes, text entry
 
-Journey 14: the difficulty page never says X confirms (A only checks a row, Start does nothing).
-The save name box types lowercase only, and Backspace is silent while editing.
+Journey 14: The save name box types lowercase only, and Backspace is silent while editing.
 
-Built (DQ): the difficulty page's attach line ends "X confirms" in controller mode (the Second Wave panel
-excluded). The menu navigator's Backspace claim (focused row has a secondary action) now stands down while
+Heard (verifier E): the difficulty page opens "SELECT DIFFICULTY, X confirms". Built (DQ), not yet heard:
+the menu navigator's Backspace claim (focused row has a secondary action) now stands down while
 a text dialog is up, so it cannot swallow Backspace from the save-name box; the field's own change reader
 already speaks the deleted character or "empty". Lowercase-only: nothing in the mod touches Shift or
 WM_CHAR (the arbiter passes modifiers, the observer only records), and the dev injector sends Shift by
