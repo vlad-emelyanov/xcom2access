@@ -63,11 +63,13 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-024](#ns-024-tactical-wording-defects) | fixed-unverified | P3 | Tactical wording defects |
 | [NS-029](#ns-029-tactical-legacy-pack-mission-half) | fixed-unverified | P3 | Tactical Legacy Pack mission half |
 | [NS-037](#ns-037-strategy-chains-unexercised-branches) | fixed-unverified | P3 | Strategy chains unexercised branches |
+| [NS-041](#ns-041-photobooth-review-is-unread) | fixed-unverified | P3 | Photobooth review is unread |
 | [NS-043](#ns-043-avenger-hud-and-ant-farm-residual) | fixed-unverified | P3 | Avenger HUD and ant farm residual |
 | [NS-044](#ns-044-armory-and-soldier-screens-first-passes) | fixed-unverified | P3 | Armory and soldier screens first passes |
 | [NS-045](#ns-045-chosen-dossier-and-bond-screens) | fixed-unverified | P3 | Chosen dossier and bond screens |
 | [NS-046](#ns-046-black-market) | fixed-unverified | P3 | Black market |
 | [NS-047](#ns-047-campaign-endings-and-the-memorial) | fixed-unverified | P3 | Campaign endings and the memorial |
+| [NS-048](#ns-048-main-menu-announced-twice-on-return) | fixed-unverified | P3 | Main menu announced twice on return |
 | [NS-050](#ns-050-save-screen-and-text-entry) | fixed-unverified | P3 | Save screen and text entry |
 | [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | fixed-unverified | P3 | Legacy listeners join with a bare full stop |
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
@@ -86,8 +88,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-034](#ns-034-ufo-and-covert-action-ring-entries) | open | P3 | UFO and covert action ring entries |
 | [NS-038](#ns-038-mission-blade-punts) | open | P3 | Mission blade punts |
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
-| [NS-041](#ns-041-photobooth-review-is-unread) | open | P3 | Photobooth review is unread |
-| [NS-048](#ns-048-main-menu-announced-twice-on-return) | open | P3 | Main menu announced twice on return |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
@@ -646,11 +646,15 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 3. Promotion class row for a Psi Operative (first earned ability or the locked placeholder).
 
 ### NS-041 Photobooth review is unread
-`open` · `P3` · `menu_navigator.cpp` (`kRecipes`), new recipe
+`fixed-unverified` · `P3` · `menu_navigator.cpp` (`kRecipes`), new recipe
 
 `UIPhotoboothReview` (Armory > View Photos) has no recipe. Its five `UIButton`s (previous, next,
 delete, favorite, open) and `m_CurrentPosterIndex` / `m_MaxPosterIndex` are retained, so a small
 recipe is possible.
+
+Built (round 14, DL): `photo review` recipe, "Photo N of M" plus the five buttons through the
+screen's `OnUnrealCommand`. The mapping is unverified (no SrcOrig file), and so is the last-photo
+delete. Hear on pad and keyboard.
 
 ### NS-042 Staffing built facilities and the upgrade screen
 `fixed-unverified` · `P2` · `X2AccessStaffSlots`, room recipe (`surfaces/avenger.md`, "Inside a room", "Facility upgrades")
@@ -732,11 +736,15 @@ pool; labels in the game's language. Also single-line save naming and the crash 
 ## Shell and menus
 
 ### NS-048 Main menu announced twice on return
-`open` · `P3` · `UIScreenListener_MainMenu`, main menu recipe
+`fixed-unverified` · `P3` · `UIScreenListener_MainMenu`, main menu recipe
 
 Coming back from Load Game can say "Main menu. NEW GAME", then "Main menu" and "NEW GAME, button":
 the listener speaks before the recipe attaches. Seen on the pad's B; the listener also speaks at
 boot. Separately, a mouse-click load still speaks the main menu during the load (no hook).
+
+Built (round 14, DL): the listener is muted, the recipe is the one arrival voice at boot and on
+return; a successful `UILoadGame.ReadSaveGameComplete` opens the load quiet window, so a mouse-click
+load no longer speaks the menu. Hear: return from Load Game by B (once), boot (once), a mouse load.
 
 ### NS-049 Shell dialogs on the pad
 `needs-pad` · `P3` · `gamepad.cpp`, dialog recipe
