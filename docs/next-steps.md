@@ -109,21 +109,18 @@ differ. Doc paths below are relative to `docs/`.
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
 
-Hear on a normal mission, controller mode first, then mouse mode:
+Heard 2026-11-04 on a normal mission (Campaign 5 Gatecrasher, controller mode): HUD entry on the first
+ability, aim start line once, bumper target cycle, shot punctuation on a one-victim kill, objective
+marker named "Plant X4". Still unheard:
 - Pod-reveal hold: a move that triggers a reveal speaks the reveal before the arrival line; a group
   still pending its scamper holds the line too; the 6 s fallback counts only while the visualizer is
-  idle (10 s arrival cap with drop, 40 s overall cap).
+  idle (10 s arrival cap with drop, 40 s overall cap). The one move tried revealed nothing.
 - Frozen scanner order: a cycle keeps its starting order, so free aim reaches every enemy.
-- HUD entry always lands on the first ability icon (else Soldier), never on End Turn.
-- Aim start: the second A that starts free aim speaks the ability and the aim point, once.
-- Shot punctuation: outcome words joined by commas, victims split by semicolons; "Blocked, lands"
-  on its own line.
-- Objective markers named by their owner (`OwningObjectId`), no "Open/Close Door" names.
-- Bumper target cycle follows the targeting method's own target; a press the game does not answer
-  reads the current target.
+- Shot punctuation with several victims (semicolons) and "Blocked, lands" on its own line.
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
 - Loot: "Loot available for pickup, expires in N turns"; the auto-loot toast adds "Collected
   automatically, nothing to pick up."
+- All of it in mouse mode.
 
 ### NS-002 Positions ring weights
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (merged 03c6d5b, fce8d82, 2975249)
@@ -450,18 +447,20 @@ online daily squad select, the timer colours, the never-pushed medal description
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
 
-Hear in controller mode, then mouse mode:
-- Landing: after a flight, focus goes to the landing pin and "Avenger arrived" leads it, overriding
-  the remembered focus.
-- Rumor INVESTIGATE (and any held-title flight): no stray "Geoscape" on the tray attach after the
-  arrival alert.
-- Covert actions: "Covert action started" after launch (watch holds over a blank stack or a popup,
-  needs the screen gone 500 ms); A on another row while staffed says the staff and cost slots were
-  cleared.
+Heard 2026-11-04 in controller mode: landing ("Avenger arrived" leads, no stray "Geoscape" on the
+tray attach after the flight). Still unheard, controller mode then mouse mode:
+- Rumor INVESTIGATE (and any other held-title flight): no stray "Geoscape" after the arrival alert.
+- Covert actions: "Covert action started" after launch. Pad X (CONFIRM ACTION) did not fire through the
+  virtual pad on 2026-11-04 although the engine's filter counted the press and the button was green
+  (`covert-actions-recon.md`: X is the only route to `OnLaunchClicked`); needs the physical pad to tell
+  a harness limit from a real gap. A on another row while staffed says the staff and cost slots were
+  cleared (not tried).
 - Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
 - Alerts: no colour hex, no gamepad icon tokens ("CIcon"), no stale words from a recycled cache index.
 - A line break inside game text is a phrase boundary, not a bare space.
-- Pad Y on the tray reads the pin's tooltip (details); keyboard Space stays the game's scan.
+- Pad Y on the tray reads the pin's tooltip: BROKEN, it re-speaks the row ("Scan site, REAPER HQ: NEW
+  MEXICO, GAIN INTEL") and never the tooltip body the screen shows ("Scanning at this site provides a
+  steady increase in Intel."); silent on a faction row. Keyboard Space stays the game's scan.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -578,20 +577,20 @@ label it as one).
 ### NS-040 Round 12 Avenger and Armory fixes
 `fixed-unverified` · `P1` · `X2AccessArmoryReader`, `X2AccessPromotionReader`, `X2AccessAvengerReader`, `gamepad.cpp` (merged 5520080, 7b7c1f4 + 1faf299; `surfaces/avenger.md`, `input-map.md`)
 
-On the pad and in mouse mode:
-1. Engineering, Build Facilities: log says `ant farm active`; every D-pad / arrow move speaks a room;
-   A or Enter on an empty slot opens Choose Facility; B leaves; also through the grid's own X.
-2. Recruit: "Recruited: <name>" and the list is one shorter; too few supplies: only the game's
-   dialog speaks (Russian `Новобранец нанят: <name>`).
-3. Armory menu, loadout, promotion, weapon upgrades, customize, bonds (not the implant picker): LT+RB
-   / LT+LB switch soldier and speak the new one; plain RB / LB still change section; E / Q still
-   switch on the keyboard.
-4. Promotion class row: a Grenadier's Squaddie row reads "Launch Grenade, learned", a Specialist its
-   own ability, a Psi Operative its first earned ability or the locked placeholder. Check each
-   against the screen.
-5. B from the Geoscape back to the Avenger speaks the selected room. If still silent, log
-   `SelectedSlot` and `Grid.bIsVisible` per poll on that return (if "top middle" lacks a name, the fix
-   is `X2AccessAvengerReader.DescribeSelection`, falling back to the facility's own name).
+Heard 2026-11-04 in controller mode: Build Facilities (log `ant farm active`, every move speaks a
+room, A on an excavation slot opens its dialog, B leaves), recruit ("Recruited: <name>", list one
+shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sharpshooter Squaddie
+"Squadsight, learned"), B from the Geoscape back to the Avenger speaks "Bridge. top middle". Open:
+1. LT+RB / LT+LB soldier switch is BROKEN on the Armory menu and promotion screen: three presses left
+   Sgt. Thanos on Thanos, log `Avenger: soldier cycle 1 left '<same name>'`, nothing spoken. The same
+   screen's bare E DID switch soldier (Thanos to Mathis Jacobs to Donatella Giordano) but SPOKE
+   nothing, so a switch by E is silent too (the promotion screen then spoke only the popup title).
+   Find why the game refuses the direct `OnUnrealCommand(FXS_BUTTON_RBUMPER)` while Tab reaches the
+   same switch. Unheard: the other families (loadout, weapon upgrades, customize, bonds) and mouse mode.
+2. A or Enter on an EMPTY facility slot opens Choose Facility: no slot was excavated in Save 27 and
+   no engineer was free. Also the grid's own X, and recruit with too few supplies (only the game's
+   dialog speaks; Russian `Новобранец нанят: <name>`).
+3. Promotion class row for a Psi Operative (first earned ability or the locked placeholder).
 
 ### NS-041 Photobooth review is unread
 `open` · `P3` · `menu_navigator.cpp` (`kRecipes`), new recipe

@@ -220,6 +220,16 @@ speech goes quiet. Exit 5 means the process is gone or the frame pump has stoppe
 player choosing Exit to Desktop. `key` refuses the keys that are JAWS commands. ⚠ It never tests
 what a screen reader said: `/speech` is what the mod handed over, whichever backend took it.
 
+Traps met driving a campaign through `xctl` (2026-11-04):
+- Loading a save makes the game write a NEW autosave and its rotation can retire an old one (the
+  `AUTOSAVE: Campaign 4, Mission 8` file came back as `..._1`): back up `SaveData` before the first
+  load, and diff it after, never copy files back.
+- `pad "DDown,DDown,A"` takes a comma list in one call, but a press the screen swallows prints nothing;
+  with a list, read each `SR>` line before trusting the next press (a list reorders by date).
+- A virtual pad `X` reaches the engine (the filter's virtual counter rises) yet did not fire the
+  Covert Actions CONFIRM ACTION; treat a silent pad X as "needs the physical pad", not as proof either way.
+- `regress.ps1 help` can fail once on a lost first key (`key F24` then `?` passed by hand the same minute).
+
 ## Speech regression runner
 
 `tools/regress.ps1 [scenario ...]` replays the scripts in `tests/regress/*.txt` through `xctl.ps1`
