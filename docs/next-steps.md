@@ -32,12 +32,15 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
+| [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
+| [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
 | [NS-009](#ns-009-firefight-speech-edge-cases) | fixed-unverified | P2 | Firefight speech edge cases |
 | [NS-010](#ns-010-mission-narration-first-pass) | fixed-unverified | P2 | Mission narration first pass |
 | [NS-011](#ns-011-pod-reveal-and-reinforcement-drop-edge-cases) | fixed-unverified | P2 | Pod reveal and reinforcement drop edge cases |
 | [NS-012](#ns-012-path-hazards-and-sightings-edge-cases) | fixed-unverified | P2 | Path hazards and sightings edge cases |
 | [NS-014](#ns-014-targets-stop-and-the-commands-chosen-gate) | fixed-unverified | P2 | Targets stop and the Commands Chosen gate |
 | [NS-015](#ns-015-chosen-reveal-and-screens-inside-a-cutscene) | fixed-unverified | P2 | Chosen reveal and screens inside a cutscene |
+| [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | fixed-unverified | P2 | Spoken reason on an unavailable ability |
 | [NS-031](#ns-031-round-10-strategy-residual) | fixed-unverified | P2 | Round 10 strategy residual |
 | [NS-032](#ns-032-round-8-strategy-residual) | fixed-unverified | P2 | Round 8 strategy residual |
 | [NS-033](#ns-033-geoscape-clock-kinds-and-locks-in-mouse-mode) | fixed-unverified | P2 | Geoscape clock, kinds and locks in mouse mode |
@@ -47,12 +50,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | open | P2 | One go-there button with shooting spots |
-| [NS-004](#ns-004-flank-state-on-soldier-switch) | open | P2 | Flank state on soldier switch |
-| [NS-005](#ns-005-ability-and-promotion-descriptions) | open | P2 | Ability and promotion descriptions |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | open | P2 | Single-press move when the preview has no warning |
 | [NS-007](#ns-007-compact-relative-positions) | open | P2 | Compact relative positions |
 | [NS-013](#ns-013-evac-and-the-skyranger-call-on-the-pad) | open | P2 | Evac and the Skyranger call on the pad |
-| [NS-016](#ns-016-spoken-reason-on-an-unavailable-ability) | open | P2 | Spoken reason on an unavailable ability |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
@@ -147,7 +147,7 @@ view; a stronger "toward the objective" weight belongs in the same rework. Fog r
 visible enemies only.
 
 ### NS-004 Flank state on soldier switch
-`open` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover`
+`fixed-unverified` · `P2` · `X2AccessUnitReader` (selection line), `X2AccessTileReader.DoesFlankCover` (merged b67e9b0)
 
 User playtest 2026-11-03. When LB/RB (or Tab/E/Q) switches soldiers, the line should say whether
 that soldier is currently flanked (by a visible enemy) — the same fact the game draws as the
@@ -155,8 +155,11 @@ red/yellow shield on the unit flag. Today the switch reads name, health and acti
 (`X2AccessUnitReader` selection line). Use the tile reader's flank test (`DoesFlankCover`, as the
 move preview's "flanked" does) against visible enemies only.
 
+Built (b67e9b0) with `IsFlanked(, true)`, the flag's own test: it counts flankers the SOLDIER sees,
+so a flanker only a squadmate sees stays silent (a subset of the flag; check against the shield).
+
 ### NS-005 Ability and promotion descriptions
-`open` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
+`fixed-unverified` · `P2` · tactical HUD ability nodes, promotion rows, `help_pages.cpp`
 
 User playtest 2026-11-03. The user could not find how to hear what an ability does — e.g. a War of
 the Chosen ability such as Vengeance/Revenge on the tactical ability bar — nor the description of a
@@ -165,6 +168,9 @@ parity: the text is on screen). Check what the HUD layer's ability nodes and the
 already expose (pad Y / Space reads "details" on menu screens, `HelpPadMenu2`), make the description
 reachable on the pad and keyboard on both surfaces, and make the help pages say how. If it already
 works somewhere, the gap is discoverability: say it in the node hint or the help.
+
+Built (b67e9b0): Space / pad Y on a HUD ability node and on a promotion rank row reads the
+description. Hear both, a War of the Chosen ability included.
 
 ### NS-006 Single-press move when the preview has no warning
 `open` · `P2` · `X2AccessTileReader.CursorMoveTo`, `BuildMovePreview`
@@ -291,10 +297,12 @@ does not attach during the cutscene; Escape mid-cinematic opens a readable pause
 disabled by a Dark Event (`bIgnoreWeaknesses`) get no words: a parity gap, not a defect.
 
 ### NS-016 Spoken reason on an unavailable ability
-`open` · `P2` · `recipe_tactical.cpp`, `AvailableCode`
+`fixed-unverified` · `P2` · `recipe_tactical.cpp`, `AvailableCode`
 
 The HUD ability stop says unavailable without the reason. `AvailableCode` needs companion vocabulary;
 the FName must never be spoken raw.
+
+Built (b67e9b0): the stop adds `GetDisplayStringForAvailabilityCode`. Hear one unavailable ability.
 
 ### NS-017 Tile cursor first passes
 `fixed-unverified` · `P3` · `X2AccessTileReader`, `X2AccessCamera_TileFollow.uc` (`surfaces/tactical.md`, tile cursor)
