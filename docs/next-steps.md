@@ -92,12 +92,11 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
+| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | open | P3 | Class-earned popup reads only its title |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
-| [NS-065](#ns-065-worktree-setup-script) | open | process | Worktree setup script |
 | [NS-067](#ns-067-curated-save-library) | open | process | Curated save library |
-| [NS-068](#ns-068-xctl-pad-argument-parsing) | open | process | xctl pad argument parsing |
 | [NS-069](#ns-069-dev-server-resets-connections) | open | process | Dev server resets connections |
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
@@ -176,7 +175,7 @@ commits — the blind stand-in for a sighted player hovering the path, and a gua
 accidental move that breaks concealment or spends the turn.
 **Decided by the user: single press when the preview has no warnings.** Keep the two-press confirm
 whenever a warning applies, and speak the warning first so the player knows why it asks. Proposed
-warning list (confirm with the user before building; dash is the one judgement call): the path
+warning list (the user confirmed 2026-11-04, a dash included): the path
 breaks concealment or is seen while concealed; any path risk or hazard the preview reports (noise,
 overwatch / reaction-fire markers, fire, acid); the destination has no cover; the destination is
 flanked by a visible enemy; the move is a dash (spends the turn); the clamped "Out of range, nearest
@@ -193,9 +192,8 @@ User playtest 2026-11-03. Offsets are too verbose today: "14 tiles, 3 north, 6 w
 north-west, up", "2 tiles south, down". Proposed design: distance = straight-line horizontal
 distance, Round(Sqrt(dx² + dy²)), at least 1 when there is any horizontal offset; direction = 8-way
 compass from the north/east components (45-degree sectors, keeping `OffsetWords`' NORTH_DX
-calibration); height = just "up" / "down", no number (the user's examples carry none; ask whether a
-floor count such as "2 floors down" is wanted). The one composer is `OffsetWords`, but several
-callers prepend their own separate tile count (object scanner `FormatMarker`, the Positions entries,
+calibration); height = a floor count, "2 floors down", "1 floor up" (the user chose this on 2026-11-04 over a
+bare "up" / "down"). The one composer is `OffsetWords`, but several callers prepend their own separate tile count (object scanner `FormatMarker`, the Positions entries,
 the enemy strip and aim lines in `X2AccessTacticalReader`, `X2AccessTacticalEvents` ~2341, the
 "Nearest" refusal, the grenade "lands ..." line); each must say the distance once. The move
 preview's "4 tiles" is the walk length, not an offset, and stays. Check native (`src/free_aim.cpp`,
@@ -572,6 +570,13 @@ mouse-only info button has no node (low value: each sitrep is read inline).
 status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walking pawns: an aid,
 label it as one).
 
+### NS-076 Class-earned popup reads only its title
+`open` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
+
+Round 13 verifier, controller mode: the class-earned popup speaks only "SOLDIER PROMOTED, 1 of 7"
+when it opens; the soldier's name, new class and ability are reachable only by arrowing through
+its lines. The opening line should carry the name and class, as other alerts lead with their body.
+
 ## Avenger and Armory
 
 ### NS-040 Round 12 Avenger and Armory fixes
@@ -815,12 +820,6 @@ queue: it fires only on the tactical layer's falling edge.
 
 ## Tooling, process and distribution
 
-### NS-065 Worktree setup script
-`open` · `process` · `tools/worktree-setup.ps1` (new)
-
-From the 2026-11-03 retrospective. One command that inits the three submodules a worktree needs
-(`deps/prism`, `deps/minhook`, `deps/CodeRed-Generator`), points the build at the main tree's
-`generated_sdk/X2SDK` and configures `build/`. Then the team-lead brief just says "run it".
 
 ### NS-066 Tactical regress scenario
 `blocked` · `process` · `tools/regress.ps1`
@@ -838,11 +837,6 @@ a month-end report, a covert action available with eligible soldiers, Resistance
 progress dialog, Build Facilities with an empty slot, a promotion pending. Lets a verifier reach each
 screen in minutes instead of playing the campaign to it.
 
-### NS-068 xctl pad argument parsing
-`open` · `process` · `tools/xctl.ps1`
-
-From the 2026-11-03 retrospective. Accept PowerShell array arguments (`pad "LT+B",A`) or say so in its
-usage line.
 
 ### NS-069 Dev server resets connections
 `open` · `process` · `dev_server.cpp` (`dev-harness.md`, `/exec`)
