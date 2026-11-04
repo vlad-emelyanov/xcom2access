@@ -1356,7 +1356,7 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 			M.bIsDestination = true;
 			M.Detail = InteractiveMarkWords(ObjInteract);
 			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.ObjectiveNamed,
-				InteractiveLabel(ObjInteract));
+				ObjectiveTargetLabel(ObjInteract));
 			InsertByDistance(Origin, M, Markers);
 			continue;
 		}
@@ -1378,6 +1378,31 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 			InsertByDistance(Origin, M, Markers);
 		}
 	}
+}
+
+// The name of an objective TARGET: InteractiveLabel's answer, except where that is only the generic
+// fallback ("Interactive object") — then the mission's own display name ("Destroy Alien Relay"),
+// which is what the objective list shows a sighted player and the only words a placed destroy
+// target carries (the relay has no FriendlyDisplayName and no interaction of its own).
+private function string ObjectiveTargetLabel(XComGameState_InteractiveObject Obj)
+{
+	local string Label, MissionName;
+	local XComGameState_BattleData BattleData;
+	local XComGameState_MissionSite Site;
+
+	Label = InteractiveLabel(Obj);
+	if (Label != class'X2AccessVocab'.default.InteractiveObject
+		&& Label != class'X2AccessVocab'.default.ExplosiveObject)
+		return Label;
+	BattleData = XComGameState_BattleData(
+		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
+	if (BattleData == none)
+		return Label;
+	Site = XComGameState_MissionSite(`XCOMHISTORY.GetGameStateForObjectID(BattleData.m_iMissionID));
+	if (Site == none)
+		return Label;
+	MissionName = Site.GetMissionObjectiveText();
+	return MissionName != "" ? MissionName : Label;
 }
 
 // "marked" / "marked by ADVENT" for a Supply Extraction crate, read off the crate's own COLOUR.
@@ -2590,7 +2615,14 @@ static function string InteractiveLabel(XComGameState_InteractiveObject Obj)
 		// name, since that is what tells it apart.
 		if (VisActor.InteractionAbilityTemplateName == 'Interact_OpenDoor' && VisActor.IsDoor())
 			return class'X2AccessVocab'.default.Door;
-		if (VisActor.InteractionAbilityTemplateName != '')
+		// ⛔ Interact_OpenDoor is XComInteractiveLevelActor's DEFAULT property, so an actor whose
+		// archetype sets no interaction of its own (a destroy-only target) still carries it. Measured
+		// live 2026-11-04, Destroy Alien Relay: ARC_RelayTransmitter_Anim_T1 is not a door and
+		// answered "Open/Close Door" — the relay WAS in the Markers ring, under a door's name, and
+		// the player went looking for a missing objective (NS-084). A door verb on a non-door
+		// is the default talking, so it falls through to the plain words below.
+		if (VisActor.InteractionAbilityTemplateName != ''
+			&& !(VisActor.InteractionAbilityTemplateName == 'Interact_OpenDoor' && !VisActor.IsDoor()))
 		{
 			InteractTemplate = class'XComGameState_Ability'.static.GetMyTemplateManager()
 				.FindAbilityTemplate(VisActor.InteractionAbilityTemplateName);
