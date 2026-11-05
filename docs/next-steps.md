@@ -61,7 +61,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
-| [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
 | [NS-022](#ns-022-tactical-narration-gaps) | fixed-unverified | P3 | Tactical narration gaps |
@@ -355,18 +354,6 @@ World mode lands on the highest surface under the floor level; targeting still s
 and pushes no floor state. Open question: does any targeting method or the melee pathing pawn care
 about `m_iRequestedFloor`, and should free aim step off a roof as world mode does? Throw a grenade
 onto a roof from the ground and compare the spoken land tile with `GetTargetLocations`.
-
-### NS-019 Wall tones first run
-`fixed-unverified` · `P3` · `X2AccessWallTones`, `X2AccessTileReader.CueWalls` (`surfaces/tactical.md`, `build.md`)
-
-The first run heard one landing and nothing after; two causes fixed, unheard. In order: the cues load
-(`just dev-props "instance=XComTacticalSoundManager" SoundCue` lists six; no Launch.log warning naming
-`X2Access_Wall_*` or `SoundNodeLooping`); silence until the first landing beside a wall, a rise over
-about half a second, a glide out, a rise again next landing (`wall tone voice restarted` lines say the
-device stopped a voice); east in the right ear, west left, whatever the camera (`NORTH_DX`/`EAST_DX`
-are the flip points); a car or crate swelling a voice means `IsAdjacentTileVisible` admits high cover
-(`rooms-recon.md` §3); the 25 % `Volume` in `Config/XComGame.ini` against the game mix; a second
-mission spawns a fresh actor.
 
 ### NS-020 Object scanner rings residual checks
 `fixed-unverified` · `P3` · `X2AccessObjectScanner` (`surfaces/tactical.md`, object scanner)
