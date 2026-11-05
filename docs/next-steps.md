@@ -176,8 +176,8 @@ User request 2026-11-05. Screen readers mangle two things the game prints:
    some readers. Send it in sentence case ("Add soldier"): the first letter stays capital, the rest
    goes lower case. Keep real acronyms (XCOM, ADVENT, HP, the game's ability acronyms) and numbers
    intact; Cyrillic capitals the same way.
-Design question first: one normalisation pass on the way to the reader (every surface at once, and a
-place for later rules) versus fixing each producer. The pass must not touch a text-entry echo
+Decided by the user 2026-11-05: ONE normalisation filter on the way to the reader (every surface at
+once, and the place later rules go), not per-producer fixes. The pass must not touch a text-entry echo
 (`text_input.cpp`) and must keep the `AppendPhrase` terminator rules (`graph-kernel.md`). Shape-count
 the speech ring after it lands for leftover short ranks and all-caps words.
 
