@@ -53,7 +53,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-086](#ns-086-out-of-ammo-and-fire-availability) | fixed-unverified | P2 | Out of ammo and fire availability |
 | [NS-089](#ns-089-difficulty-page-and-save-name-entry) | fixed-unverified | P2 | Difficulty page and save name entry |
-| [NS-092](#ns-092-cover-earcons) | fixed-unverified | P2 | Cover earcons |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
@@ -527,9 +526,9 @@ User session 2026-11-04: on the Enemies entry "Lost, 21 tiles west" or "Lost swa
 tiles north-west", LT+B only repeated the entry; an ADVENT entry gives "Shot on <enemy>, High
 Cover, ..., 1 of 5". Cause: `AddLost` makes ONE summary entry keyed `KEY_LOST_SWARM` (negative),
 and `BuildGoOptions` runs `BuildShootingSpots` only for `Sel.Key > 0` and `IsRingEnemy` (which leaves
-out the Lost). The entry also carries no health. The approach is undecided: list each visible Lost as its own
-entry (the user leans this way; maybe keep the swarm summary when many are in view), or keep the
-swarm and step LT+B through shooting spots on the nearest few Lost. Decide with the user.
+out the Lost). The entry also carries no health. Decided by the user 2026-11-05: list each visible Lost as its own
+entry like any enemy (health, distance, shooting spots on LT+B), nearest first, and DROP the swarm
+summary entry.
 
 ### NS-091 Go-there toward any out-of-range target
 `open` · `P2` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor`
@@ -540,18 +539,6 @@ furthest spots this turn toward them that are still in cover. The user wants "ru
 while still in cover". Extend the objective-spots path to the Squad entries (downed units first), and to
 any other category whose target can be out of range; keep the plain clamped move as the
 fallback.
-
-### NS-092 Cover earcons
-`fixed-unverified` · `P2` · `X2AccessCoverCues`, `X2AccessTileReader`
-
-Built to `cover-earcons-design.md` (amendments A1-A3). Compiled and measured by WASAPI loopback on
-2026-11-04 (not heard): knock count, order, pan, timing, Mode 0 and 2, soldier switch, preview,
-arrival and ring browse all matched; P3 passed (East/West hard-panned and Mid centred at 0, 90, 180
-and 270 degrees of camera); P2 no extra sound on our cursor landing; P1 the alert cue is 0.46 s.
-Still unheard, by the user's ears: the real loudness of a knock against JAWS speech, whether the knocks
-read as one per edge at stepping speed, and the soldier-switch timing (`SelectDelay` 0.45 puts the
-knock right at the end of "bump bump"; the design said P1 + 0.1 s, 0.56, untried). Not exercised: the
-fog crossing (LOS tone, then knocks 0.12 s later).
 
 ## Strategy and Geoscape
 
