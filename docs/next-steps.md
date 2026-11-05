@@ -31,6 +31,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
+| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | open | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
+| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
+| [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
+| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
@@ -93,7 +97,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-076](#ns-076-class-earned-popup-reads-only-its-title) | open | P3 | Class-earned popup reads only its title |
 | [NS-088](#ns-088-small-strategy-reports-from-journey-14) | open | P3 | Small strategy reports from journey 14 |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
@@ -122,6 +125,40 @@ marker named "Plant X4". Still unheard:
 - Loot toast: "Collected automatically, nothing to pick up." (the "Loot available" line was heard
   in journey 14).
 - All of it in mouse mode.
+
+### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
+`open` · `P1` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor.uc`, `gamepad.cpp`, `object_scanner.cpp`
+
+User playtest 2026-11-05: going toward a target, every go-there option was a dash, but the user wanted to
+move one action and still overwatch. Wanted: LT+X steps only options reachable in ONE move (blue move,
+the soldier keeps an action), LT+B only DASH options (today LT+B steps all of them, mixed). Each set
+keeps its own order and "N of M"; an empty set says so ("No one-move spot ...") rather than falling back
+silently. Conflict: LT+X is today Ctrl+X, the objectives readout (`input-map.md`, the controller
+table), so that needs a new chord. Keyboard: a matching key beside the apostrophe; help pages follow.
+
+### NS-099 Loot recovery screen reads only its title
+`open` · `P1` · loot recipe, `X2AccessLootReader.DescribeLoot` (`surfaces/tactical.md`, loot receipt; NS-021)
+
+User playtest 2026-11-05 (controller): walking onto loot raises the receipt screen with a sound and
+"LOOT RECOVERY, Rk. Cameron Snyder" (log 18:10:19, again 18:21:36 for Patrice Fournier); the recipe
+attaches with 0 focus targets, so the items are found only by moving the stick. Wanted: the opening line
+names what was picked up (each item, with counts), and the items are reachable as stops.
+
+### NS-100 Flanked earcon
+`open` · `P1` · `X2AccessUnitReader`, `X2AccessTileReader` (move preview, cursor tile), `X2AccessObjectScanner` (ring entries, go-there labels), `mods/X2AccessCompanion/Sounds/`
+
+User playtest 2026-11-05: "flanked" is crucial and gets buried in the middle of long lines. Wanted: a
+distinct sound cue whenever a line reports a flanked state, from the one shared flank test
+(`surfaces/tactical.md`, "One flank test"): the soldier switch, the move preview and its warning, the
+cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decide with the user whether the
+word stays in the text or the sound replaces it. Add it to the tone glossary (NS-094).
+
+### NS-101 Drop the "checked N of M reachable tiles" clause
+`open` · `P1` · `X2AccessObjectScanner` / `X2AccessPositionAdvisor.uc` (go-there first step)
+
+User playtest 2026-11-05: the first go-there step says e.g. "Shot on ADVENT Officer, Low Cover, ...,
+checked 106 of 533 reachable tiles, 2 tiles west, 1 of 5". The clause is not useful to the player;
+remove it from speech (keep it in the log if a developer wants it). Its vocab entries go if unused.
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -673,27 +710,6 @@ mouse-only info button has no node (low value: each sitrep is read inline).
 (unstaffed engineers; probably duplicates the to-do strip's Staffing category, check first); the crew
 status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walking pawns: an aid,
 label it as one).
-
-### NS-076 Class-earned popup reads only its title
-`open` · `P3` · popup and alert recipes (`surfaces/strategy.md`)
-
-Round 13 verifier, controller mode: the class-earned popup speaks only "SOLDIER PROMOTED, 1 of 7"
-when it opens; the soldier's name, new class and ability are reachable only by arrowing through
-its lines. The opening line should carry the name and class, as other alerts lead with their body.
-
-Built (7827907, `BuildPopup`): with the 7-line shape the first line is "SOLDIER PROMOTED, <RANK>, <Name>,
-<CLASS>, 1 of 4"; Down reads the ability caption, name and description.
-
-Probed (DP): journey 14 reported nothing spoken on open for the class-earned `UIAlert` and `UIFactionPopup`
-right after a cinematic. The ASI log of that very session (`X2Access.3.log`) shows the open line handed to
-TTS on attach every time: 12:53:44 "SOLDIER PROMOTED, SQUADDIE, Sq. Moshe Chazan, SHARPSHOOTER, 1 of 4"
-(14.9 s after the detach, i.e. after the movie), 12:55:17 the same for Chatterjee, 13:01:51 "RESISTANCE
-FACTION LOCATED, Reapers". The line repeated 4 to 6 s later is the first arrow. No cinematic flush, no
-suppression on the speech path (`Narrator::Say`/`Flush`/`TTS::Speak` hold no movie or load gate), and the
-navigator's own cinematic gate opens only when the movie is gone. So the mod spoke; the silence the
-journey heard is the harness (a line spoken between two `xctl` calls is printed by whichever call polls next)
-or the reader on the far side. Not fixed, nothing to fix found. Verify with a real reader's ear the next
-time a promotion follows a mission.
 
 ### NS-088 Small strategy reports from journey 14
 `open` · `P3` · alert and research recipes
