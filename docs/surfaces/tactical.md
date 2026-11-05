@@ -1849,9 +1849,18 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
   enemies, flanked, dash, squad spread, other shots); the label is "Shot on <enemy>, <cover>", the
   line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
   shot on <enemy> this turn" and the cursor goes to the tile beside the enemy.
-- **Marker or object** (markers and objects rings): option 1 is the marker tile, or the nearest tile
-  a soldier can stand on within two (`NearestStandable`), then `BuildObjectiveSpots`: the Positions
-  score with the progress term forced on even with enemies in view.
+- **Marker or object** (markers and objects rings): option 1 is the destination, then
+  `BuildObjectiveSpots`: the Positions score with the progress term forced on even with enemies in
+  view. ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact
+  from, never merely the nearest standable one** (`NearestInteractSpot`): a crate offers its action
+  from one side only, and a tile beside it by distance lacked MARK SUPPLIES (Supply Raid, Operation
+  Potent Widow, 2026-11-05). The test is the game's own `X2Condition_UnitInteractions.
+  GetUnitInteractionPoints` re-run for a candidate tile: `XComWorldData.GetInteractionPoints` there
+  holds a point of THAT actor, `IsLocationValidForInteraction` accepts it, and the object is open to
+  `CanInteractNormally` or `CanInteractHack`. Reachable tiles first, then nearest within three of the
+  object. No such tile (or a marker that is no interactive): `NearestStandable` within two, as before.
+  An ADVENT-marked crate is still interactable (measured: it passed the test and MARK SUPPLIES was
+  offered), so the scanner does not skip it.
 - **Anything else** (squad, loot, hazards, cover, exits, civilians, the Lost summary): one option, the
   entry's own tile, so one press plants it.
 - **Nothing selected, the Positions category selected, or the selection gone** (the enemy died or left

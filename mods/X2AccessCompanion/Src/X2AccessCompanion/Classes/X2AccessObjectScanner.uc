@@ -488,7 +488,11 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
 			Labels, Details, CapWords);
 		M.Key = Sel.Key;
-		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
+		// An interactive object has tiles the GAME lets a soldier act on it from; the nearest standable
+		// tile by distance is often not one of them (a crate offers its action on one side only).
+		M.Tile = NearestInteractSpot(UnitState, Unit, Sel.Key, Sel.Tile, bStandable);
+		if (bStandable == 0)
+			M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
 		M.Label = Sel.Label;
 		M.Detail = CapWords;
 		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: spoken, never planted (nowhere to stand)
@@ -521,6 +525,82 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	M.Dist = 0;
 	M.bIsDestination = Sel.bIsDestination;
 	GoOptions.AddItem(M);
+}
+
+// The nearest tile, reachable ones first, the selected soldier could stand on AND interact with the
+// object ObjKey from, by the game's own test (X2Condition_UnitInteractions.GetUnitInteractionPoints,
+// re-run for a candidate tile instead of the soldier's own): an interaction point of THAT actor at
+// the tile, inside the object's interaction box, and the object open to normal use or to hacking.
+// bFound is 0 and the object's own tile comes back when ObjKey is no interactive object or no tile
+// qualifies; the caller then falls back to NearestStandable.
+private function TTile NearestInteractSpot(XComGameState_Unit UnitState, XGUnit Unit, int ObjKey,
+	TTile Tile, out int bFound)
+{
+	local XComWorldData WorldData;
+	local XComGameState_InteractiveObject ObjState;
+	local XComInteractiveLevelActor Actor;
+	local array<XComInteractPoint> Points;
+	local TTile T, Best;
+	local Vector Pos;
+	local int DX, DY, AX, AY, D, BestScore, Score, j, Cost, Radius;
+	local bool bUsable;
+
+	Best = Tile;
+	bFound = 0;
+	Radius = 3;
+	WorldData = `XWORLD;
+	if (UnitState == none || WorldData == none)
+		return Best;
+	ObjState = XComGameState_InteractiveObject(`XCOMHISTORY.GetGameStateForObjectID(ObjKey));
+	if (ObjState == none)
+		return Best;
+	Actor = XComInteractiveLevelActor(`XCOMHISTORY.GetVisualizer(ObjKey));
+	if (Actor == none)
+		return Best;
+	BestScore = MaxInt;
+	for (DX = -Radius; DX <= Radius; DX++)
+	{
+		for (DY = -Radius; DY <= Radius; DY++)
+		{
+			T.X = Tile.X + DX;
+			T.Y = Tile.Y + DY;
+			T.Z = Tile.Z;
+			if (T.X < 0 || T.Y < 0 || T.X >= WorldData.NumX || T.Y >= WorldData.NumY)
+				continue;
+			AX = (DX < 0) ? -DX : DX;
+			AY = (DY < 0) ? -DY : DY;
+			D = Max(AX, AY);
+			if (!WorldData.IsFloorTileAndValidDestination(T, UnitState)
+				|| !WorldData.CanUnitsEnterTile(T))
+				continue;
+			Cost = -1;
+			if (Unit != none && Unit.m_kReachableTilesCache != none)
+				Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(T);
+			Score = D + ((Cost < 0) ? 1000 : 0);
+			if (Score >= BestScore)
+				continue;
+			Pos = WorldData.GetPositionFromTileCoordinates(T);
+			Points.Length = 0;
+			WorldData.GetInteractionPoints(Pos, 8.0, 90.0, Points);
+			bUsable = false;
+			for (j = 0; j < Points.Length && !bUsable; j++)
+			{
+				if (Points[j].InteractiveActor != Actor)
+					continue;
+				if (!ObjState.IsLocationValidForInteraction(Points[j].Location))
+					continue;
+				bUsable = ObjState.CanInteractNormally(UnitState) || ObjState.CanInteractHack(UnitState);
+			}
+			if (!bUsable)
+				continue;
+			Best = T;
+			BestScore = Score;
+			bFound = 1;
+		}
+	}
+	`log("X2Access: interact spot for object" @ ObjKey @ "found" @ bFound @ "at" @ Best.X @ Best.Y @ Best.Z
+		@ "object tile" @ Tile.X @ Tile.Y @ Tile.Z @ "score" @ BestScore, , 'X2Access');
+	return Best;
 }
 
 // The nearest tile within Radius of Tile (same floor) the soldier could stand on, by the game's own
