@@ -60,6 +60,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
+| [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -913,6 +914,15 @@ User test 2026-11-05 (tactical, wired pad unplugged): `UIReconnectController` ca
 the log shows only the tile reader and HUD standing down. Plugging the pad back in closed it with no
 line either. Wanted: speak the popup's message when it opens, and say the controller is reconnected
 when it closes.
+
+### NS-094 Audio tone glossary
+`open` · `P2` · `help_pages.cpp`, `X2AccessVocab`, every earcon (`mods/X2AccessCompanion/Sounds/`)
+
+User test 2026-11-05: a line-of-sight cue (`X2Access_LOS_Lost`, the cursor crossing into fog) surprised
+the user, because no help page names any of our sounds. Wanted, as in The Last of Us Part II: a
+glossary reachable from the help that names each tone, says what it means, and PLAYS it on demand
+(sight gained / lost, the six cover knocks, the four wall tones). Every new earcon (NS-028) adds its
+entry in the same change, so the glossary grows with the tones.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")
