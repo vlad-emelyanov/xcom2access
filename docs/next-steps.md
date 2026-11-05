@@ -52,14 +52,14 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-086](#ns-086-out-of-ammo-and-fire-availability) | fixed-unverified | P2 | Out of ammo and fire availability |
-| [NS-089](#ns-089-difficulty-page-and-save-name-entry) | fixed-unverified | P2 | Difficulty page and save name entry |
+| [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
+| [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
-| [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
-| [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
+| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -83,7 +83,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-087](#ns-087-small-tactical-reports-from-journey-14) | fixed-unverified | P3 | Small tactical reports from journey 14 |
 | [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
-| [NS-061](#ns-061-right-stick-after-the-pad-wakes) | needs-pad | P3 | Right stick after the pad wakes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
@@ -812,8 +811,8 @@ pool; labels in the game's language. Also single-line save naming and the crash 
 ### NS-049 Shell dialogs on the pad
 `needs-pad` · `P3` · `gamepad.cpp`, dialog recipe
 
-B on a dialog is unrun. Pad B and Escape once failed to leave `UIShellDifficulty` after Enter on a
-difficulty row, cause not found.
+Heard 2026-11-05 on the physical pad: A on NEW GAME, A on a difficulty row ("Commander, Checked"), then B
+leaves `UIShellDifficulty` for the main menu. Still unrun: physical B on a yes/no dialog.
 
 ### NS-050 Save screen and text entry
 `fixed-unverified` · `P3` · save recipe, `text_input.cpp`, `recipe_shell.cpp`
@@ -863,19 +862,6 @@ accepted). Check: title and message; one "Read: …" row per document; Enter ope
 and reads to the end; OK returns to its row; accept all and decline all; the declined-documents
 dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns are not read.
 
-### NS-089 Difficulty page and save name entry
-`fixed-unverified` · `P2` · shell recipes, text entry
-
-Journey 14: The save name box types lowercase only, and Backspace is silent while editing.
-
-Heard (verifier E): the difficulty page opens "SELECT DIFFICULTY, X confirms". Built (DQ), not yet heard:
-the menu navigator's Backspace claim (focused row has a secondary action) now stands down while
-a text dialog is up, so it cannot swallow Backspace from the save-name box; the field's own change reader
-already speaks the deleted character or "empty". Lowercase-only: nothing in the mod touches Shift or
-WM_CHAR (the arbiter passes modifiers, the observer only records), and the dev injector sends Shift by
-scancode; if it reproduces on a real keyboard it is the game's own text path, not ours, and is left.
-Check on a real keyboard whether Shift+letter types a capital in the save-name box.
-
 ## Input and pad
 
 ### NS-057 Mouse-mode run past the shell
@@ -915,11 +901,18 @@ double-fires (the mod's move AND the game's right-mouse path) and the D-pad yaws
 the floor. Measure with a real press in the shell and the World layer and a Frida hook on the device's
 `GetDeviceState`; if it leaks, that vtable slot is the place to filter.
 
-### NS-061 Right stick after the pad wakes
-`needs-pad` · `P3` · `gamepad.cpp`
+Heard 2026-11-05 on an XInput launch (engine filter calls rising, virtual 0): every physical D-pad press
+in the main menu moved one row, and in the World layer A gave one preview-and-move, with no camera yaw
+(screenshots before and after). A DirectInput launch has not been seen on this rig, so the leak itself is
+still unmeasured.
 
-A sleeping pad reports frozen sticks, so each stick arms only after being seen near centre. Wake a
-sleeping pad and confirm the right stick does not fire Ctrl+PageUp until it has moved.
+### NS-093 Controller disconnect popup is silent
+`open` · `P2` · popup recipes (`game_ui_popup.cpp`: `UIProgressDialogue` is matched exactly), `ui-inventory.md`
+
+User test 2026-11-05 (tactical, wired pad unplugged): `UIReconnectController` came up and spoke nothing;
+the log shows only the tile reader and HUD standing down. Plugging the pad back in closed it with no
+line either. Wanted: speak the popup's message when it opens, and say the controller is reconnected
+when it closes.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")
