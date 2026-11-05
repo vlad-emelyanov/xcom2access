@@ -80,7 +80,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-087](#ns-087-small-tactical-reports-from-journey-14) | fixed-unverified | P3 | Small tactical reports from journey 14 |
-| [NS-049](#ns-049-shell-dialogs-on-the-pad) | needs-pad | P3 | Shell dialogs on the pad |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
@@ -798,12 +797,6 @@ cause, epitaph); Ctrl+Enter saves the epitaph while bare Enter inserts a line; a
 pool; labels in the game's language. Also single-line save naming and the crash report's two fields.
 
 ## Shell and menus
-
-### NS-049 Shell dialogs on the pad
-`needs-pad` · `P3` · `gamepad.cpp`, dialog recipe
-
-Heard 2026-11-05 on the physical pad: A on NEW GAME, A on a difficulty row ("Commander, Checked"), then B
-leaves `UIShellDifficulty` for the main menu. Still unrun: physical B on a yes/no dialog.
 
 ### NS-050 Save screen and text entry
 `fixed-unverified` · `P3` · save recipe, `text_input.cpp`, `recipe_shell.cpp`
