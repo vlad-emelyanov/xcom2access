@@ -31,7 +31,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-002](#ns-002-positions-ring-weights) | fixed-unverified | P2 | Positions ring weights |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
@@ -122,14 +121,6 @@ marker named "Plant X4". Still unheard:
 - Loot toast: "Collected automatically, nothing to pick up." (the "Loot available" line was heard
   in journey 14).
 - All of it in mouse mode.
-
-### NS-002 Positions ring weights
-`fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (merged 03c6d5b, fce8d82, 2975249)
-
-The plant is verified (LT+B then A previews the spoken spot). The ranking weights were never
-measured. Seen in the user's playtest: the advisor recommends tiles several floors down from a
-building; the user is to judge. Verify: on two or three maps, are the top three entries spots a
-sighted player would pick? Keyboard: the apostrophe key does the same.
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
