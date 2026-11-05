@@ -177,7 +177,8 @@ User request 2026-11-05. Screen readers mangle two things the game prints:
    goes lower case. Keep real acronyms (HP, the game's ability acronyms) and numbers intact; Cyrillic
    capitals the same way. XCOM is NOT an acronym to the ear (user 2026-11-05): it is said as a word,
    so it is normalised too. Pick the written form by ear on the user's reader (e.g. "X-Com" for
-   "ex-com"; a bare "Xcom" may be read "zcom"). ADVENT is also said as a word: ask before adding it.
+   "ex-com"; a bare "Xcom" may be read "zcom"). ADVENT gets no exception either (user 2026-11-05):
+   it goes through the ordinary all-caps rule like any other word.
 Decided by the user 2026-11-05: ONE normalisation filter on the way to the reader (every surface at
 once, and the place later rules go), not per-producer fixes. The pass must not touch a text-entry echo
 (`text_input.cpp`) and must keep the `AppendPhrase` terminator rules (`graph-kernel.md`). Shape-count
