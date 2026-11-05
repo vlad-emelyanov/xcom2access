@@ -564,15 +564,30 @@ private function AddEffectRecords(out string Recs, XComGameState_Unit UnitState)
 // spoken zero would be the clause heard most often and the least often wanted. The usual reason
 // to speak an empty answer does not apply: this line always names the soldier, so the player
 // still hears it fire. `;` passes bSpeakZero and gets the explicit "No enemies visible".
+//
+// COVER IS AN EARCON HERE AND NOTHING ELSE: the soldier's own tile knocks its cover (X2AccessCoverCues),
+// and the line gains no words, so a switch is exactly as long as before. The knocks wait SelectDelay
+// when the soldier sees an enemy, the game's own condition for its alert sound
+// (UITacticalHUD_Enemies.OnActiveUnitChanged), so the two do not fuse. A re-read gives the words.
 private function string DescribeSelection(XComGameState_Unit UnitState)
 {
-	local string Result;
+	local string Result, Enemies;
+	local XComWorldData WorldData;
+	local vector TilePos;
+	local int CueFlags;
 
 	Result = class'X2AccessTacticalEvents'.static.UnitName(UnitState);
 	AppendPart(Result, class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
 	AppendPart(Result, DescribeActions(UnitState));
-	AppendPart(Result, class'X2AccessTacticalReader'.static.DescribeVisibleEnemies(UnitState));
+	Enemies = class'X2AccessTacticalReader'.static.DescribeVisibleEnemies(UnitState);
+	AppendPart(Result, Enemies);
 	AppendPart(Result, DescribeFlankedNow(UnitState));
+
+	WorldData = `XWORLD;
+	TilePos = WorldData.GetPositionFromTileCoordinates(UnitState.TileLocation);
+	class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, false, CueFlags);
+	class'X2AccessCoverCues'.static.Play(CueFlags,
+		Enemies != "" ? class'X2AccessCoverCues'.default.SelectDelay : 0.0);
 	return Result;
 }
 

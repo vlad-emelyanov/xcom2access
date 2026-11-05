@@ -88,6 +88,9 @@ struct AccessMarker
 	// for a marker that points at something to shoot — an enemy 8 tiles away is perfectly
 	// shootable from here, and saying "out of range" about it reads as "you cannot do this".
 	var bool bIsDestination;
+
+	// The cover ring's edge and height bits (X2AccessCoverCues.Play), 0 for every other ring.
+	var int CoverFlags;
 };
 
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
@@ -631,6 +634,9 @@ private function string AnnounceCategory(int Category, TTile Origin, int Delta, 
 	bSelValid = true;
 
 	Line = FormatMarker(Entries[Idx], Origin, Idx + 1, Entries.Length, Category);
+	// The cover ring knocks its entry's edges as the words are spoken; every other entry plays 0,
+	// which cancels a queue left by the last cover entry.
+	class'X2AccessCoverCues'.static.Play(Entries[Idx].CoverFlags);
 
 	// Only the ring names the category. A dedicated key already told the player which one they
 	// pressed, and repeating it every time would be a word in front of every reading.
@@ -2169,6 +2175,7 @@ private function AddCover(TTile Origin, out array<AccessMarker> Entries)
 		M.Key = KEY_COVER - Lowest;
 		M.Tile = Best;
 		M.Label = class'X2AccessTileReader'.static.CoverEdgeWords(Mine);
+		M.CoverFlags = Mine & 0xFF;
 		// How far the SAME cover runs — how far you can shuffle along it without changing what
 		// you are behind. Silent at one cell, where "1 tile wide" is a word for nothing.
 		M.Detail = (Members.Length > 1) ? class'X2AccessVocab'.static.Count(Members.Length,

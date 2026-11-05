@@ -53,6 +53,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-086](#ns-086-out-of-ammo-and-fire-availability) | fixed-unverified | P2 | Out of ammo and fire availability |
 | [NS-089](#ns-089-difficulty-page-and-save-name-entry) | fixed-unverified | P2 | Difficulty page and save name entry |
+| [NS-092](#ns-092-cover-earcons) | fixed-unverified | P2 | Cover earcons |
 | [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
@@ -539,6 +540,15 @@ furthest spots this turn toward them that are still in cover. The user wants "ru
 while still in cover". Extend the objective-spots path to the Squad entries (downed units first), and to
 any other category whose target can be out of range; keep the plain clamped move as the
 fallback.
+
+### NS-092 Cover earcons
+`fixed-unverified` · `P2` · `X2AccessCoverCues`, `X2AccessTileReader`
+
+Built to `cover-earcons-design.md` (amendments A1-A3), never heard. Heard-checks: the design's live
+checklist; probes P1 (the alert sound's duration, then `SelectDelay`), P2 (does
+`CoverHighlightCue` fire on our cursor), P3 (east knock right ear only, west left only, the Mid
+knock centred after a 90 degree camera turn; if Mid drifts, make `_Mid` a dual-mono stereo wave).
+Mode 0 must read exactly as before.
 
 ## Strategy and Geoscape
 

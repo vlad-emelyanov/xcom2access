@@ -92,6 +92,9 @@ var string LastStepPreview;
 // 1 = in sight, 2 = out of sight. Edge-triggered like DescribeIndoor: the cue marks the CROSSING,
 // never the state, so a walk across open ground stays silent.
 var int LastSightState;
+// Set by CueSight when it played a tone on this landing, read and cleared by DescribeTile so the
+// cover knocks start a beat after it (X2AccessCoverCues.SightOffset). Value state only.
+var bool bSightCuedNow;
 
 // The cue keys, as XComSoundManager.PlaySoundEvent resolves them: the SoundCue object names in
 // mods/X2AccessCompanion/Content/X2AccessSounds.upk (built by tools/make_sound_upk.py from the
@@ -367,7 +370,7 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 	local float Cost;
 	local vector DestPos;
 	local string WarnText, Desc, Cover, Sight;
-	local int bFlanked;
+	local int bFlanked, CueFlags;
 
 	bWarn = bClamped ? 1 : 0;
 	DestPos = WorldData.GetPositionFromTileCoordinates(Dest);
@@ -380,7 +383,8 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 	class'X2AccessHelper'.static.AppendComma(WarnText, DescribePathRisks(PathingPawn, UnitState));
 	class'X2AccessHelper'.static.AppendComma(WarnText, DescribePathHazards(PathingPawn, UnitState));
 
-	Cover = DescribeCoverEdges(DestPos, false);
+	Cover = DescribeCoverEdges(DestPos, false, CueFlags);
+	class'X2AccessCoverCues'.static.Play(CueFlags);
 	if (Cover == "")
 		AppendComma(WarnText, class'X2AccessVocab'.default.NoCover);
 	// Who would see the soldier there and whether the cover holds.
@@ -596,6 +600,7 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 	local FOWTileStatus FOW;
 	local byte GameplayFlags;
 	local bool bImpassable, bNoFooting, bNoStop;
+	local int CueFlags;
 
 	WorldData = `XWORLD;
 	TilePos = WorldData.GetPositionFromTileCoordinates(Tile);
@@ -603,6 +608,9 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 
 	if (FOW == eFOWTileStatus_NeverSeen)
 	{
+		// Nothing is known here, so no knock, and a cancel of the last tile's pending ones.
+		bSightCuedNow = false;
+		class'X2AccessCoverCues'.static.Play(0);
 		Result = class'X2AccessVocab'.default.Unexplored;
 		AppendPart(Result, DescribeOffset(Tile));
 		return Result;
@@ -647,7 +655,12 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 	// simply sees. The oracle is X2AccessHelper's, shared with the object scanner's ring so the
 	// two surfaces cannot disagree about where the zone is.
 	AppendPart(Result, class'X2AccessHelper'.static.DescribeEvacZone(Tile));
-	AppendPart(Result, DescribeCoverEdges(TilePos, bVerbose));
+	AppendPart(Result, DescribeCoverEdges(TilePos, bVerbose, CueFlags));
+	// The knocks for this tile's cover; a covered tile after a LOS tone waits a beat. Every landing
+	// plays, so open ground cancels the previous tile's queue.
+	class'X2AccessCoverCues'.static.Play(CueFlags,
+		bSightCuedNow ? class'X2AccessCoverCues'.default.SightOffset : 0.0);
+	bSightCuedNow = false;
 	// Straight after the cover it qualifies: who would see a soldier here, and whether that
 	// cover holds against them. Tiles nobody can stop on skip it for the reason they skip
 	// reachability.
@@ -747,7 +760,7 @@ static function int FlankersAtTile(TTile Tile, vector TilePos, optional XComGame
 
 	WorldData = `XWORLD;
 	History = `XCOMHISTORY;
-	bHasCover = WorldData.GetCoverPointAtFloor(TilePos, CP) && CoverEdgeWords(CP.Flags) != "";
+	bHasCover = WorldData.GetCoverPointAtFloor(TilePos, CP) && (CP.Flags & 0x0F) != 0;
 
 	class'X2TacticalVisibilityHelpers'.static.GetAllEnemiesForLocation(TilePos,
 		UnitState.ControllingPlayer.ObjectID, Viewers);
@@ -989,12 +1002,17 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, opti
 // The cursor tile's own cover, from the cover point the game keeps for it. The WORDS are
 // CoverEdgeWords' — shared with the object scanner's cover ring, which names the same edges of
 // the same tiles from the same flags, so the two surfaces cannot drift apart.
-static function string DescribeCoverEdges(vector TilePos, bool bVerbose)
+//
+// CueFlags is the cover earcon's input (X2AccessCoverCues.Play): the cover point's edge and height
+// bits, 0 when the tile has no cover. The caller plays them. The words stay a function of the
+// flags and the cover mode only, so the "No cover" text and the emptiness tests are unchanged.
+static function string DescribeCoverEdges(vector TilePos, bool bVerbose, optional out int CueFlags)
 {
 	local XComWorldData WorldData;
 	local XComCoverPoint CP;
 	local string Result;
 
+	CueFlags = 0;
 	WorldData = `XWORLD;
 	if (!WorldData.GetCoverPointAtFloor(TilePos, CP))
 	{
@@ -1002,6 +1020,7 @@ static function string DescribeCoverEdges(vector TilePos, bool bVerbose)
 			return class'X2AccessVocab'.default.NoCover;
 		return "";
 	}
+	CueFlags = CP.Flags & 0xFF;
 	Result = CoverEdgeWords(CP.Flags);
 	if (Result == "" && bVerbose)
 		Result = class'X2AccessVocab'.default.NoCover;
@@ -1025,6 +1044,11 @@ static function string DescribeCoverEdges(vector TilePos, bool bVerbose)
 // cover point looked up here — same fact, same words, one implementation. Same reasoning as
 // InteractiveLabel over in the scanner: a shared read with no instance state costs nothing to
 // share, and two vocabularies for one wall is how a player stops trusting the mod.
+//
+// Cover cue mode (X2AccessCoverCues.Mode): 0 and 2 give the full words above, 1 gives only the side
+// of each covered edge (CoverSide*), because the knock carries the height. An empty result still
+// means no covered edge in every mode; callers that need "is there cover" test the flags
+// (FlankersAtTile) or this emptiness, both correct.
 static function string CoverEdgeWords(int Flags)
 {
 	local string Result;
@@ -1036,6 +1060,12 @@ static function string CoverEdgeWords(int Flags)
 		if ((Flags & (class'XComWorldData'.const.COVER_North << Dir)) == 0)
 			continue; // no cover at all on this edge
 
+		if (class'X2AccessCoverCues'.default.Mode == 1)
+		{
+			class'X2AccessHelper'.static.AppendPart(Result, CoverSideWord(Dir));
+			continue;
+		}
+
 		// FULL/HALF, not HIGH/LOW. The engine's flag is named "low" but the game's own UI, the
 		// shot readout's DescribeTargetCover and the player all say full/half cover — and this
 		// surface and that one describe the same wall. Two vocabularies for one fact is how you
@@ -1044,6 +1074,23 @@ static function string CoverEdgeWords(int Flags)
 			CoverEdgeWord((Flags & (class'XComWorldData'.const.COVER_NLow << Dir)) != 0, Dir));
 	}
 	return Result;
+}
+
+// The side alone, for the knock mode. Own keys (not Compass*) so a translator can decline them.
+private static function string CoverSideWord(int Dir)
+{
+	switch (Dir)
+	{
+	case DIR_NORTH:
+		return class'X2AccessVocab'.default.CoverSideNorth;
+	case DIR_SOUTH:
+		return class'X2AccessVocab'.default.CoverSideSouth;
+	case DIR_EAST:
+		return class'X2AccessVocab'.default.CoverSideEast;
+	case DIR_WEST:
+		return class'X2AccessVocab'.default.CoverSideWest;
+	}
+	return "";
 }
 
 // One edge's words. A key per edge and height rather than a template over a direction word, so a
@@ -1620,11 +1667,15 @@ private function CueSight(XComWorldData WorldData, TTile Tile)
 
 	WorldData.GetTileFOWValue(Tile, FOW, GameplayFlags);
 	Here = (FOW == eFOWTileStatus_Seen) ? 1 : 2;
+	bSightCuedNow = false;
 	if (LastSightState != 0 && Here != LastSightState)
 	{
 		SoundMgr = `SOUNDMGR;
 		if (SoundMgr != none)
+		{
 			SoundMgr.PlaySoundEvent(Here == 2 ? CUE_SIGHT_LOST : CUE_SIGHT_GAINED);
+			bSightCuedNow = true;
+		}
 		else
 			`log("X2Access: sight cue skipped, no sound manager", , 'X2Access');
 	}

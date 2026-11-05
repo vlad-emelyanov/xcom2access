@@ -89,6 +89,8 @@ var config int HeldArrivalReveal;
 var config float HeldArrivalTime;
 // The game time the line was first held at; HeldArrivalTime restarts while the visualizer is busy.
 var config float HeldArrivalStart;
+// The held arrival's cover earcon flags (X2AccessCoverCues.Play), played when the line is released.
+var config int HeldArrivalCover;
 
 // The noise indicator being shown, by its action's object name, once its line is spoken; cleared
 // on the first poll that finds no indicator playing (PollNoiseIndicator). Value-typed.
@@ -1916,7 +1918,7 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 	local XComWorldData WorldData;
 	local vector TilePos;
 	local string Key, Line;
-	local int RootIndex;
+	local int RootIndex, CueFlags;
 
 	if (EventUnit == none || GameState == none || !class'X2AccessMissionPoll'.static.IsBriefed())
 		return;
@@ -1948,7 +1950,7 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 		class'X2AccessHelper'.static.ShortName(Mover));
 	class'X2AccessHelper'.static.AppendComma(Line, class'X2AccessHelper'.static.ActionPointWords(Mover));
 	class'X2AccessHelper'.static.AppendComma(Line,
-		class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, true));
+			class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, true, CueFlags));
 	class'X2AccessHelper'.static.AppendComma(Line,
 		class'X2AccessTileReader'.static.DescribeSight(Mover.TileLocation, TilePos, Mover));
 
@@ -1958,8 +1960,10 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 
 	// An older held line is owed before this one, whatever became of its reveal.
 	FlushHeldArrival();
-	if (HoldArrivalForReveal(Line, Mover.ObjectID, RootIndex))
+	if (HoldArrivalForReveal(Line, Mover.ObjectID, RootIndex, CueFlags))
 		return;
+	// The knocks start with the line; a held line plays them when it is released.
+	class'X2AccessCoverCues'.static.Play(CueFlags);
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
@@ -1989,7 +1993,7 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 // block completion it is often not in the history yet. What IS there is the group the move alerted:
 // ProcessReflexMoveActivate submits it with bPendingScamper set, and the begin context clears it. A
 // group still pending at the present, recorded after the root, holds the line too.
-static function bool HoldArrivalForReveal(string Line, int MoverID, int RootIndex)
+static function bool HoldArrivalForReveal(string Line, int MoverID, int RootIndex, int CueFlags)
 {
 	local XComGameStateHistory History;
 	local XComGameState FrameState;
@@ -2029,7 +2033,7 @@ static function bool HoldArrivalForReveal(string Line, int MoverID, int RootInde
 			{
 				if (!WasRevealedThisTurn(RevealContext.RevealedUnitObjectIDs[j]))
 				{
-					HoldArrival(Line, i, "the pod reveal at frame");
+					HoldArrival(Line, i, "the pod reveal at frame", CueFlags);
 					return true;
 				}
 			}
@@ -2051,7 +2055,7 @@ static function bool HoldArrivalForReveal(string Line, int MoverID, int RootInde
 			{
 				if (!WasRevealedThisTurn(Group.m_arrMembers[j].ObjectID))
 				{
-					HoldArrival(Line, i, "the pending scamper at frame");
+					HoldArrival(Line, i, "the pending scamper at frame", CueFlags);
 					return true;
 				}
 			}
@@ -2063,12 +2067,13 @@ static function bool HoldArrivalForReveal(string Line, int MoverID, int RootInde
 
 // Record one held arrival line. RevealFrame bounds the reveal that releases it: OnScamperBegin
 // flushes it at any reveal block recorded at or after that frame.
-static function HoldArrival(string Line, int RevealFrame, string Why)
+static function HoldArrival(string Line, int RevealFrame, string Why, int CueFlags)
 {
 	local WorldInfo WI;
 
 	WI = class'WorldInfo'.static.GetWorldInfo();
 	default.HeldArrival = Line;
+	default.HeldArrivalCover = CueFlags;
 	default.HeldArrivalReveal = RevealFrame;
 	default.HeldArrivalTime = (WI != none) ? WI.TimeSeconds : 0.0;
 	default.HeldArrivalStart = default.HeldArrivalTime;
@@ -2079,15 +2084,19 @@ static function HoldArrival(string Line, int RevealFrame, string Why)
 static function FlushHeldArrival()
 {
 	local string Line;
+	local int CueFlags;
 
 	if (default.HeldArrival == "")
 		return;
 
 	Line = default.HeldArrival;
+	CueFlags = default.HeldArrivalCover;
 	default.HeldArrival = "";
+	default.HeldArrivalCover = 0;
 	default.HeldArrivalReveal = 0;
 	default.HeldArrivalTime = 0;
 	default.HeldArrivalStart = 0;
+	class'X2AccessCoverCues'.static.Play(CueFlags);
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
@@ -2098,6 +2107,7 @@ static function DropHeldArrival(string Why)
 		return;
 	`log("X2Access: held arrival dropped:" @ Why @ "|" @ default.HeldArrival, , 'X2Access');
 	default.HeldArrival = "";
+	default.HeldArrivalCover = 0;
 	default.HeldArrivalReveal = 0;
 	default.HeldArrivalTime = 0;
 	default.HeldArrivalStart = 0;
@@ -2496,6 +2506,7 @@ static function ResetSightings()
 	if (default.HeldArrival != "")
 		`log("X2Access: session ended - dropping held arrival line" @ default.HeldArrival, , 'X2Access');
 	default.HeldArrival = "";
+	default.HeldArrivalCover = 0;
 	default.HeldArrivalReveal = 0;
 	default.HeldArrivalTime = 0;
 	default.HeldArrivalStart = 0;

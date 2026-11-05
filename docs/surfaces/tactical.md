@@ -158,6 +158,12 @@ focus.
   `NativeResult`. Heard working 2026-09-17, three fog crossings on a live mission, no audio
   error logged; the package's cue table, cue and wave all read back as written (`just dev-props
   "instance=XComTacticalSoundManager" SoundCue` is the check).
+- **Cover is an earcon (`X2AccessCoverCues`).** One struck-block knock per covered edge of the tile
+  the cursor lands on, a soldier switch selects, a soldier arrives at or the cover ring announces:
+  full cover lower, longer and louder than half, east in the right ear and west in the left, north and
+  south centred, followed by a short compass word ("north side"). `Mode` 0 is today's speech, 2 keeps
+  the full words. "No cover" stays text where it gates a second press. The soldier-switch line gains
+  sound only. Design, timing and the live checklist: `cover-earcons-design.md`.
 - **Wall tones are a looping BED on a spawned actor (`X2AccessWallTones`), re-aimed on every
   landing.** WH40KRTAccess's WallTones (WrathAccess's WallToneSystem) on this engine's grid: four
   looping voices, one per compass cardinal, whose volumes rise on the quadratic proximity curve

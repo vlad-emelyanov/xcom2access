@@ -540,6 +540,11 @@ var localized string HalfCoverNorth;
 var localized string HalfCoverSouth;
 var localized string HalfCoverEast;
 var localized string HalfCoverWest;
+// The side of a covered edge, spoken after the knock in cover mode 1 (X2AccessCoverCues).
+var localized string CoverSideNorth;
+var localized string CoverSideSouth;
+var localized string CoverSideEast;
+var localized string CoverSideWest;
 
 // Shared tactical target readouts and the blocked landing warning.
 var localized string TargetHealth;
