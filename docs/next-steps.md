@@ -544,11 +544,14 @@ fallback.
 ### NS-092 Cover earcons
 `fixed-unverified` · `P2` · `X2AccessCoverCues`, `X2AccessTileReader`
 
-Built to `cover-earcons-design.md` (amendments A1-A3), never heard. Heard-checks: the design's live
-checklist; probes P1 (the alert sound's duration, then `SelectDelay`), P2 (does
-`CoverHighlightCue` fire on our cursor), P3 (east knock right ear only, west left only, the Mid
-knock centred after a 90 degree camera turn; if Mid drifts, make `_Mid` a dual-mono stereo wave).
-Mode 0 must read exactly as before.
+Built to `cover-earcons-design.md` (amendments A1-A3). Compiled and measured by WASAPI loopback on
+2026-11-04 (not heard): knock count, order, pan, timing, Mode 0 and 2, soldier switch, preview,
+arrival and ring browse all matched; P3 passed (East/West hard-panned and Mid centred at 0, 90, 180
+and 270 degrees of camera); P2 no extra sound on our cursor landing; P1 the alert cue is 0.46 s.
+Still unheard, by the user's ears: the real loudness of a knock against JAWS speech, whether the knocks
+read as one per edge at stepping speed, and the soldier-switch timing (`SelectDelay` 0.45 puts the
+knock right at the end of "bump bump"; the design said P1 + 0.1 s, 0.56, untried). Not exercised: the
+fog crossing (LOS tone, then knocks 0.12 s later).
 
 ## Strategy and Geoscape
 
