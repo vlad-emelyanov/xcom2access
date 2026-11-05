@@ -58,8 +58,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
-| [NS-090](#ns-090-the-lost-have-no-go-there-spots) | open | P2 | The Lost have no go-there spots |
-| [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | open | P2 | Go-there toward any out-of-range target |
+| [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
+| [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-019](#ns-019-wall-tones-first-run) | fixed-unverified | P3 | Wall tones first run |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -520,25 +520,22 @@ actable soldier is the game's own key (unclaimed in the world layer), so saying 
 observer on RB; left for a pass with the game running.
 
 ### NS-090 The Lost have no go-there spots
-`open` · `P2` · `X2AccessObjectScanner` (`AddLost`, `BuildGoOptions`), `X2AccessPositionAdvisor`
+`fixed-unverified` · `P2` · `X2AccessObjectScanner` (`IsRingEnemy`, `AddEnemies`, `BuildGoOptions`)
 
-User session 2026-11-04: on the Enemies entry "Lost, 21 tiles west" or "Lost swarm, 7 visible, 23
-tiles north-west", LT+B only repeated the entry; an ADVENT entry gives "Shot on <enemy>, High
-Cover, ..., 1 of 5". Cause: `AddLost` makes ONE summary entry keyed `KEY_LOST_SWARM` (negative),
-and `BuildGoOptions` runs `BuildShootingSpots` only for `Sel.Key > 0` and `IsRingEnemy` (which leaves
-out the Lost). The entry also carries no health. Decided by the user 2026-11-05: list each visible Lost as its own
-entry like any enemy (health, distance, shooting spots on LT+B), nearest first, and DROP the swarm
-summary entry.
+Built 2026-11-05 (branch go-there-far): each visible Lost is its own Enemies entry like an ADVENT one
+(`IsRingEnemy` admits `eTeam_TheLost`), the swarm summary and its vocab are gone, LT+B on a Lost runs
+`BuildShootingSpots` (the advisor already counted the Lost). Unheard: no Lost were in view on any
+surviving save (the Campaign 8 Mission 4 autosaves are gone from the list). Needs a mission with Lost
+in view: hear individual Lost entries with health and cover, no swarm line, then LT+B on one.
 
 ### NS-091 Go-there toward any out-of-range target
-`open` · `P2` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor`
+`fixed-unverified` · `P2` · `X2AccessObjectScanner` (`BuildGoOptions`, `OutOfReach`, `AppendObjectiveSpots`, `AddSquad`)
 
-Markers and interactives already get `BuildObjectiveSpots` (spots that gain ground toward a far
-target). Other entries do not: e.g. a downed or bleeding-out squadmate out of reach should offer the
-furthest spots this turn toward them that are still in cover. The user wants "run as far as I can
-while still in cover". Extend the objective-spots path to the Squad entries (downed units first), and to
-any other category whose target can be out of range; keep the plain clamped move as the
-fallback.
+Heard 2026-11-05 (Supply Raid, controller mode): a far squadmate ("Lucy Quinn, 19 tiles south-east, Out of
+range, 1 of 6" then five cover spots) and a far exit (1 of 6 likewise) both walked to a spot. Unheard: an
+enemy with no shooting spot gets the refusal, the tile beside it, then spots toward it (every enemy on
+the saves tried had a shot); a bleeding-out or unconscious squadmate sorting first in the Squad ring
+(nobody was downed); the spots on a far loot, hazard or civilian entry.
 
 ## Strategy and Geoscape
 

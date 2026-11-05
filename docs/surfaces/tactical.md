@@ -472,12 +472,11 @@ sits.
   `bSquadIsConcealed`: a lone Phantom ranger ahead of a revealed squad is when a
   detection radius matters most. Its empty text names the GATE ("Towers shown only
   while concealed") rather than claiming the map has none.
-- **The Lost ride the ENEMY ring**, as ONE entry (label "Lost swarm", count and nearest
-  tile) however many there are. They are enemies, so the enemy key is where a player
-  looks for them, and a category empty on most missions costs a ring step on all of
-  them; the summary form is what makes sharing safe, since a swarm is 10-20 bodies
-  with one shared name and a per-unit ring would bury the ADVENT pod standing behind
-  them.
+- **The Lost ride the ENEMY ring**, one entry each, nearest first, with the same words and fields as
+  an alien (`IsRingEnemy` admits `eTeam_TheLost`). They are enemies, so the enemy key is where a
+  player looks for them, and a category empty on most missions costs a ring step on all of them.
+  (The ONE "Lost swarm" summary entry was dropped by the user's decision, 2026-11-05, NS-090: it
+  carried no health and no shooting spots.) The same test as every enemy: only a Lost the squad sees now.
 - **Enemies carry a sight clause**: the ring stays on squad visibility (what the unit
   FLAGS show), but `GetAllVisibleEnemyTargetsForUnit` +
   `GetAllSquadsightEnemiesForUnit` — the two lists `UITacticalHUD_Enemies` builds —
@@ -936,7 +935,7 @@ objective anchor, which can say nothing but `"Objective: object"`.
 
 **The lesson is about placement, not about reading.** A correct readout in a ring nobody steps to is
 indistinguishable from a missing feature, and it cost this mission's whole navigation story. The
-evac zone now also rides `CAT_MARKERS` (the Lost's precedent: one entry, shared ring, no extra
+evac zone now also rides `CAT_MARKERS` (the Lost's earlier precedent: shared ring, no extra
 step); `CAT_EVAC` stays for asking about the zone alone. **When adding a contributor, ask which key
 a player will actually press to ask that question** — not which category it taxonomically belongs
 to.
@@ -1757,8 +1756,8 @@ future speech-scrollback key.
   `OffsetWords`, from the shooter, after the health clause and before the blast sentence. Units only.
 - **`I` is the squad brief** (`X2AccessUnitReader.AnnounceSquad` over `BuildSquadBrief`, claimed in
   `src/unit_info.cpp`). Phrases, each omitted when empty and joined with `AppendPart`: the enemy count
-  (`X2AccessObjectScanner.IsVisibleHostile`: the ring's aliens plus the visible Lost, the same
-  inclusion `AddLost` uses, so brief and ring cannot count differently; a spoken zero, because a key
+  (`X2AccessObjectScanner.IsVisibleHostile`: the ring's own test, aliens and the Lost, so brief
+  and ring cannot count differently; a spoken zero, because a key
   owes an answer), `Ready:` (squad order, name and
   pips), `Done:` (no pips; carries the overwatch word, then `StatusWords` with concealment left out),
   reinforcements (only while `HUD.m_kCountdown.bIsVisible`, the spawner's number, the HUD's words)
@@ -1848,7 +1847,8 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
   for a sighted player hovering the tile. Ranking is the Positions score (cover against visible
   enemies, flanked, dash, squad spread, other shots); the label is "Shot on <enemy>, <cover>", the
   line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
-  shot on <enemy> this turn" and the cursor goes to the tile beside the enemy.
+  shot on <enemy> this turn" and the cursor goes to the tile beside the enemy, then (when that tile is out
+  of reach this turn) `BuildObjectiveSpots` toward the enemy. The Lost are enemies and get the same spots.
 - **Marker or object** (markers and objects rings): option 1 is the destination, then
   `BuildObjectiveSpots`: the Positions score with the progress term forced on even with enemies in
   view. ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact
@@ -1861,8 +1861,16 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
   object. No such tile (or a marker that is no interactive): `NearestStandable` within two, as before.
   An ADVENT-marked crate is still interactable (measured: it passed the test and MARK SUPPLIES was
   offered), so the scanner does not skip it.
-- **Anything else** (squad, loot, hazards, cover, exits, civilians, the Lost summary): one option, the
-  entry's own tile, so one press plants it.
+- **Squad entry** (NS-091): option 1 is the nearest free standable tile beside the squadmate
+  (`NearestStandable`, radius 2, reachable ones first), then, when that tile is out of reach,
+  `BuildObjectiveSpots` toward them (the furthest spots this turn that keep cover). Your own entry stays
+  your own tile. In the Squad ring a soldier bleeding out or unconscious sorts first, the rest in the
+  old ObjectID order.
+- **Anything else** (loot, hazards, cover, exits, civilians): option 1 is the entry's own tile, then,
+  when that is out of reach, `BuildObjectiveSpots` toward it. "Out of reach" is one test everywhere
+  (`OutOfReach`): the reachable-tiles cache has no path cost for the tile, the same test that speaks
+  "Out of range" (`ReachWords`). Spots within 2 tiles of option 1 are skipped. The plain clamped move
+  stays the fallback when A is pressed on an unreachable option.
 - **Nothing selected, the Positions category selected, or the selection gone** (the enemy died or left
   sight): the Positions ring, as before. Consequence: with an enemy selected, Positions is reached
   through the category ring (`Ctrl+PageDown`), not the apostrophe.
