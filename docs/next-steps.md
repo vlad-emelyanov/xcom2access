@@ -49,7 +49,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-035](#ns-035-dark-events-board-residual) | fixed-unverified | P2 | Dark Events board residual |
 | [NS-042](#ns-042-staffing-built-facilities-and-the-upgrade-screen) | fixed-unverified | P2 | Staffing built facilities and the upgrade screen |
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
-| [NS-064](#ns-064-narrator-adoption-in-the-menu-navigator) | fixed-unverified | P2 | Narrator adoption in the menu navigator |
 | [NS-086](#ns-086-out-of-ammo-and-fire-availability) | fixed-unverified | P2 | Out of ammo and fire availability |
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
@@ -59,6 +58,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
+| [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | open | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -531,14 +531,27 @@ Heard 2026-11-04 in controller mode: landing ("Avenger arrived" leads, no stray 
 tray attach after the flight); pad Y on the tray reads the pin tooltip (fixed and heard in round 13
 batch DD, `X2AccessGeoScanner.DescribePinTooltip`; region pins have no tooltip and read the row). Still unheard, controller mode then mouse mode:
 - Rumor INVESTIGATE (and any other held-title flight): no stray "Geoscape" after the arrival alert.
-- Covert actions: "Covert action started" after launch. Pad X (CONFIRM ACTION) did not fire through the
-  virtual pad on 2026-11-04 although the engine's filter counted the press and the button was green
-  (`covert-actions-recon.md`: X is the only route to `OnLaunchClicked`); needs the physical pad to tell
-  a harness limit from a real gap. A on another row while staffed says the staff and cost slots were
-  cleared (not tried).
+- Covert actions: heard 2026-11-05 on the physical pad: RB to the CONFIRM ACTION node, A, A on the
+  confirm popup, then "Covert action started: Find the Skirmishers, TIME REMAINING: 8 Days". The game's
+  own X binding was pressed only before the slots were filled (no effect, as the game requires), so a
+  real X on a staffed action is still untried. A on another row while staffed says the staff and cost
+  slots were cleared (not tried).
 - Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
 - Alerts: research report and notification alerts read clean on 2026-11-04 (no hex, no icon tokens); a recycled cache index is still unseen.
 - A line break inside game text is a phrase boundary, not a bare space.
+
+### NS-095 Focus lands on the first section after a sub-screen returns
+`open` · `P2` · `menu_navigator.cpp` (focus parking), covert actions and squad select recipes (`recipe_strategy.cpp`)
+
+User test 2026-11-05 (physical pad, Campaign 8). Covert Actions: A on an empty slot opens the soldier
+picker; after A on a soldier ("Assigned: <name>") the recipe re-attaches on the operations list, not on
+the slot just filled, so the next A re-enters the operation and A on a filled slot CLEARS it ("Removed
+from the action: <name>"). The log shows a full detach and a fresh attach ("attached to covert actions
+(0 focus targets)"), with no parked focus. Squad select, reported the same day from earlier play: after
+replacing a soldier or swapping a weapon in the loadout, the return lands on the first section and RB is
+needed again to reach the soldier list. Wanted: coming back from a picker or loadout opened FROM a node
+restores focus to that node (the navigator already parks and resumes focus for the tactical HUD:
+"parked focus" / "resumed parked focus").
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -915,21 +928,6 @@ objectives, menus, plurals (1/2/5/21/22), punctuation and colour names. Shape-co
 fragments and double spaces. Every `Vocab: game label ... not yet available` gets a later `resolved`;
 emergency speech is only "Screen", "Section" or "button". The missing-companion warning resolves
 through `Object.Localize` even when the script package fails.
-
-### NS-064 Narrator adoption in the menu navigator
-`fixed-unverified` · `P2` · `menu_navigator.cpp`, `src/recipes/` (audit 7 item 8)
-
-The navigator and recipe TUs still call `TTS` directly. A plain swap: keypress moves, differ landings
-and live-part changes all map onto `Focus`. Four boot lines in `dllmain.cpp` / `Hooks::Init` stay on
-`TTS` on purpose (init thread, before any producer). Do not rely on `TacticalHUD::OnTick` dropping the
-queue: it fires only on the tactical layer's falling edge.
-
-Swapped in round 13 (batches DE and DI): `menu_navigator.cpp` and every recipe TU now speak through the
-Narrator (moves and landings `Focus`, on-demand reads `Aid`). Round 13 run C: Y reads still speak, and
-a burst of 8 to 12 presses at 25-40 ms puts every row in the ring, the last landing about 1 s after the
-burst (armory soldier list, research list). Unheard: whether the audio drops the stale rows (the ring
-cannot show it). A line queued in the frame before a pad press's
-`TTS::Silence()` now speaks after it (under a frame; accepted).
 
 ## Tooling, process and distribution
 
