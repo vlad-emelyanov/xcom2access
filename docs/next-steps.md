@@ -60,6 +60,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | open | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | open | P2 | Pad X is dead on Covert Actions |
+| [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -561,7 +562,7 @@ the game's `FXS_BUTTON_X` -> `OnLaunchClicked` (`UICovertActions.uc:1087`) never
 this screen claims Backspace (log: "Gamepad: X -> vk 0x08 (no claim)"). The game's own hint advertises
 X for CONFIRM ACTION. Fix shape: a Backspace claim on the covert recipe that hands the screen
 `FXS_BUTTON_X`, as the save screen's delete and the voice preview already do. Wider: 58 vanilla
-`UI*.uc` classes answer `FXS_BUTTON_X`; audit which of them lose it the same way.
+`UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -870,6 +871,32 @@ never logs `controller mode`. Keys: E/Q switch soldiers in world mode, Tab enter
 nothing; E/Q on the Armory, Customize and Bonds re-read the name; check what Q does in Squad Select;
 Controls shows E/Q and Ctrl+Q/E. Earlier attempts died at the no-mouse crash (fixed) and in a
 memory-starved session; switch the profile per the agreement and back afterwards.
+
+### NS-097 Controller-native menu input
+`open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
+
+User request 2026-11-05: redesign how the pad drives menus so it feels like the game's own controller
+scheme, not a keyboard. Today the Menu layer translates the pad into keys (A Enter, Y Space, X
+Backspace, RB / LB Tab / Shift+Tab sections, RT / LT PageDown / PageUp) and HIDES those buttons from
+the game, so any game meaning a screen gave them is lost unless that screen forwards it (NS-096 is the
+first measured case). Keep today's mapping as the default; customise per screen where the game's own
+scheme is better.
+
+1. **Audit.** For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
+   answers (SrcOrig, War of the Chosen SDK; 58 `UI*.uc` classes answer `FXS_BUTTON_X` alone) and what
+   its nav-help bar advertises (`AddLeftHelp` / `AddRightHelp` / `AddSelectNavHelp`: the game's own
+   promise to the player), against what our Menu layer does with that button there. Output: a table per
+   screen of lost, duplicated and conflicting meanings. X, Y, the bumpers, the triggers and the right
+   stick first.
+2. **Design.** Principles to settle with the user: a button the game advertises on a screen does what
+   the game says there; our extras go to buttons the game leaves free on that screen; dangerous
+   unclaimed presses (the settings screen's X / Y) stay hidden.
+3. **User's examples.** Research and build lists: the left stick stays on the list while the RIGHT
+   stick scrolls the selected item's details, instead of RB moving focus into a details section.
+   Options: RB / LB switch the game's tabs (Audio, Graphics, Gameplay, ...) as the game's own controller
+   scheme does, rather than moving into a tab section to cycle with the stick.
+4. Help pages, `input-map.md` and the per-screen hints follow every change (`input-map.md`, "Help
+   pages: a claim is not finished until ? says it").
 
 ### NS-058 Context help on question mark
 `fixed-unverified` · `P2` · `help_pages.cpp` (`input-map.md`, context help)
