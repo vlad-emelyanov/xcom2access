@@ -115,7 +115,7 @@ function NextKnock()
 	if (SoundMgr != none)
 		SoundMgr.PlaySoundEvent(CueKey(bLow, Dir));
 	else
-		`log("X2Access: cover cue skipped, no sound manager", , 'X2Access');
+		`log("X2Access: cover cue skipped - no sound manager", , 'X2Access');
 
 	while (NextDir < 4 && (Pending & (class'XComWorldData'.const.COVER_North << NextDir)) == 0)
 		NextDir++;
