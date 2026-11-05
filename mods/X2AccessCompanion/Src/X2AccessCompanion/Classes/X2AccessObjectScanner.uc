@@ -13,13 +13,10 @@
 //                           waypoint and an objective glint are the same kind of thing to a player
 //                           working out where to go, and folding them together is what stops the
 //                           tutorial being a special case.
-//   units.enemies         — visible aliens, and the Lost as ONE summary entry however many there
-//                           are (a swarm is 10-20 bodies with one shared name; stepping through
-//                           them individually is unusable and would bury the ADVENT pod behind
-//                           them). They share this ring rather than holding one of their own
-//                           because they ARE enemies — the enemy key is where a player looks for
-//                           them — and because a category empty on most missions still costs a
-//                           ring step on all of them.
+//   units.enemies         — visible aliens and the Lost, one entry each, nearest first. The Lost
+//                           share this ring rather than holding one of their own because they ARE
+//                           enemies — the enemy key is where a player looks for them — and because a
+//                           category empty on most missions still costs a ring step on all of them.
 //   units.squad           — your own soldiers.
 //   ground.loot           — timed loot drops, with the turns left before they evaporate.
 //   ground.reinforcements — pending drop points, with the turns left before they land.
@@ -96,7 +93,6 @@ struct AccessMarker
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
 // can never collide with one (ObjectIDs are positive).
 const KEY_TUTORIAL = -101;
-const KEY_LOST_SWARM = -102;
 const KEY_HAZARD = -200;    // minus the hazard type index — see HazardWord
 // Minus a LINEAR TILE INDEX, so every connector tile on the map gets its own key and the
 // remembered selection survives a rebuild. Far below the others: the index can run to the
@@ -312,10 +308,15 @@ function SelectedCategory()
 // the OPTIONS for the current scanner selection and leaves the selection itself where it is:
 //   an enemy the squad sees   - shooting spots, reachable tiles from which the selected soldier would
 //                               have that enemy as a target (X2AccessPositionAdvisor.BuildShootingSpots);
-//                               none is a spoken refusal and the tile next to the enemy.
+//                               none is a spoken refusal and the tile next to the enemy, then (when that
+//                               tile is out of reach) the objective-ward spots toward the enemy. The
+//                               Lost are enemies like any other.
+//   a squadmate               - the nearest free tile beside them (reachable preferred), then the
+//                               objective-ward spots toward them when it is out of reach.
 //   a marker or an object     - the marker tile, or the nearest standable tile to it, first; then the
 //                               advisor's objective-ward spots.
-//   anything else             - the entry's own tile, the only option.
+//   anything else             - the entry's own tile, then the objective-ward spots toward it when it
+//                               is out of reach.
 //   nothing, or Positions     - the Positions ring, as it always was.
 // Each step speaks the option and sets SelX/Y/Z to its tile; native then plants the tile cursor there
 // silently (bGoReady, GoThereReady), so the next Backspace or pad A previews and moves to exactly the
@@ -477,6 +478,9 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 			M.Dist = (bStandable != 0) ? 0 : -1;
 			M.bIsDestination = false;
 			GoOptions.AddItem(M);
+			// Then the ground toward it, when the tile beside it is out of reach this turn.
+			if (bStandable == 0 || OutOfReach(Unit, M.Tile))
+				AppendObjectiveSpots(UnitState, Unit, Sel);
 			return;
 		}
 	}
@@ -513,7 +517,24 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		return;
 	}
 
-	// Everything else has one option: where it is.
+	// A squadmate: the nearest free tile beside them, reachable ones preferred, then (when that tile
+	// is out of reach) the ground toward them. Your own entry stays your own tile, below.
+	if (Category == CAT_SQUAD && Unit != none
+		&& !class'X2AccessTileReader'.static.SameTile(Sel.Tile, UnitState.TileLocation))
+	{
+		M.Key = Sel.Key;
+		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, true, bStandable, Unit);
+		M.Label = Sel.Label;
+		M.Detail = "";
+		M.Dist = 0;
+		M.bIsDestination = true;
+		GoOptions.AddItem(M);
+		if (bStandable == 0 || OutOfReach(Unit, M.Tile))
+			AppendObjectiveSpots(UnitState, Unit, Sel);
+		return;
+	}
+
+	// Everything else has one option: where it is, and when that is out of reach, the ground toward it.
 	M.Key = Sel.Key;
 	M.Tile = Sel.Tile;
 	M.Label = Sel.Label;
@@ -525,6 +546,51 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	M.Dist = 0;
 	M.bIsDestination = Sel.bIsDestination;
 	GoOptions.AddItem(M);
+	if (Unit != none)
+	{
+		// The tile a soldier could stand on at the entry (itself, or the nearest free one).
+		M.Tile = NearestStandable(UnitState, Sel.Tile, 1, false, bStandable);
+		if (bStandable == 0 || OutOfReach(Unit, M.Tile))
+			AppendObjectiveSpots(UnitState, Unit, Sel);
+	}
+}
+
+// True when the selected soldier cannot get to Tile this turn: the path cost is -1, beyond the
+// reachable-tiles cache (its ceiling is the dash), the same test ReachWords speaks as "Out of
+// range". Never true without a cache, so no answer is a guess.
+private function bool OutOfReach(XGUnit Unit, TTile Tile)
+{
+	if (Unit == none || Unit.m_kReachableTilesCache == none)
+		return false;
+	return Unit.m_kReachableTilesCache.GetPathCostToTile(Tile) < 0;
+}
+
+// Append the advisor's objective spots toward Sel's tile to GoOptions: the furthest spots this turn
+// that keep cover. Spots within 2 tiles of option 1 are skipped (the same rule the marker branch has).
+private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit, AccessMarker Sel)
+{
+	local array<TTile> Tiles;
+	local array<string> Labels, Details;
+	local AccessMarker M;
+	local string CapWords;
+	local int i;
+
+	if (GoOptions.Length == 0)
+		return;
+	class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
+		Labels, Details, CapWords);
+	for (i = 0; i < Tiles.Length; i++)
+	{
+		if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
+			continue;
+		M.Key = Sel.Key;
+		M.Tile = Tiles[i];
+		M.Label = Labels[i];
+		M.Detail = Details[i];
+		M.Dist = 0;
+		M.bIsDestination = false;
+		GoOptions.AddItem(M);
+	}
 }
 
 // The nearest tile, reachable ones first, the selected soldier could stand on AND interact with the
@@ -605,13 +671,14 @@ private function TTile NearestInteractSpot(XComGameState_Unit UnitState, XGUnit 
 
 // The nearest tile within Radius of Tile (same floor) the soldier could stand on, by the game's own
 // pair of tests the Positions candidates use. Tile itself when nothing qualifies; bSkipCenter leaves
-// the tile itself out of the search, for an enemy's own tile.
+// the tile itself out of the search, for an enemy's own tile. With Unit given, a tile the soldier
+// can reach this turn beats a nearer one it cannot.
 private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile, int Radius,
-	bool bSkipCenter, out int bFound)
+	bool bSkipCenter, out int bFound, optional XGUnit Unit)
 {
 	local XComWorldData WorldData;
 	local TTile T, Best;
-	local int DX, DY, AX, AY, D, BestD;
+	local int DX, DY, AX, AY, D, BestD, Cost;
 
 	Best = Tile;
 	bFound = 0;
@@ -638,6 +705,14 @@ private function TTile NearestStandable(XComGameState_Unit UnitState, TTile Tile
 			if (!WorldData.IsFloorTileAndValidDestination(T, UnitState)
 				|| !WorldData.CanUnitsEnterTile(T))
 				continue;
+			if (Unit != none && Unit.m_kReachableTilesCache != none)
+			{
+				Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(T);
+				if (Cost < 0)
+					D += 1000;
+				if (D >= BestD)
+					continue;
+			}
 			Best = T;
 			BestD = D;
 			bFound = 1;
@@ -746,19 +821,16 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 		// "move the squad to the fallback route" stage IS an evac zone — AddEvac had been
 		// reading it correctly all along and the answer simply never reached the player,
 		// while the objective anchor beside it could only say "Objective: object".
-		// Sharing is safe for the same reason AddLost's is: ONE entry, however big the zone.
+		// Sharing is safe because the zone is ONE entry, however big it is.
 		// The separate CAT_EVAC ring is GONE rather than kept beside this: it had no key of
 		// its own, it is empty on most missions, and the Lost comment's rule applies whole —
 		// a category empty on most missions costs a ring step on all of them.
 		AddEvac(Origin, Entries);
 		break;
 	case CAT_ENEMIES:
+		// The Lost ride the ENEMY ring rather than one of their own: they are enemies, listed one
+		// entry each exactly like an alien (IsRingEnemy admits eTeam_TheLost).
 		AddEnemies(Origin, Entries);
-		// The Lost ride the ENEMY ring rather than one of their own. They are enemies, so the
-		// enemy key is where a player looks for them, and a category that is empty on most
-		// missions costs a ring step on all of them. Sharing is only safe because AddLost
-		// contributes ONE entry — see there.
-		AddLost(Origin, Entries);
 		break;
 	case CAT_SQUAD:
 		AddSquad(Origin, Entries);
@@ -944,16 +1016,18 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 }
 
 // The enemy ring's membership, as ONE test so the squad brief's "enemies in view" can never count a
-// different set than the ring lists: a live alien the SQUAD can see (units are never fog-latched).
+// different set than the ring lists: a live alien or Lost unit the SQUAD can see (units are never
+// fog-latched).
 // The cosmetic refusal is the squad ring's phantom in its mirror image: a GREMLIN takes its owner's
 // team, so a mind-controlled or hacked Specialist would put a nameless drone in the ENEMY ring the
-// same way. The tile reader already refuses cosmetics here. The Lost ride the ring through AddLost
-// and are counted by IsVisibleHostile, not by this test.
+// same way. The tile reader already refuses cosmetics here.
 static function bool IsRingEnemy(XComGameState_Unit UnitState)
 {
 	local X2CharacterTemplate Template;
 
-	if (UnitState == none || UnitState.GetTeam() != eTeam_Alien || UnitState.IsDead())
+	if (UnitState == none || UnitState.IsDead())
+		return false;
+	if (UnitState.GetTeam() != eTeam_Alien && UnitState.GetTeam() != eTeam_TheLost)
 		return false;
 	Template = UnitState.GetMyTemplate();
 	if (Template != none && Template.bIsCosmetic)
@@ -961,18 +1035,11 @@ static function bool IsRingEnemy(XComGameState_Unit UnitState)
 	return class'X2TacticalVisibilityHelpers'.static.CanXComSquadSeeTarget(UnitState.ObjectID);
 }
 
-// A visible Lost unit: AddLost's inclusion, as one test. A Lost has a flag like any enemy.
-static function bool IsVisibleLost(XComGameState_Unit UnitState)
-{
-	return UnitState != none && UnitState.GetTeam() == eTeam_TheLost && !UnitState.IsDead()
-		&& class'X2TacticalVisibilityHelpers'.static.CanXComSquadSeeTarget(UnitState.ObjectID);
-}
-
-// Everything the enemy key's ring can list: the ring's aliens plus the Lost. The squad brief counts
-// with this, so "No enemies in view" can never sit beside a swarm the ring would name.
+// Everything the enemy key's ring can list. The squad brief and the advisor count with this, so
+// "No enemies in view" can never sit beside a unit the ring would name.
 static function bool IsVisibleHostile(XComGameState_Unit UnitState)
 {
-	return IsRingEnemy(UnitState) || IsVisibleLost(UnitState);
+	return IsRingEnemy(UnitState);
 }
 
 // "" when the selected soldier sees it themselves, which is the ordinary case and needs no words.
@@ -1006,7 +1073,7 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 	local X2CharacterTemplate Template;
 	local AccessMarker M;
 	local string StrTmp;
-	local int ActiveID;
+	local int ActiveID, DownedCount;
 
 	History = `XCOMHISTORY;
 	ActiveUnit = class'X2AccessTileReader'.static.ActiveUnitState();
@@ -1065,10 +1132,20 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 		// reshuffled on every soldier switch and the entry under the player moved (NS-082). History
 		// iterates in ObjectID order, which never changes, so the ring keeps one order for the whole
 		// mission. Dist is still set, for the spoken distance.
+		//
+		// A soldier bleeding out or unconscious sorts FIRST (NS-091), in the same ObjectID order
+		// among themselves: they are the ones that cannot walk to you and the turn is about them.
 		if (IndexOfKey(Entries, M.Key) == INDEX_NONE)
 		{
 			M.Dist = TileDistance(Origin, M.Tile);
-			Entries.AddItem(M);
+			if (UnitState.IsBleedingOut() || UnitState.IsUnconscious())
+			{
+				Entries.Insert(DownedCount, 1);
+				Entries[DownedCount] = M;
+				DownedCount++;
+			}
+			else
+				Entries.AddItem(M);
 		}
 	}
 }
@@ -1636,50 +1713,6 @@ private function AddCivilians(TTile Origin, out array<AccessMarker> Entries)
 
 		InsertByDistance(Origin, M, Entries);
 	}
-}
-
-// The Lost, as ONE entry however many there are. Contributed to CAT_ENEMIES, not a ring of its own.
-//
-// This is §5.1's summary-on-entry form and the reason is arithmetic: a swarm is 10-20 bodies with
-// one shared name, so a per-unit ring would be twenty identical lines and would bury the ADVENT pod
-// standing behind them. The count and the nearest one are the two facts a player acts on.
-private function AddLost(TTile Origin, out array<AccessMarker> Entries)
-{
-	local XComGameStateHistory History;
-	local XComGameState_Unit UnitState;
-	local AccessMarker M;
-	local TTile NearT;
-	local string NearName;
-	local int Count, NearDist, D;
-
-	History = `XCOMHISTORY;
-
-	foreach History.IterateByClassType(class'XComGameState_Unit', UnitState)
-	{
-		if (!IsVisibleLost(UnitState))
-			continue;
-
-		D = TileDistance(Origin, UnitState.TileLocation);
-		if (Count == 0 || D < NearDist)
-		{
-			NearT = UnitState.TileLocation;
-			NearName = UnitState.GetName(eNameType_Full);
-			NearDist = D;
-		}
-		Count++;
-	}
-
-	if (Count == 0)
-		return;
-
-	// A lone one is named as the game names it; the swarm is the one word here that is ours.
-	M.Key = KEY_LOST_SWARM;
-	M.Tile = NearT;
-	M.bIsDestination = false;
-	M.Label = (Count == 1) ? NearName : class'X2AccessVocab'.default.LostSwarm;
-	M.Detail = (Count == 1) ? ""
-		: class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.CountVisible, Count);
-	InsertByDistance(Origin, M, Entries);
 }
 
 // Hazards, one entry per TYPE rather than per state object.

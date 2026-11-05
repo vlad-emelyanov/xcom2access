@@ -812,8 +812,6 @@ var localized string MarkedByAdvent;
 var localized string Marked;
 var localized string Used;
 var localized string CanBeCarried;
-var localized string LostSwarm;
-var localized string CountVisible;
 var localized string TilesAcross_One;
 var localized string TilesAcross_Few;
 var localized string TilesAcross_Many;
