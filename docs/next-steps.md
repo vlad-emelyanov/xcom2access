@@ -54,7 +54,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-086](#ns-086-out-of-ammo-and-fire-availability) | fixed-unverified | P2 | Out of ammo and fire availability |
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
-| [NS-059](#ns-059-reapers-shadow-targeting-on-a) | needs-pad | P2 | Reaper's Shadow targeting on A |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -887,11 +886,6 @@ first page only; every key a page names works (unproven: E/Q and F1-F8 while tar
 HUD layer and tutorial, E/Q dead in the tutorial, Escape/Enter in free aim, the Geoscape's R, Tab,
 Home, the Avenger's Escape, the multiline page). Shape-count for double spaces and English inside a
 Russian page. Delete the three legacy `NavHelpData` writes when those screens migrate.
-
-### NS-059 Reaper's Shadow targeting on A
-`needs-pad` · `P2` · targeting layer, `gamepad.cpp`
-
-Targeting hands A to the game; does a physical A confirm Reaper's Shadow targeting?
 
 ### NS-060 Physical pad on the DirectInput path
 `needs-pad` · `P2` · `gamepad.cpp` (`input-map.md`, the controller)
