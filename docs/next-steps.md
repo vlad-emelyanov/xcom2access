@@ -59,6 +59,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | open | P2 | Focus lands on the first section after a sub-screen returns |
+| [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | open | P2 | Pad X is dead on Covert Actions |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -531,10 +532,8 @@ tray attach after the flight); pad Y on the tray reads the pin tooltip (fixed an
 batch DD, `X2AccessGeoScanner.DescribePinTooltip`; region pins have no tooltip and read the row). Still unheard, controller mode then mouse mode:
 - Rumor INVESTIGATE (and any other held-title flight): no stray "Geoscape" after the arrival alert.
 - Covert actions: heard 2026-11-05 on the physical pad: RB to the CONFIRM ACTION node, A, A on the
-  confirm popup, then "Covert action started: Find the Skirmishers, TIME REMAINING: 8 Days". The game's
-  own X binding was pressed only before the slots were filled (no effect, as the game requires), so a
-  real X on a staffed action is still untried. A on another row while staffed says the staff and cost
-  slots were cleared (not tried).
+  confirm popup, then "Covert action started: Find the Skirmishers, TIME REMAINING: 8 Days". Pad X is
+  NS-096. A on another row while staffed says the staff and cost slots were cleared (not tried).
 - Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
 - Alerts: research report and notification alerts read clean on 2026-11-04 (no hex, no icon tokens); a recycled cache index is still unseen.
 - A line break inside game text is a phrase boundary, not a bare space.
@@ -551,6 +550,18 @@ replacing a soldier or swapping a weapon in the loadout, the return lands on the
 needed again to reach the soldier list. Wanted: coming back from a picker or loadout opened FROM a node
 restores focus to that node (the navigator already parks and resumes focus for the tactical HUD:
 "parked focus" / "resumed parked focus").
+
+### NS-096 Pad X is dead on Covert Actions
+`open` · `P2` · `gamepad.cpp` (Menu layer X), covert actions recipe (`recipe_strategy.cpp`, `game_ui_strategy.h` :312)
+
+User test 2026-11-05 (physical pad, Save 27, both slots filled): X did nothing, from the operations list
+and from the slot list. Cause, from the code: in the Menu layer X is mapped to Backspace and the real X
+is HIDDEN from the engine on purpose (an unclaimed X on the settings screen would save and exit), so
+the game's `FXS_BUTTON_X` -> `OnLaunchClicked` (`UICovertActions.uc:1087`) never runs, and nothing on
+this screen claims Backspace (log: "Gamepad: X -> vk 0x08 (no claim)"). The game's own hint advertises
+X for CONFIRM ACTION. Fix shape: a Backspace claim on the covert recipe that hands the screen
+`FXS_BUTTON_X`, as the save screen's delete and the voice preview already do. Wider: 58 vanilla
+`UI*.uc` classes answer `FXS_BUTTON_X`; audit which of them lose it the same way.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
