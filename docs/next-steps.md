@@ -35,6 +35,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
+| [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-005](#ns-005-ability-and-promotion-descriptions) | fixed-unverified | P2 | Ability and promotion descriptions |
@@ -134,7 +135,9 @@ move one action and still overwatch. Wanted: LT+X steps only options reachable i
 the soldier keeps an action), LT+B only DASH options (today LT+B steps all of them, mixed). Each set
 keeps its own order and "N of M"; an empty set says so ("No one-move spot ...") rather than falling back
 silently. Conflict: LT+X is today Ctrl+X, the objectives readout (`input-map.md`, the controller
-table), so that needs a new chord. Keyboard: a matching key beside the apostrophe; help pages follow.
+table), so that moves. L3 (Show Character Details) and R3 (Call Skyranger) are the game's in every
+layer, but LT+L3 and LT+R3 are unused and an LT chord hides its button; the user suggested a stick
+click, so LT+L3 is the proposal for the objectives readout. Keyboard: a matching key beside the apostrophe; help pages follow.
 
 ### NS-099 Loot recovery screen reads only its title
 `open` · `P1` · loot recipe, `X2AccessLootReader.DescribeLoot` (`surfaces/tactical.md`, loot receipt; NS-021)
@@ -150,8 +153,8 @@ names what was picked up (each item, with counts), and the items are reachable a
 User playtest 2026-11-05: "flanked" is crucial and gets buried in the middle of long lines. Wanted: a
 distinct sound cue whenever a line reports a flanked state, from the one shared flank test
 (`surfaces/tactical.md`, "One flank test"): the soldier switch, the move preview and its warning, the
-cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decide with the user whether the
-word stays in the text or the sound replaces it. Add it to the tone glossary (NS-094).
+cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decided by the user 2026-11-05: the tone
+REPLACES the word "flanked" ("Seen by N, flanked" keeps "Seen by N"). Add it to the tone glossary (NS-094).
 
 ### NS-101 Drop the "checked N of M reachable tiles" clause
 `open` · `P1` · `X2AccessObjectScanner` / `X2AccessPositionAdvisor.uc` (go-there first step)
@@ -159,6 +162,24 @@ word stays in the text or the sound replaces it. Add it to the tone glossary (NS
 User playtest 2026-11-05: the first go-there step says e.g. "Shot on ADVENT Officer, Low Cover, ...,
 checked 106 of 533 reachable tiles, 2 tiles west, 1 of 5". The clause is not useful to the player;
 remove it from speech (keep it in the log if a developer wants it). Its vocab entries go if unused.
+
+### NS-102 Speech normalisation: full rank names and capitalised words
+`open` · `P1` · speech path (`src/tts.cpp` / `src/narrator.cpp`, or the producers), `X2AccessHelper`, `X2AccessVocab`, `localization.md`
+
+User request 2026-11-05. Screen readers mangle two things the game prints:
+1. **Short ranks.** "Rk.", "Sq.", "Cpl.", "Sgt.", "Lt.", "Capt.", "Maj.", "Col." (and the Psi and
+   faction ranks) are read as letters or guessed words ("Sq" as "square"). Speak the FULL rank name
+   ("Rookie", "Squaddie", ...). Source the full names from the game's own localisation (the full rank
+   strings beside the short ones, per class), never an English table, so Russian works too; key the
+   substitution by rank and class, not by matching English text.
+2. **All-caps words.** Text such as "+ ADD SOLDIER" on the covert slot is spelled letter by letter by
+   some readers. Send it in sentence case ("Add soldier"): the first letter stays capital, the rest
+   goes lower case. Keep real acronyms (XCOM, ADVENT, HP, the game's ability acronyms) and numbers
+   intact; Cyrillic capitals the same way.
+Design question first: one normalisation pass on the way to the reader (every surface at once, and a
+place for later rules) versus fixing each producer. The pass must not touch a text-entry echo
+(`text_input.cpp`) and must keep the `AppendPhrase` terminator rules (`graph-kernel.md`). Shape-count
+the speech ring after it lands for leftover short ranks and all-caps words.
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
