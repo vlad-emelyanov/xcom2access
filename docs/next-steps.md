@@ -63,6 +63,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-110](#ns-110-squad-select-pad-buttons-do-the-games-job) | fixed-unverified | P2 | Squad select pad buttons do the game's job |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
@@ -634,6 +635,18 @@ every UIAlert recipe; a player who only arrows down never hears them. Say if the
 landing, or if the lines should say "LB for buttons". Wider: 58 vanilla `UI*.uc` classes answer
 `FXS_BUTTON_X`; the audit is NS-097.
 
+### NS-110 Squad select pad buttons do the game's job
+`fixed-unverified` · `P2` · `recipe_strategy.cpp` (`SquadSelectPadButton`), `menu_navigator.cpp` (`squadPad` claims), `surfaces/strategy.md`
+
+Controller mode, squad select, any node: X = launch (or next squad), Y = Build Items, LT = Manage
+Equipment, RT = Boost Soldier, each the game's own `FXS_*` code through `OnUnrealCommand`. Hear: X with
+an empty squad says the launch label, "disabled" and the game's reason (and the game's refusal sound);
+with a full squad X launches; Y opens Build Items (after the engineering objective); LT opens the
+Manage Equipment menu; RT opens the boost soldier list (Recovery Chamber only). Try each from a card
+control and from the actions stop. Unproven: whether the triggers act on the release phase we send
+(the bumpers needed press); if LT / RT do nothing, send them on press. Keyboard and mouse mode
+unchanged. Moved: pad Y no longer re-reads the soldier.
+
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
 
@@ -999,7 +1012,9 @@ the game, so any game meaning a screen gave them is lost unless that screen forw
 first measured case). Keep today's mapping as the default; customise per screen where the game's own
 scheme is better.
 
-1. **Audit.** For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
+Built: issue 1 of the audit (squad select X, Y, LT, RT) is NS-110.
+
+1. **Audit.** (Audit: docs/controller-menu-audit.md.) For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
    answers (SrcOrig, War of the Chosen SDK; 58 `UI*.uc` classes answer `FXS_BUTTON_X` alone) and what
    its nav-help bar advertises (`AddLeftHelp` / `AddRightHelp` / `AddSelectNavHelp`: the game's own
    promise to the player), against what our Menu layer does with that button there. Output: a table per
