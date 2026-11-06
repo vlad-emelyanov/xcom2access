@@ -895,6 +895,9 @@ var localized string HelpSndWallEast;
 var localized string HelpSndWallWest;
 var localized string HelpSndFlanked;
 
+// Destroyed cover (NS-023)
+var localized string CoverDestroyed;
+
 // Round 18 (batch GC): build mode closed, and a line break typed into a multiline text box.
 var localized string BuildModeLeft;
 var localized string TextInputNewLine;
