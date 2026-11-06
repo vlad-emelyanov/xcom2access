@@ -464,6 +464,9 @@ units that lost a cover edge or height, and that the player sees, are named in o
 within a tile of damage in a frame that lists destroyed actors (world data is not in history). Enemy count: the two
 counts were different questions (squad brief: every hostile the squad sees; readout: what this soldier sees, the strip),
 so each now says which: "3 enemies in squad view" and "2 enemies in sight of this soldier".
+Heard 2026-11-06 (round 22, pad, Campaign 11 Turn 2): the enemy-count wording. Selecting a soldier says "2 enemies in
+sight of this soldier"; I and LT+LB say "5 enemies in squad view. Ready: ...". STILL UNHEARD: the cover line (the
+enemies were 16-17 tiles away, concealed squad; Plasma Grenades exist on Márquez in Campaign 3 Mission 37's squad).
 Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
 is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
 DestroyedActors is filled in the saved frame (replay).
@@ -613,15 +616,11 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
 in a card's loadout returns to the card left ("Rookie, Thomas ... 2 of 4, Edit"; the line comes ~2 s
-after the B). FIXED-UNVERIFIED (round 22, batch KA): a soldier picked into an EMPTY slot (picker, A) returns to card 1 on its
-"Soldier bonds" control ("resumed parked focus ... squad/card/0/6/-1") although the park was
-"squad/card/1"; the empty slot's node key (`squad/card/1`, Referenced) does not exist once the card is
-filled (its nodes are `squad/card/1/<button>/<util>`), so the resume falls to the game's own focus. Same
-landing after REMOVE on a card (no park logged; the game re-focuses card 1). Fix: the resume now hands
-the parked key to Reconcile as a suggested move, which falls back to the first node under the key
-("squad/card/1" -> "squad/card/1/..") or the nearest existing ancestor; exact matches unchanged
-(GraphTests SuggestedMoveFallsBackToKeyFamily). REMOVE logs no park, so it is not covered; recheck
-live. Mouse mode unheard.
+after the B). Heard 2026-11-06 (round 22, pad, Campaign 3 Mission 37, Rebel Jester): a soldier picked into an EMPTY slot returns
+to that slot's card ("Colonel, Márquez, 'Hawkeye', ... 1 of 6, Edit, button"; log "resumed parked focus ...
+squad/card/0/1/-1"), no longer the Soldier bonds control. STILL OPEN: REMOVE on a card lands on the mission
+bar's "Difficulty: Very Difficult, 4 of 4", the game's own re-focus (no park is logged). Decide whether Remove
+should land on the emptied slot ("Select soldier, 1 of 6"). Mouse mode unheard.
 
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
@@ -774,7 +773,9 @@ to-do strip. The Staffing category says one line, "engineer available", only whi
 exists, and never counts; the icons are one per unstaffed engineer regardless. So the resource stop now
 ends with "Unstaffed engineers, N" (and the R hotkey line ends with it), read from `CurrentEngineers` while
 the icon list is drawn (`ReadResourceStrip`). The research progress bar is done (NS-109,
-`X2AccessFacilityReader` kind=research). Hear: any room with a free engineer, Tab or R to the resources.
+`X2AccessFacilityReader` kind=research). Round 22 (Save 27, Campaign 3 Mission 37 saves): R said "Intel 177, Elerium 16, Alloys 35, Sci 3, Eng 1" on the
+research commodity list with no unstaffed engineer, and was silent in the Research and Resistance Ring rooms (the
+strip is not showing there); the suffix itself is UNHEARD. Hear: a room that shows the strip, with a free engineer.
 
 ### NS-111 Confirmation popups land on their buttons
 `fixed-unverified` · `P2` · popup recipe (`BuildPopup`), `skyranger arrives` recipe (`recipe_strategy.cpp`), `surfaces/strategy.md`
@@ -786,10 +787,13 @@ bond, Chosen, UFO and sitrep popups) and the Skyranger-arrived prompt. Not lande
 Continue/Dismiss fallback pair, `UIProgressDialogue`, a popup whose text came back empty (the no-text
 line stays the landing), the dark events board, the bond confirm screen (a structured screen of soldiers
 and benefits, still reading first) and the mission blade (a briefing; Enter on a label already points at
-its buttons). `UIDialogueBox` already landed on its buttons with the question as context. Hear it:
-covert confirm ("Confirm covert action, <text>, Begin action, button, 1 of 2", then A starts it); a
-research report or other one-button alert (text then the button, once); Up and LB/RB still reach the lines
-(a line reads alone, no repeat of the text); the Skyranger arrival; mouse mode.
+its buttons). `UIDialogueBox` already landed on its buttons with the question as context. Heard 2026-11-06 (round 22, pad, Save 27): covert confirm X opens "Confirm covert action. Templars. Void psions.
+Find the Templars. Reward: Faction Hero. Katerina Thanos. Jia Li Pan, Begin action, button, 1 of 2"; LB reads
+"Confirm covert action" alone, Down reads the lines one by one ("Templars", "Void psions"), RB returns to the
+button, B backs out without starting. One-button alerts (new item, proving ground project): text once, then
+"Accept, button". No alert landed on a dangerous button. Note the Research report screen (UIResearchReport, not a
+BuildPopup) still opens on its text line ("Plated armor") with Continue one Tab away, and A on the text moved to
+Continue before a second A dismissed it. Unheard: the Skyranger arrival, mouse mode.
 
 ### NS-109 Small strategy fixes from the NS-088 reports
 `fixed-unverified` · `P3` · `recipe_avenger.cpp` (room status stop), `recipe_strategy.cpp` (new-staff alerts), `X2AccessFacilityReader`
