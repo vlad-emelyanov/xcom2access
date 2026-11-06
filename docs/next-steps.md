@@ -55,7 +55,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
-| [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | fixed-unverified | P2 | Pad X is dead on Covert Actions |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
@@ -65,6 +64,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
+| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | open | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -84,7 +84,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
-| [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
@@ -98,7 +97,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-088](#ns-088-small-strategy-reports-from-journey-14) | open | P3 | Small strategy reports from journey 14 |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
@@ -180,8 +178,9 @@ promotion available, Sergeant Grenadier"; ring audit finds no `Rk.|Sq.|Cpl.|Sgt.
 Heard 2026-11-06 (round 18): load list "5/8/2035 - 3:11 AM, 11/6/2026 - 12:35 AM" and "4:56 PM" keep
 capitals; covert slot "+ Add soldier"; bonds "Emma Van Damme, button, Rookie, High (7.3)", personnel
 "Corporal Specialist"; the run's ring audit (321 lines) has no double space, no `[A-Z]{3,}` run, no short rank.
-- Not heard: squad select, after action, XCOM as "X-Com" (no line named it), text-entry echo of typed
-  capitals, Loot recovery, and the Russian pass (user 2026-11-05).
+Heard 2026-11-06 (round 23): squad select ("Corporal, Pan, Specialist", "Sergeant, Thanos, 'Juggernaut', Grenadier"), "X-Com" ("Chosen knowledge of X-Com operations", "X-Com archives"),
+the text-entry echo of a typed capital (Shift+A says "A"), the bond roster ("Corporal Specialist", "Squaddie Skirmisher").
+- Not heard: after action, Loot recovery, and the Russian pass (user 2026-11-05).
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -588,26 +587,19 @@ ending "Your Turn", "3 enemies in view", then exactly ONE soldier line (no doubl
 
 ## Strategy and Geoscape
 
-### NS-083 GOps WARNING row launches with no line
-`fixed-unverified` · `P3` · mission blade recipe
-
-Journey 2026-11-04: A on the GOps card's WARNING row went to squad select with no line first.
-
-Built (round 14, DN): the Chosen and retaliation warning rows add "A presses, <launch label>" in
-controller mode. Hear it on a GOps card with a warning.
-
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
 
-Heard 2026-11-04 in controller mode: landing ("Avenger arrived" leads, no stray "Geoscape" on the
-tray attach after the flight); pad Y on the tray reads the pin tooltip (fixed and heard in round 13
-batch DD, `X2AccessGeoScanner.DescribePinTooltip`; region pins have no tooltip and read the row). Heard
-2026-11-05 in controller mode: rumor INVESTIGATE flight ("Avenger departing for LANDMARK: NORTH AMERICA",
-"Avenger arrived", then the tray row, no stray "Geoscape"); the covert launch on the physical pad (RB to
-CONFIRM ACTION, A, A, "Covert action started: ..."; pad X is NS-096); A on another covert row while
-staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mode then mouse mode:
+Heard 2026-11-04 to 2026-11-06 in controller mode: landing ("Avenger arrived" leads, no stray "Geoscape"); pad Y on
+the tray reads the pin tooltip ("The Resistance has detected activity of interest here..."; region pins read the
+row); the tray leads with the kind ("Scan site, ...", "Mission, ...", "Mission locked! ..."); rumor INVESTIGATE flight;
+covert launch; A on another covert row ("selected, Staff and cost slots cleared"); a scan interrupted by picking
+another site ("Avenger departing for Western U.S." after the dialog's Accept, 2026-11-06 round 23). Still unheard,
+controller mode then mouse mode:
 - Covert actions and the rumor flight in mouse mode.
-- Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback).
+- Chosen knowledge warning: ACCEPT closes it (calls `OnPopupButton`, Enter as fallback). The Chosen Retribution alert
+  (not the warning) was heard 2026-11-06: opens on its title with ten text rows and NO button node ("Chosen
+  retribution, 1 of 10" ... "Lightbutcher, 10 of 10"); A closed it.
 - Alerts: research report and notification alerts read clean on 2026-11-04 (no hex, no icon tokens); a recycled cache index is still unseen.
 - A line break inside game text is a phrase boundary, not a bare space.
 
@@ -615,40 +607,24 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 `fixed-unverified` · `P2` · `menu_navigator.cpp` (`SpeakStateAfterChange`, `ParkFocus`), `recipe_strategy.cpp` (squad cards), `surfaces/strategy.md`
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
-in a card's loadout returns to the card left ("Rookie, Thomas ... 2 of 4, Edit"; the line comes ~2 s
-after the B). Heard 2026-11-06 (round 22, pad, Campaign 3 Mission 37, Rebel Jester): a soldier picked into an EMPTY slot returns
-to that slot's card ("Colonel, Márquez, 'Hawkeye', ... 1 of 6, Edit, button"; log "resumed parked focus ...
-squad/card/0/1/-1"), no longer the Soldier bonds control. STILL OPEN: REMOVE on a card lands on the mission
-bar's "Difficulty: Very Difficult, 4 of 4", the game's own re-focus (no park is logged). Decide whether Remove
-should land on the emptied slot ("Select soldier, 1 of 6"). Mouse mode unheard.
-
-### NS-096 Pad X is dead on Covert Actions
-`fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
-
-Pad X is CONFIRM ACTION from any node of the screen (controller mode only), and pad Y on a slot that
-offers EDIT edits the loadout. Heard on the virtual pad 2026-11-06 (rounds 18-19, Save 27): X from the ops
-list and from a slot with a required slot empty says "Confirm action, unavailable" and nothing after (the
-stray "selected" is fixed, `gSecondarySelfSpoke`); X with the required slots filled opens the popup
-"Confirm covert action", A, "Covert action started: ..."; Y on a filled slot opens the loadout, B returns to
-it. The confirm popup used to open on its first TEXT row with the buttons on a stop only LB/RB reached; the
-lead chose the buttons as the landing for every such popup (NS-111). Wider: 58 vanilla `UI*.uc` classes
-answer `FXS_BUTTON_X`; the audit is NS-097.
-
+in a card's loadout returns to the card left; a soldier picked into an EMPTY slot returns to that slot's card (round 22).
+Round 23 (pad, Save 27, GOps "Operation Blood Shield"): A on REMOVE of the second card lands on the NEIGHBOUR card's
+control, "Rookie, Giordano, 6 of 6 health, 100% will, 2 of 5, Soldier bonds, button", never the emptied slot; the slot
+then reads "Select soldier, 3 of 5" one stop on. STILL OPEN: decide whether Remove should land on the emptied slot.
+Mouse mode unheard.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
 
-GOps, Switch Research, Resistance Orders and "Assigned: X" are verified. Heard 2026-11-05 (controller,
-Save 27): covert rows read reward and duration ("(NEW) Gather Supplies, button, REWARD: 75 Supplies,
-DURATION: 5 Days, 4 of 4"); paying a cost ("Paid: 25 Supplies", "Refunded: 25 Supplies"), adding through
-the picker ("Assigned: Sgt. Katerina Thanos") and clearing ("Removed from the action: <name>", the user's
-pad run). Still unheard: the covert report's Down from the faction line reaches the results cards; Y on
-squad select re-reads the soldier. Mouse mode: all of round 10.
+GOps, Switch Research, Resistance Orders, "Assigned: X", covert rows, costs paid and refunded and clearing are
+verified. Still unheard: the covert report's Down from the faction line reaches the results cards (none pending in
+Save 27). Y on squad select is Build Items (NS-110), so "Y re-reads the soldier" is no longer a check. Mouse mode:
+all of round 10.
 
 ### NS-032 Round 8 strategy residual
 `fixed-unverified` · `P2` · popup and alert recipes, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 8 batch X")
 
-Hacking is NS-008. Still unheard: Soldier Compatibility and SITREP intro alerts close on A and Enter;
+Still unheard: Soldier Compatibility and SITREP intro alerts close on A and Enter;
 After Action, promotion cinematic card and photobooth speak a title once, no doubled screen name;
 Resistance Faction Located reads its orders and covert actions; buying a promotion ability makes the
 row say learned; the GOps blade offers IGNORE and a SITREP does not repeat its name; research rows
@@ -658,19 +634,16 @@ mode: all of these but the pad wording.
 ### NS-033 Geoscape clock, kinds and locks in mouse mode
 `fixed-unverified` · `P2` · `X2AccessGeoScanner.DescribeClock`, tray recipe (`surfaces/strategy.md`, the geoscape tray and "The clock")
 
-Pad scan on the parked site is verified. Heard in mouse mode 2026-11-05: the tray leads with the
-kind ("Scan site, Avenger here, LANDMARK: NORTH AMERICA, button, Engineer: 5 Days Remaining, 4 of
-4"), Tab reaches "SCAN SITE, button", Space speaks "Scanning at LANDMARK: NORTH AMERICA" (log
-"clock: scanning 1"). The run stopped there: the game window kept minimizing itself, so keys stopped
-landing. Still owed, mouse mode first:
-1. `m_strMission` and `MISSION LOCKED!` kinds in the tray and ring.
-2. "scanning" on the parked site while it scans; a locked site the game's locked word.
-3. Space stops ("Scan stopped"); picking another site while
-   scanning gives one line "Avenger departing for <dest>"; the log's clock baseline reads 60 at rest
-   and 43200 scanning; a refused Space speaks NO SCAN AVAILABLE once.
-4. Tab to the actions stop: "Scan Site" / "Stop Time", Enter starts and stops, `m_strScanDisabled`
-   where not allowed.
-5. Interruption dialog: Down and Up reach the second button.
+Pad half heard 2026-11-06 (controller, Save 27): the tray leads with the kind ("Scan site, Eastern U.S. button,
+Making contact: 7 Days Remaining", "Mission, Guerrilla ops, button, Guerrilla ops: New Mexico", "Mission, Advent blacksite,
+button, Western U.S.", "Mission locked! Alien facility, button, East Asia"); the parked site reads "Scan site, Avenger
+here, scanning, Eastern U.S. ..." while it scans; picking another site mid-scan raises the dialog (Down and Up reach
+Cancel and Accept) and Accept speaks "Avenger departing for Western U.S."; A on a locked mission opens its blade
+("Mission locked! We must make contact..."). Still owed, mouse mode:
+1. Space stops ("Scan stopped"); the log's clock baseline reads 60 at rest and 43200 scanning; a refused Space speaks
+   NO SCAN AVAILABLE once.
+2. Tab to the actions stop: "Scan Site" / "Stop Time", Enter starts and stops, `m_strScanDisabled` where not allowed.
+3. The kinds and the interruption dialog by keyboard.
 
 ### NS-034 UFO and covert action ring entries
 `open` · `P3` · `X2AccessGeoScanner` (audit item 16)
@@ -681,12 +654,16 @@ category needs mod-owned nouns and a parity decision on naming a covert action t
 ### NS-035 Dark Events board residual
 `fixed-unverified` · `P2` · dark events recipe, `X2AccessDarkEventReader` (`surfaces/strategy.md`, dark events board)
 
-Card reading on the pad is verified. Heard 2026-11-05 (controller, Save 27): three cards spoken against
+Card reading on the pad is verified. FAILED 2026-11-06 (round 23, controller, Save 27): on the board with a hidden
+card, pad X said nothing and revealed nothing (log "Gamepad: X -> vk 0x08 (no claim)", the board does not act on
+Backspace) and pad Y logged "Y -> vk 0x20 (claimed)" and said nothing, with the board unchanged (the game's own Y is
+`FlipScreenMode`, `Show Active Dark Events`). Both are the Menu layer hiding X and Y from the game (NS-097). Heard in the
+same run: the intro text rows, "New Alien Facility Construction, Imminent, (Estimated)", "Next Retaliation Strike, 4 Weeks,
+(Estimated)", A on a card's Reveal button focus. Heard 2026-11-05 (controller, Save 27): three cards spoken against
 three drawn (screenshot); the hidden card reads "Hidden Event, 20 Intel", never its name; A on that card's
 REVEAL (Down from the card) revealed it (`OnRevealClicked`, Stiletto Rounds on screen); A on Show Active
 Dark Events flips both ways; B closes the board. Found: after the reveal focus jumped to the High Alert
-card and nothing named what was revealed (NS-103, fixed in NS-107). Still owed: X reveals the first affordable (pad X is
-Backspace in the Menu layer, see NS-096 / NS-097); Y in keyboard mode reaching `FlipScreenMode`; what a
+card and nothing named what was revealed (NS-103, fixed in NS-107). Still owed: Y in keyboard mode reaching `FlipScreenMode`; what a
 physical Escape does; in the report chain Continue lands on Resistance Orders; mouse mode. Unverified: `m_strReveal`, `m_strUnlockButton`,
 `m_strShowActiveButton` are populated on the instance; `DifferenceInDays` over
 `STRATEGYRULES.GameTime` works from the companion.
@@ -743,9 +720,13 @@ Main paths heard; these branches are not. (Heard 2026-11-05 on the pad: after ac
   one: "STAFF ASSIGNED", "RESISTANCE RING", name, bonus, sentence, in screen order), the
   covert confirmation and Retribution after the positional-operand fix, the `UpdateFacilityList`
   deferral; grep `not an Update*/Set* push` and `skipped structural batch`.
-- Doom meter: leaving and returning with doom pending gives one ordinary edge; the fortress
+- Doom meter ("Avatar project, 10 out of 12" heard 2026-11-06): leaving and returning with doom pending gives one ordinary edge; the fortress
   title-as-message fold ("up 1, 6 out of 12"); a facility entry reads region, difficulty and doom
   without a font tag.
+- Not reached 2026-11-06 (Save 27 has one GOps, no Shadow Chamber, no sitrep, no faction met, no second Chosen): GOps with
+  2+ missions, Resistance Orders, the Chosen summary outcomes. `LT+L3` on the Geoscape tray opened the Chosen database
+  after speaking the last tray row ("New Arctic, contact available ... 7 of 7"); the objectives readout (World) was not
+  reached.
 
 ### NS-038 Mission blade punts
 `fixed-unverified` · `P3` · `X2AccessMissionReader`, mission blade recipe (`AddIntelOptionsStop`), `game_ui_popup.cpp`
@@ -758,6 +739,9 @@ the screen's own labels and `GetAvailableIntel` / `GetTotalIntelCost`. The compa
 lines or totals (stale after one press). The Launch button stays in the buttons stop.
 Verify: a Golden Path mission with intel options (unknown which save has one; a late-campaign Forge/Shadow
 Chamber blade), toggle a row with Enter and with the pad A, confirm the total on screen, launch.
+
+Round 23: not reachable in Save 27 (the Advent Blacksite blade, the only Golden Path mission, has no intel stop: "Reward, 125
+Supplies", "Warlock ...", "Warning, Controls region, A presses, Launch mission").
 
 Tail, open: the sitrep panel's mouse-only info button has no node (low value: each sitrep is read inline).
 
@@ -775,15 +759,6 @@ status vocabulary and a room-readout hook. The bond half is already the bonds sc
 labelled aid ("Soldiers present: <name>, bond available / has a trait"); an aid may state only what the
 icons draw, so it must not list soldiers with no icon.
 
-Done in batch JA (NS-039, fixed-unverified, hear it): `UIAvengerHUD.StaffIcons` is NOT a duplicate of the
-to-do strip. The Staffing category says one line, "engineer available", only while an empty engineer slot
-exists, and never counts; the icons are one per unstaffed engineer regardless. So the resource stop now
-ends with "Unstaffed engineers, N" (and the R hotkey line ends with it), read from `CurrentEngineers` while
-the icon list is drawn (`ReadResourceStrip`). The research progress bar is done (NS-109,
-`X2AccessFacilityReader` kind=research). Round 22 (Save 27, Campaign 3 Mission 37 saves): R said "Intel 177, Elerium 16, Alloys 35, Sci 3, Eng 1" on the
-research commodity list with no unstaffed engineer, and was silent in the Research and Resistance Ring rooms (the
-strip is not showing there); the suffix itself is UNHEARD. Hear: a room that shows the strip, with a free engineer.
-
 ### NS-111 Confirmation popups land on their buttons
 `fixed-unverified` · `P2` · popup recipe (`BuildPopup`), `skyranger arrives` recipe (`recipe_strategy.cpp`), `surfaces/strategy.md`
 
@@ -800,7 +775,8 @@ Find the Templars. Reward: Faction Hero. Katerina Thanos. Jia Li Pan, Begin acti
 button, B backs out without starting. One-button alerts (new item, proving ground project): text once, then
 "Accept, button". No alert landed on a dangerous button. Note the Research report screen (UIResearchReport, not a
 BuildPopup) still opens on its text line ("Plated armor") with Continue one Tab away, and A on the text moved to
-Continue before a second A dismissed it. Unheard: the Skyranger arrival, mouse mode.
+Continue before a second A dismissed it. Round 23: the Chosen Retribution alert opens on its title and has no button node (A closes it); the resource cache and rumor alerts landed on their first button
+("Ok, button, 1 of 2", "Investigate, button, 1 of 2"; Right reaches the second). Unheard: the Skyranger arrival, mouse mode.
 
 ### NS-109 Small strategy fixes from the NS-088 reports
 `fixed-unverified` · `P3` · `recipe_avenger.cpp` (room status stop), `recipe_strategy.cpp` (new-staff alerts), `X2AccessFacilityReader`
@@ -808,17 +784,6 @@ Continue before a second A dismissed it. Unheard: the Skyranger arrival, mouse m
 Heard 2026-11-06 (round 19, controller): after choosing The Lost Autopsy the lab room reads "Current
 research, The Lost Autopsy, 2 Days, 2 of 5" (and "No active research" before). Unheard: the new-staff alert
 as one line (no crew arrival appeared; a Gatecrasher new game or any recruit hits it). Mouse mode.
-
-### NS-088 Small strategy reports from journey 14
-`open` · `P3` · alert and research recipes
-
-- A on the last row of a rumor alert flies the Avenger with no line first. Probed live 2026-11-06 (round 21,
-  controller, Campaign 9 Geoscape autosave, Disabled Truck rumor after a Landmark scan): A on the LAST row
-  ("Supplies, 7 of 7") DID speak "Avenger departing for Disabled truck: North america", log
-  `GeoScanner: clock: departing` 0.2 s after the popup detached. Not reproduced. Open: the INVESTIGATE
-  button path was not compared in the same run (it spoke the same line on 2026-11-05); the first report
-  may predate the departure fixes, or depended on the Avenger already flying. Close the item if the
-  user does not hear it again.
 
 ### NS-103 Small strategy reports from the 2026-11-05 verification
 `open` · `P3` · geoscape tray
@@ -843,14 +808,25 @@ Alien Machinery. row 2, column 2. Clear Alien Machinery..." and B "Build mode cl
 weapon upgrade A "Select upgrade, Advanced Stock, button, Missed Shots Do Damage, x1" (slot to picker);
 bonds: a soldier switch (LT+RB) speaks "Rookie Mathis Jacobs" and the first row once, ranks once and in
 full; a locked room reads "Alien Machinery. row 3, column 1. Locked" with no brackets. Still unheard:
-- Pad X on Dark Events (reveal first affordable): check where it lands.
-- Memorial: heard 2026-11-06 (round 19, controller): the epitaph action reads "Add epitaph, button, 1 of 3" (RB from the stats). Still unheard: it saving through X. The action used to read "ADD EPITAPH" while there is none (the card shows it as X; the
-  virtual pad X and Backspace reached nothing, so it needs the physical pad), and bare Enter in a
-  multiline box echoes "New line" (`TextInputNewLine`, `text_input.cpp`; do not save an epitaph). RUS
-  line unverified by rule.
-- Engineer staff slot: the picker's rows are one list under "choose who to assign" with "N of M" on each
-  row. A on an empty slot in the Resistance Ring spoke "choose who to assign, Empty, button" and opened no
-  list (no engineer free); needs a free engineer. Nothing says what A on EMPTY does.
+- Pad X on Dark Events: FAILED, see NS-035.
+- Memorial: heard 2026-11-06 (rounds 19 and 23, controller): the epitaph action reads "Add epitaph, button, 1 of 3", the box says "Soldier epitaph, edit box",
+  bare Enter echoes "New line", Ctrl+Enter saves and the action then reads "Change epitaph, button, 1 of 3". Still unheard: it saving through pad X (the
+  virtual pad X is Backspace with no claim; needs the physical pad). RUS line unverified by rule.
+- Engineer staff slot (round 23, Resistance Ring, one engineer): A on the filled slot speaks "choose who to assign, Empty, button" and A on that row unstaffs
+  (the room re-reads "Open: Engineer required, Decreases Covert Action Duration. button, 1 of 4"; the room node then reads "engineer slots free: 1"); A on the open slot
+  speaks "choose who to assign, Mike Martin, Available, button". A one-row list says no "N of M"; still unheard with 2+ engineers.
+
+### NS-112 Sentence-casing flattens proper nouns on the Geoscape and the voice picker
+`open` · `P3` · speech normaliser, `X2AccessGeoScanner`, the voice picker
+
+Found 2026-11-06 (round 23, controller, ring audit of 666 lines): the Geoscape tray and flight lines read the game's
+ALL CAPS labels and sentence-case them, which lowercases every proper noun after the first word: "Avenger departing for
+New mexico", "Avenger arrived at New mexico", "Resource cache: North america", "Scan site, Reaper HQ: New mexico", while
+the mission blade says "New Mexico" in the same run. Also "Uk English 1, button, Preview: X" in the voice picker (a locale
+name the game stores as "UK English"). A trailing abbreviation point also swallows the separator: "Eastern U.S. button,
+Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10" (AppendPhrase treats the period as a
+terminator; the GOps tray row reads "Guerrilla ops: New Mexico" correctly). Decide: keep the game's mixed-case region
+names (read them from the region state, not the label) and exempt "U.S." from the terminator set.
 
 ## Avenger and Armory
 
@@ -875,13 +851,13 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 Heard 2026-11-04 on the pad: "Photo 7 of 7, 1 of 6", the six nodes, A on NEXT wraps ("Photo 1 of 7"),
 DELETE raises "DELETE PHOTO?" with YES first and B cancels, B leaves. The recipe's mapping matches the
 game's hints (A open, X favorite, Y delete, LB previous, RB next). Still open:
-- Pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them; the NEXT and
-  PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims.
+- Pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
+  PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims. Round 23: LB / RB (Tab, claimed) and X (Backspace, "no claim") all said nothing on "Photo 7 of 7".
 - OPEN, FAVORITE and a confirmed delete (of the last photo especially); keyboard.
 ### NS-042 Staffing built facilities and the upgrade screen
 `fixed-unverified` · `P2` · `X2AccessStaffSlots`, room recipe (`surfaces/avenger.md`, "Inside a room", "Facility upgrades")
 
-Heard 2026-11-05 (Resistance Ring, controller): the engineer slot's picker is an in-place dropdown (A on
+Round 23 (Save 27, no Power Relay or GTS built, so those parts are not reachable): the Ring's UPGRADE opens "Upgrade Resistance Ring, Choose upgrade" with one row "Digital Network, button"; no `MISSING DISPLAY INFO` in the ring. Heard 2026-11-05 (Resistance Ring, controller): the engineer slot's picker is an in-place dropdown (A on
 the filled slot lists "EMPTY", A unstaffs; A on the empty slot lists "Mike Martin, AVAILABLE", A assigns
 and raises STAFF ASSIGNED), the slot re-reads without leaving; UPGRADE opens `UIChooseUpgrade` whose
 details read "100 Supplies", "POWER: -2", upkeep and description; no `MISSING DISPLAY INFO` in the log.
@@ -892,15 +868,14 @@ dialog → `UIChooseClass`; a filled slot raises the stop-training confirmation.
 greyed, COMPLETED only when installed, signed power. A debris room still clears. Grep the ring for
 `MISSING DISPLAY INFO` (a staff slot kind the words never covered).
 
-Round 14 verifier D: pad LB / RB do nothing on photo review although the screen hints name them (Tab
-in the Menu layer; LT+RB sends F14 with no claim); the NEXT / PREVIOUS nodes do the same job.
 
 ### NS-043 Avenger HUD and ant farm residual
 `fixed-unverified` · `P3` · Avenger HUD recipe, `avenger.cpp`, resource strip, `recipe_avenger.cpp` (`surfaces/avenger.md`)
 
 - Avenger HUD (heard 2026-11-05 on the pad: the ENGINEERING shortcut opens the room, the promotion
   to-do opens the promotion, the date node reads "February 28, 2035, 3:00 PM", one event and no expand
-  button): the expand button WITH 2+ events; the to-do strip refreshes after visiting a room.
+  button): the to-do strip refreshes after visiting a room. Heard 2026-11-06: with 2+ events the queue reads "Expand event queue, button, 4 of 4" and A says
+"Shrink event queue"; the strip reads "Unstaffed engineers, 10 of 10" and a value "Contacts, 3/3, critical".
 - Resource strip (log `9 resource(s)` on the ant farm heard 2026-11-05): per-screen subsets (Power Generator power
   only, `UIChooseResearch` five, no supplies); some value reads `critical` in a run; silent before
   `T0_M4_ReturnToAvenger` and in flight.
@@ -919,7 +894,9 @@ button, ...", the slot reads "current slots") and B backs out, but A does not mo
 speak (NS-103, fixed in NS-107); the pattern picker lands on the current pattern ("None, 1 of 23") and B reverts;
 recruit rows read "name, country" and the details stop the bio; pad X (Backspace) previews a voice
 without closing `UICustomize_Voice`; roster rows read name and nickname with no rank and no trailing
-separator; `_PromotionHero` keeps a locked rank's ability names unspoken. Still owed:
+separator; `_PromotionHero` keeps a locked rank's ability names unspoken. Heard 2026-11-06 (round 23): the Voice picker ("Voice, American English 10, button, Preview: X, 10 of 56", "Uk English 1 ... 11 of 56", B returns
+to "Voice, button, 7 of 8"); promotion rows for a Grenadier ("Sergeant, button, promotion available, Demolition, available, Suppression, available, 3 of 7"); the colour
+grid ("Main Armor Color, colour, button, 1, 2 of 7", then "colour, button, 10, 4 of 7": a number and a column, NO hue, so a blind player cannot tell chips apart); the weapon picker had one upgrade only. Still owed:
 - Weapon upgrades: arrowing a picker of 2+ upgrades re-reads stats and description with no `Accessed
   None`. The colour row's `UIColorSelector` has no reader.
 - PCS picker: a red row says "cannot equip"; the card ends in the right stat line; Enter on an
@@ -935,16 +912,15 @@ separator; `_PromotionHero` keeps a locked rank's ability names unspoken. Still 
   checkboxes toggle; TIME ADDED reads unavailable. Grep `0x` and `'  '`; hues must not collapse.
 - Promotion screens: `_PromotionHero` (buy with AP, the refusal when short; our layer is the only
   keyboard route) and `_PromotionPsiOp`.
-- Rank out of the name column: the bond roster.
 
 ### NS-045 Chosen dossier and bond screens
 `fixed-unverified` · `P3` · `X2AccessChosenReader`, `X2AccessBondReader` (`chosen-bond-recon.md` §8)
 
 Heard 2026-11-05 (controller): bonds from the armory, Left/Right cycle soldiers (each switch speaks
 twice, NS-103, fixed in NS-107) and A on a no-bond row switches soldier; from after action (`bSquadOnly`) the soldier
-node is plain text; the cohesion column reads "LOW (4.7), 23 percent". Still owed: dossier, Enter on
-the second Chosen's tab re-reads for that Chosen (`CurrentChosenIndex` discriminator); CREATE BOND +
-Enter reaches the confirm (no eligible pair in Campaign 8). `UIChosenEncountered` / `UISoldierCaptured` offer one button, no `<XGParam`. Cohesion
+node is plain text; the cohesion column reads "LOW (4.7), 23 percent". Heard 2026-11-06 (Save 27): the cohesion column does not collapse ("Very high (8.7), 100 percent", "Very low (2.3), 0 percent"), ranks in the roster. Still owed: dossier, Enter on
+the second Chosen's tab re-reads for that Chosen (`CurrentChosenIndex` discriminator; Save 27 knows one Chosen, the other tabs read "Unknown chosen, tab, unavailable"); CREATE BOND +
+Enter reaches the confirm (Save 27's Thanos and Pan sit at 100% yet the screen shows "No bondmate" and no Create bond cell, A switches soldier). `UIChosenEncountered` / `UISoldierCaptured` offer one button, no `<XGParam`. Cohesion
 column must not collapse. The confirm's Cancel empties Training Center bond slots (vanilla); try
 Escape there once.
 
@@ -964,7 +940,7 @@ On a win and a loss: result, difficulty, date, Avatar progress, five stat pages,
 world data exists, Back, Continue, credits. Memorial heard 2026-11-05 (controller): the card (identity,
 last day of service, missions, kills, the stats column with "LOST TO, Warlock", the epitaph); Ctrl+Enter
 saves the epitaph while bare Enter inserts a line (it speaks an empty line, NS-103, fixed in NS-107); single-line save
-naming. Still owed: add to the character pool; the crash report's two
+naming; add to the character pool ("Added to character pool. This soldier has been added to your character pool.", 2026-11-06). Still owed: the crash report's two
 fields.
 
 ## Shell and menus
@@ -1070,7 +1046,8 @@ Built and heard: issue 1 of the audit (squad select X, Y, LT, RT; round 21).
 ### NS-058 Context help on question mark
 `fixed-unverified` · `P2` · `help_pages.cpp` (`input-map.md`, context help)
 
-Pad help is verified. Keyboard: walk every context (text entry, hacking, free aim, targeting, HUD
+Pad help is verified. Heard 2026-11-06 (controller mode, keyboard `?`): the Avenger page in pad words (a second `?` repeats the one page), the Geoscape
+"Globe." page (pad words, tail "Press left trigger plus Back again for more."), the menu page. Keyboard: walk every context (text entry, hacking, free aim, targeting, HUD
 layer, world, tutorial, Geoscape, Avenger grid, menus, an unread screen saying "No navigation help
 available.") and press `?`; paging within 8 s and the "Press question mark for more." tail on the
 first page only; every key a page names works (unproven: E/Q and F1-F8 while targeting, Ctrl+X on the
