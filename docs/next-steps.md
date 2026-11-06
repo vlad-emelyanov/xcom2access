@@ -604,12 +604,15 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
 in a card's loadout returns to the card left ("Rookie, Thomas ... 2 of 4, Edit"; the line comes ~2 s
-after the B). STILL WRONG: a soldier picked into an EMPTY slot (picker, A) returns to card 1 on its
+after the B). FIXED-UNVERIFIED (round 22, batch KA): a soldier picked into an EMPTY slot (picker, A) returns to card 1 on its
 "Soldier bonds" control ("resumed parked focus ... squad/card/0/6/-1") although the park was
 "squad/card/1"; the empty slot's node key (`squad/card/1`, Referenced) does not exist once the card is
 filled (its nodes are `squad/card/1/<button>/<util>`), so the resume falls to the game's own focus. Same
-landing after REMOVE on a card (no park logged; the game re-focuses card 1). Fix idea: on a resume whose
-key is gone, prefer the first node whose key starts with the parked card prefix. Mouse mode unheard.
+landing after REMOVE on a card (no park logged; the game re-focuses card 1). Fix: the resume now hands
+the parked key to Reconcile as a suggested move, which falls back to the first node under the key
+("squad/card/1" -> "squad/card/1/..") or the nearest existing ancestor; exact matches unchanged
+(GraphTests SuggestedMoveFallsBackToKeyFamily). REMOVE logs no park, so it is not covered; recheck
+live. Mouse mode unheard.
 
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`

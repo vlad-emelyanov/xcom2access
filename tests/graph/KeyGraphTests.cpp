@@ -288,6 +288,23 @@ TEST(SuggestedMoveIsHonoredAndConsumed)
     CHECK_FALSE(state.NextSuggestedMove.IsValid());
 }
 
+TEST(SuggestedMoveFallsBackToKeyFamily)
+{
+    // Parked on an empty card's "card/1"; the card is now filled with "card/1/0" nodes.
+    GraphState state;
+    KeyGraph g = Menu(state, {"card/0/0", "card/1/0", "card/1/1"});
+    state.NextSuggestedMove = Id("card/1");
+    CHECK(g.Rerender());
+    CHECK_EQ(Id("card/1/0"), state.CurKey);
+
+    // Parked inside a card that emptied: lands on the ancestor.
+    GraphState s2;
+    KeyGraph g2 = Menu(s2, {"card/0/0", "card/1"});
+    s2.NextSuggestedMove = Id("card/1/0/-1");
+    CHECK(g2.Rerender());
+    CHECK_EQ(Id("card/1"), s2.CurKey);
+}
+
 TEST(ComputeOrderCoversAllStops)
 {
     GraphState state;
