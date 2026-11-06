@@ -84,9 +84,19 @@ std::string Utf8(const std::wstring& text)
     return out;
 }
 
+// A line break in a MULTILINE box (Enter there inserts one; a single-line box cannot hold one).
+// Spoken as a word: the raw character is whitespace a reader drops, which left a bare Enter in the
+// epitaph box as an empty line. The echo stays verbatim for everything else.
+bool IsLineBreak(wchar_t ch)
+{
+    return gMultiLine && (ch == 0x0A || ch == 0x0D);
+}
+
 // One character, as a screen reader should hear it.
 std::string SpeakableChar(wchar_t ch)
 {
+    if (IsLineBreak(ch))
+        return Vocab::TextInputNewLine;
     if (const char* name = Vocab::PunctuationName(ch))
         return name;
     return Utf8(std::wstring(1, ch));
@@ -95,6 +105,12 @@ std::string SpeakableChar(wchar_t ch)
 // A run: one character gets its spoken name, several are spoken as the text they are.
 std::string SpeakableRun(const std::wstring& run)
 {
+    // A pure line-break run: one Enter, or the CR LF pair a platform may insert for it.
+    bool onlyBreaks = !run.empty();
+    for (wchar_t ch : run)
+        onlyBreaks = onlyBreaks && IsLineBreak(ch);
+    if (onlyBreaks && run.size() <= 2)
+        return Vocab::TextInputNewLine;
     return run.size() == 1 ? SpeakableChar(run[0]) : Utf8(run);
 }
 

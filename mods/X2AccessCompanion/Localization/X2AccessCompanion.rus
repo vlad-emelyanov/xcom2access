@@ -773,3 +773,6 @@ EngineVolume=" Громкость"
 HackCancelled="Взлом отменен"
 
 StartupActive="X2 Access работает."
+
+BuildModeLeft="Режим строительства закрыт"
+TextInputNewLine="Новая строка"

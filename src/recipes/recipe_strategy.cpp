@@ -1539,9 +1539,27 @@ std::unique_ptr<GraphRender> BuildWeaponUpgrade()
                     GameUI::SelectWeaponUpgradeRow(GameUI::ReadWeaponUpgrade(gScreen),
                         GameUI::WeaponUpgradeList::Slots, index);
                 }};
+                // The game's own OnItemClicked → ChangeActiveList moves ITS navigator into the
+                // picker at once, but our cursor still stands on the slot node (it survives the
+                // rebuild as the mirror row), so nothing was spoken and only RB reached the
+                // picker. When the picker is up after the press, suggest the row the game
+                // selected: the rerender takes it, and the landing speaks the picker's title
+                // (SELECT UPGRADE) with that row. A refused press (a disabled slot) leaves the
+                // picker closed and nothing is suggested.
                 vt.OnActivate = [index]() {
                     GameUI::ActivateWeaponUpgradeRow(GameUI::ReadWeaponUpgrade(gScreen),
                         GameUI::WeaponUpgradeList::Slots, index);
+                    const GameUI::WeaponUpgradeView after = GameUI::ReadWeaponUpgrade(gScreen);
+                    if (!after.upgradesActive)
+                        return;
+                    int landOn = -1;
+                    for (const GameUI::WeaponUpgradeRow& row : after.upgrades) {
+                        if (landOn < 0 || row.index == after.upgradesSelected)
+                            landOn = row.index;
+                    }
+                    gState.NextSuggestedMove = ControlId::Structural(landOn >= 0
+                            ? "wupgrade/upgrade/" + std::to_string(landOn)
+                            : std::string("wupgrade/upgrades/empty"));
                 };
                 if (!start.IsValid() && index == view.slotsSelected)
                     start = id;
@@ -2797,8 +2815,16 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
                 vt.Announcements.back().Kind = AnnouncementKinds::Label;
                 // Read gScreen at activation: the handler runs from the input drain, a frame or
                 // more after this render. The handler checks affordability itself.
-                vt.OnActivate = [idx = atoi(index.c_str())]() {
-                    GameUI::RevealDarkEvent(gScreen, idx);
+                // The reveal flips this card to its open face under a NEW id, so the pressed
+                // node vanishes and the kernel would park focus on whatever came before the
+                // card (the High Alert card above it). Suggest the card's own open face: the
+                // rerender after the action honours it, and the landing then speaks the card
+                // the game just turned over. A refused reveal (cannot afford) changes nothing,
+                // the suggestion names a node that does not exist, and the kernel drops it.
+                const std::string openFace = key + "card/" + index + "/open/face";
+                vt.OnActivate = [idx = atoi(index.c_str()), openFace]() {
+                    if (GameUI::RevealDarkEvent(gScreen, idx))
+                        gState.NextSuggestedMove = ControlId::Structural(openFace);
                 };
                 b.AddItem(ControlId::Structural(key + base + "reveal"), std::move(vt));
                 added++;
@@ -5465,10 +5491,11 @@ std::unique_ptr<GraphRender> BuildBondScreen()
         if (canCycle) {
             // NextSoldier()/PrevSoldier() through the companion — the game's own CycleToSoldier,
             // which also re-points every armory screen underneath at the new soldier.
+            // NO StateText, on purpose: the armory family's cycle watch (avenger.cpp,
+            // PollSoldierCycle) is the ONE place a soldier switch is spoken, whichever input made
+            // it, and the bond screen is on its list. A StateText here said the new soldier a
+            // second time in different words (rank and name, then the watch's line).
             vt.OnAdjust = [](int sign, bool) { CallBondVerb("CycleSoldier", sign > 0 ? 1 : -1); };
-            vt.StateText = []() {
-                return BondSoldierLine(FetchBondWords(GameUI::ReadBondScreen(gScreen)));
-            };
         }
         b.AddItem(ControlId::Structural("bonds/soldier"), std::move(vt));
     }

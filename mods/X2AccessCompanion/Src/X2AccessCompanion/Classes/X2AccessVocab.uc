@@ -871,6 +871,10 @@ var localized string NoDashSpotFor;
 // name does not override the key (tried 2026-09-17, heard unchanged), so the word is ours.
 var localized string ChosenADGeneratorName;
 
+// Round 18 (batch GC): build mode closed, and a line break typed into a multiline text box.
+var localized string BuildModeLeft;
+var localized string TextInputNewLine;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

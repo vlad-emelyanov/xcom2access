@@ -70,7 +70,7 @@ function DescribeMemorial()
 	local UIBarMemorial_Details Screen;
 	local XComGameState_Unit Unit;
 	local X2SoldierClassTemplate SoldierClass;
-	local string Rec;
+	local string Rec, EpitaphLabel;
 	local int i, Days;
 
 	NativeResult = "";
@@ -129,7 +129,13 @@ function DescribeMemorial()
 	}
 	Rec = "kind=button";
 	class'X2AccessWire'.static.AddField(Rec, "action", "epitaph");
-	class'X2AccessWire'.static.AddField(Rec, "label", Screen.m_strEpitaphButton);
+	// The label the screen itself shows for this verb: the button (mouse) is always CHANGE
+	// EPITAPH, but the controller's nav help (UpdateNavHelp) says ADD EPITAPH while the soldier has
+	// none. The mouse button does not exist in controller mode, so that branch is the only one.
+	EpitaphLabel = Screen.m_strEpitaphButton;
+	if (`ISCONTROLLERACTIVE && Screen.GetEpitaphText() == "")
+		EpitaphLabel = Screen.m_strAddEpitaph;
+	class'X2AccessWire'.static.AddField(Rec, "label", EpitaphLabel);
 	class'X2AccessWire'.static.AddRecord(NativeResult, Rec);
 	Rec = "kind=button";
 	class'X2AccessWire'.static.AddField(Rec, "action", "pool");

@@ -776,3 +776,7 @@ EngineVolume=" Volume"
 HackCancelled="Hack cancelled"
 
 StartupActive="X2 Access active."
+
+; Round 18 (batch GC): spoken when build mode closes; the entry word is the game's own UIBuildFacilities title. TextInputNewLine is a line break in a multiline box.
+BuildModeLeft="Build mode closed"
+TextInputNewLine="New line"

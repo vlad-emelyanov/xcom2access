@@ -37,6 +37,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | fixed-unverified | P1 | Pad Targets stop aims at the wrong head |
+| [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -702,7 +703,7 @@ Card reading on the pad is verified. Heard 2026-11-05 (controller, Save 27): thr
 three drawn (screenshot); the hidden card reads "Hidden Event, 20 Intel", never its name; A on that card's
 REVEAL (Down from the card) revealed it (`OnRevealClicked`, Stiletto Rounds on screen); A on Show Active
 Dark Events flips both ways; B closes the board. Found: after the reveal focus jumped to the High Alert
-card and nothing named what was revealed (NS-103). Still owed: X reveals the first affordable (pad X is
+card and nothing named what was revealed (NS-103, fixed in NS-107). Still owed: X reveals the first affordable (pad X is
 Backspace in the Menu layer, see NS-096 / NS-097); Y in keyboard mode reaching `FlipScreenMode`; what a
 physical Escape does; in the report chain Continue lands on Resistance Orders; mouse mode. Unverified: `m_strReveal`, `m_strUnlockButton`,
 `m_strShowActiveButton` are populated on the instance; `DifferenceInDays` over
@@ -782,25 +783,48 @@ label it as one).
   last-row path itself was not retried.)
 
 ### NS-103 Small strategy reports from the 2026-11-05 verification
-`open` · `P3` · dark events recipe, ant farm, weapon upgrade and bond recipes, `text_input.cpp`, staff slots
+`open` · `P3` · geoscape tray
 
-Found by the lead driving the pad (controller mode), none traced yet:
-- Dark Events: after A on a hidden card's REVEAL, focus jumps to the High Alert card and nothing names
-  what was revealed; a sighted player sees the card flip. Speak the revealed card, focus on it.
-- Build mode (A on an EMPTY grid slot, or the grid's own X) enters with no line, and B leaves with no
-  line; the first room move then says "BUILD FACILITY". The game draws the build overlay at once.
-- Weapon upgrades: A on a slot opens SELECT UPGRADE but focus stays on the slot and nothing is spoken;
-  the picker is reached only by RB.
-- Bonds (armory): each Left/Right soldier switch speaks twice ("Rookie, Rk. Elsa Vargas" then
-  "Rk. Elsa Vargas").
-- Memorial: the button reads "CHANGE EPITAPH" while the screen says ADD EPITAPH (no epitaph yet).
-  Bare Enter in the multiline epitaph box speaks an empty line; say the line break.
-- Engineer staff slot: A opens the game's in-place dropdown and only its first row is spoken
-  ("EMPTY, button"); a player is not told a list opened or that A on EMPTY unstaffs.
+Found by the lead driving the pad (controller mode). Seven of the eight reports are fixed and moved to
+NS-107; one stays open:
 - Geoscape tray (mouse mode, early campaign): three rows read identically, "RESISTANCE HQ, button,
-  Faction not yet met, 1 of 4" to "3 of 4". Name the region or the faction so they differ.
-- Avenger grid: "Alien Machinery. row 2, column 3. [LOCKED]" speaks the game's brackets; the
-  ordinary all-caps rule (NS-102) should cover the word, and the brackets should go.
+  Faction not yet met, 1 of 4" to "3 of 4". NOT CHANGED, on purpose: the three rows are the unmet
+  faction slots (Reaper, Skirmisher, Templar, in that tray order), and naming the faction or its
+  haven's region would tell a blind player what the game withholds from a sighted one. The game draws
+  three identical grey Faction_unknown icons with no tooltip, and an unmet haven's map pin is not
+  shown either (`XComGameState_Haven.ShouldBeVisible` is `IsResistanceFactionMet`). The rows already
+  differ by their "N of 4" stamp. Needs a decision: leave as parity, or approve a non-leaking
+  ordinal ("Faction 2 of 3").
+
+### NS-107 Small strategy fixes from the NS-103 reports
+`fixed-unverified` · `P3` · `recipe_strategy.cpp` (dark events, weapon upgrades, bonds), `avenger.cpp` (build mode), `recipe_avenger.cpp` (staff picker), `text_input.cpp`, `X2AccessEndGameReader`, `X2AccessAvengerReader`
+
+Each from the 2026-11-05 controller run, traced offline from the recipe and the screen's SrcOrig, none
+heard yet. Verifier steps (Save 27, Campaign 4):
+- Dark Events: A on a hidden card's REVEAL now suggests the card's own open face as the next focus
+  (`BuildAdventOperations`), so the landing speaks the revealed card's title, status and summary instead
+  of parking on the High Alert card. Both input modes (the reveal goes through `OnRevealClicked`).
+  Pad X (reveal first affordable) is the screen's own and is not covered: check where it lands.
+- Build mode: `avenger.cpp` OnTick says the game's own UIBuildFacilities title (`BuildFacilitiesTitle`)
+  when the overlay goes up (A on an empty slot, the grid's X, Engineering's button) and the vocab line
+  "Build mode closed" (`BuildModeLeft`) when it goes down with the grid still there. Debounced two polls;
+  `AvengerGate.buildOnStack` is true under a dialog too.
+  Building a facility ends build mode, so expect the closed line after the construction message.
+- Weapon upgrades: A on a slot now suggests the picker's selected row (or the empty-picker line) so
+  focus moves in and the landing speaks "SELECT UPGRADE" with that row, instead of only RB reaching it.
+- Bonds: the soldier spinner lost its `StateText`; the armory cycle watch (`PollSoldierCycle`) is the one
+  place a switch is spoken. Check one line per Left/Right. The armory hub and the loadout spinners were
+  not touched and may show the same double line: listen there too.
+- Memorial: the epitaph action reads "ADD EPITAPH" (`m_strAddEpitaph`) while there is none, in controller
+  mode only, as the screen's nav help does; mouse mode keeps the button's CHANGE EPITAPH (that button
+  always shows `m_strEpitaphButton`). Bare Enter in a multiline text box now echoes "New line"
+  (`TextInputNewLine`, `text_input.cpp`), verbatim for everything else; the RUS line is unverified by
+  rule.
+- Engineer staff slot: the picker's rows (shared by the built room and the debris room) are one list
+  under the "choose who to assign" context with "N of M" on each row. Nothing says what A on EMPTY
+  does: the game draws no such text, so none is spoken.
+- Avenger grid: `DescribeCondition` strips the square brackets from the game's locked and under
+  construction tags; the word stays `m_strLocked`.
 
 ## Avenger and Armory
 
@@ -815,7 +839,7 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
    section per press on armory, research, options and room screens. Unheard: mouse mode.
 2. Heard 2026-11-05 (new Gatecrasher-era campaign): A on an EMPTY slot and the grid's own X both open
    build mode, and A there opens "BUILD FACILITY, CHOOSE FACILITY" with the rows (build mode itself
-   enters and leaves silently, NS-103). Unheard: recruit with too few supplies (only the game's dialog
+   enters and leaves silently, NS-103, fixed in NS-107). Unheard: recruit with too few supplies (only the game's dialog
    speaks).
 3. Promotion class row for a Psi Operative (first earned ability or the locked placeholder).
 
@@ -866,7 +890,7 @@ in the Menu layer; LT+RB sends F14 with no claim); the NEXT / PREVIOUS nodes do 
 
 Heard 2026-11-05 (controller, Save 27): the upgrade picker opens ("SELECT UPGRADE, Advanced Stock,
 button, ...", the slot reads "current slots") and B backs out, but A does not move focus into it or
-speak (NS-103); the pattern picker lands on the current pattern ("None, 1 of 23") and B reverts;
+speak (NS-103, fixed in NS-107); the pattern picker lands on the current pattern ("None, 1 of 23") and B reverts;
 recruit rows read "name, country" and the details stop the bio; pad X (Backspace) previews a voice
 without closing `UICustomize_Voice`; roster rows read name and nickname with no rank and no trailing
 separator; `_PromotionHero` keeps a locked rank's ability names unspoken. Still owed:
@@ -891,7 +915,7 @@ separator; `_PromotionHero` keeps a locked rank's ability names unspoken. Still 
 `fixed-unverified` · `P3` · `X2AccessChosenReader`, `X2AccessBondReader` (`chosen-bond-recon.md` §8)
 
 Heard 2026-11-05 (controller): bonds from the armory, Left/Right cycle soldiers (each switch speaks
-twice, NS-103) and A on a no-bond row switches soldier; from after action (`bSquadOnly`) the soldier
+twice, NS-103, fixed in NS-107) and A on a no-bond row switches soldier; from after action (`bSquadOnly`) the soldier
 node is plain text; the cohesion column reads "LOW (4.7), 23 percent". Still owed: dossier, Enter on
 the second Chosen's tab re-reads for that Chosen (`CurrentChosenIndex` discriminator); CREATE BOND +
 Enter reaches the confirm (no eligible pair in Campaign 8). `UIChosenEncountered` / `UISoldierCaptured` offer one button, no `<XGParam`. Cohesion
@@ -913,7 +937,7 @@ sells and stays on a row; Escape closes both screens.
 On a win and a loss: result, difficulty, date, Avatar progress, five stat pages, both columns when
 world data exists, Back, Continue, credits. Memorial heard 2026-11-05 (controller): the card (identity,
 last day of service, missions, kills, the stats column with "LOST TO, Warlock", the epitaph); Ctrl+Enter
-saves the epitaph while bare Enter inserts a line (it speaks an empty line, NS-103); single-line save
+saves the epitaph while bare Enter inserts a line (it speaks an empty line, NS-103, fixed in NS-107); single-line save
 naming. Still owed: add to the character pool; the crash report's two
 fields.
 

@@ -34,6 +34,12 @@ AvengerGate ReadAvengerGate()
         char name[64];
         if (!ObjClassNameAnsiRaw(screens[i], name, sizeof(name)))
             continue;
+        // Build mode is ON while UIBuildFacilities is anywhere above the grid, even with a
+        // dialog or the choose-facility screen over it (buildMode below is the narrower
+        // "does not block" test and goes false under them). The loop stops at the grid, so
+        // this can only see the overlay that sits over it.
+        if (strcmp(name, "UIBuildFacilities") == 0)
+            gate.buildOnStack = true;
         // ⛔ Tolerant, and that is what brings this gate's two halves BACK into agreement. The
         // script half (X2AccessAvengerReader.GetGrid) casts with `UIFacilityGrid(Current)`, which
         // UnrealScript makes tolerant of subclasses for free — so an override here would have had
