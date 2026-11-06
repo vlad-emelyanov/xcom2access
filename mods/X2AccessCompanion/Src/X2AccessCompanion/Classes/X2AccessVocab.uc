@@ -887,6 +887,8 @@ var localized string NoOneMoveSpot;
 var localized string NoDashSpot;
 var localized string NoOneMoveSpotFor;
 var localized string NoDashSpotFor;
+// LT+B with no dash spot but a one-move one: said ahead of that one-move spot.
+var localized string NoDashSpotOneMove;
 // Batch GB: a dash spot counts the enemies in sight (a dash leaves no action to shoot), and the
 // controller first press on a free-aim ability names the press still owed.
 var localized string PosInSight_One;

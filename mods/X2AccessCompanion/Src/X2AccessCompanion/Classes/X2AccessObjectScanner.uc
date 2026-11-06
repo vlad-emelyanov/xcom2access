@@ -345,7 +345,7 @@ function GoThere(int Delta, int MoveSet)
 	local XComGameState_BattleData BattleData;
 	local string SelName;
 	local int Idx, HistoryIndex, MissionID, Count, Cat, Key, i, Cur, OptIdx;
-	local bool bFresh;
+	local bool bFresh, bDashFallback, bRefusal;
 
 	NativeResult = "";
 	bGoReady = false;
@@ -438,6 +438,27 @@ function GoThere(int Delta, int MoveSet)
 		if (InMoveSet(GoOptions[i], MoveSet))
 			Count++;
 	}
+	// An empty dash set with a one-move set behind it (a crate every spot of which is within one move):
+	// a bare "No dash spot" read as unreachable. Speak the one-move set's spot, as LT+X would, behind
+	// words that say why. An enemy's no-shot-spot refusal stays the more precise answer.
+	if (Count == 0 && MoveSet == 2)
+	{
+		bRefusal = false;
+		for (i = 0; i < GoOptions.Length; i++)
+		{
+			if (GoOptions[i].MoveSet == -2)
+				bRefusal = true;
+			else if (InMoveSet(GoOptions[i], 1))
+				Count++;
+		}
+		if (Count > 0 && !bRefusal)
+		{
+			MoveSet = 1;
+			bDashFallback = true;
+		}
+		else
+			Count = 0;
+	}
 	if (Count == 0)
 	{
 		// Same as the empty ring above: cancel what the previous spot queued.
@@ -491,6 +512,8 @@ function GoThere(int Delta, int MoveSet)
 	SelZ = GoOptions[OptIdx].Tile.Z;
 	bGoReady = true;
 	NativeResult = FormatMarker(GoOptions[OptIdx], Origin, Cur + 1, Count, CAT_POSITIONS);
+	if (bDashFallback)
+		NativeResult = class'X2AccessVocab'.default.NoDashSpotOneMove $ "." @ NativeResult;
 	// A flanked spot's tone replaces its word; every other spot cancels a tone still queued.
 	class'X2AccessCoverCues'.static.Play(GoOptions[OptIdx].CoverFlags);
 }
@@ -619,9 +642,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		M.Key = Sel.Key;
 		// An interactive object has tiles the GAME lets a soldier act on it from; the nearest standable
 		// tile by distance is often not one of them (a crate offers its action on one side only).
-		M.Tile = NearestInteractSpot(UnitState, Unit, Sel.Key, Sel.Tile, bStandable);
-		if (bStandable == 0)
-			M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
+		M.Tile = GoDestination(UnitState, Unit, Sel.Key, Sel.Tile, bStandable);
 		M.Label = Sel.Label;
 		M.Detail = "";
 		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: nowhere to stand, so in neither move set
@@ -681,6 +702,21 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	}
 }
 
+// Where a soldier stands to use a marker or an object: a tile the GAME lets it act on the object from
+// (a crate offers its action on one side only), else the nearest standable tile. bStandable is 0 when
+// there is nowhere to stand. The one place the go-there list and the marker line both ask, so a marker
+// and its go-there spots never disagree.
+private function TTile GoDestination(XComGameState_Unit UnitState, XGUnit Unit, int ObjKey, TTile Tile,
+	out int bStandable)
+{
+	local TTile Dest;
+
+	Dest = NearestInteractSpot(UnitState, Unit, ObjKey, Tile, bStandable);
+	if (bStandable == 0)
+		Dest = NearestStandable(UnitState, Tile, 2, false, bStandable);
+	return Dest;
+}
+
 // True when the selected soldier cannot get to Tile this turn: the path cost is -1, beyond the
 // reachable-tiles cache (its ceiling is the dash), the same test ReachWords speaks as "Out of
 // range". Never true without a cache, so no answer is a guess.
@@ -735,12 +771,14 @@ private function TTile NearestInteractSpot(XComGameState_Unit UnitState, XGUnit 
 	local array<XComInteractPoint> Points;
 	local TTile T, Best;
 	local Vector Pos;
-	local int DX, DY, AX, AY, D, BestScore, Score, j, Cost, Radius;
+	local int DX, DY, AX, AY, D, BestScore, Score, j, Radius;
+	local float Cost, Mobility;
 	local bool bUsable;
 
 	Best = Tile;
 	bFound = 0;
 	Radius = 3;
+	Mobility = (Unit != none) ? Unit.GetMobility() : 0.0;
 	WorldData = `XWORLD;
 	if (UnitState == none || WorldData == none)
 		return Best;
@@ -769,7 +807,8 @@ private function TTile NearestInteractSpot(XComGameState_Unit UnitState, XGUnit 
 			Cost = -1;
 			if (Unit != none && Unit.m_kReachableTilesCache != none)
 				Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(T);
-			Score = D + ((Cost < 0) ? 1000 : 0);
+			// Out of reach last, a dash spot after any one-move spot, then the nearest.
+			Score = D + ((Cost < 0) ? 1000 : ((Cost > Mobility) ? 100 : 0));
 			if (Score >= BestScore)
 				continue;
 			Pos = WorldData.GetPositionFromTileCoordinates(T);
@@ -3107,11 +3146,39 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 				WorldData.GetPositionFromTileCoordinates(M.Tile), none, bFlankedOut));
 	}
 	if (M.bIsDestination)
-		AppendComma(Result, ReachWords(M.Tile));
+	{
+		if (Category == CAT_MARKERS || Category == CAT_INTERACT)
+			AppendComma(Result, MarkerReachWords(M));
+		else
+			AppendComma(Result, ReachWords(M.Tile));
+	}
 	if (Total > 1)
 		AppendComma(Result, class'X2AccessVocab'.static.Fill2(
 			class'X2AccessVocab'.default.PositionOf, Position, Total));
 	return Result;
+}
+
+// The reach word of a marker or an object, from where a soldier STANDS to use it (GoDestination), not
+// from its own tile: a crate occupies its tile and nobody can stand there, so asking the cache about it
+// read "Out of range" for a crate one move away. A marker on a standable tile comes out as that tile,
+// today's answer. A marker and its go-there spots never disagree. One lookup per scanner step.
+private function string MarkerReachWords(AccessMarker M)
+{
+	local XComGameState_Unit UnitState;
+	local XGUnit Unit;
+	local TTile Dest;
+	local int bStandable;
+
+	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+	if (UnitState == none)
+		return "";
+	Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
+	if (Unit == none || Unit.m_kReachableTilesCache == none)
+		return "";
+	Dest = GoDestination(UnitState, Unit, M.Key, M.Tile, bStandable);
+	if (bStandable == 0)
+		return ReachWords(M.Tile);
+	return ReachWords(Dest);
 }
 
 // Can the selected soldier get there this turn? Same source as the tile cursor's answer — the

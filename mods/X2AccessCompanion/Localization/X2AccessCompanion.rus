@@ -615,6 +615,7 @@ NoOneMoveSpot="Нет клетки в пределах одного движен
 NoDashSpot="Нет клетки для рывка"
 NoOneMoveSpotFor="Нет клетки в пределах одного движения: <XGParam:StrValue0/>"
 NoDashSpotFor="Нет клетки для рывка: <XGParam:StrValue0/>"
+NoDashSpotOneMove="Нет клетки для рывка, хватит одного движения"
 PosInSight_One="в поле зрения: <XGParam:IntValue0/>"
 PosInSight_Few="в поле зрения: <XGParam:IntValue0/>"
 PosInSight_Many="в поле зрения: <XGParam:IntValue0/>"

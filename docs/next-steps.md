@@ -60,6 +60,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
+| [NS-122](#ns-122-crate-markers-read-out-of-range) | fixed-unverified | P2 | Crate markers read out of range |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
@@ -567,6 +568,26 @@ objective. Objective: Plant X4". Built, still unheard:
 - Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
+
+### NS-122 Crate markers read out of range
+`fixed-unverified` · `P2` · `X2AccessObjectScanner.uc` (`MarkerReachWords`, `GoDestination`, `GoThere`), `X2AccessVocab.uc`
+
+Live 2026-11-06 (pad, supply-crate mission): the marker row said "Advent Supply Crate, 6 tiles
+south-west, Out of range" while LT+X on the same crate said "Move costs 1 action" and A walked there.
+Cause: the marker line asked the reachable-tiles cache about the crate's OWN tile, which it occupies and
+nobody can stand on. LT+B on a crate whose every spot is within one move said a bare "No dash spot for
+...", which after the wrong "Out of range" read as unreachable.
+
+Built 2026-11-06 (offline, unheard): the marker and object rows take their reach word from the tile a
+soldier stands on to use the object (the same `GoDestination` the go-there list uses), preferring a
+one-move spot over a nearer dash spot. LT+B with an empty dash set and a non-empty one-move set speaks
+"No dash spot, in one move" and then the first one-move spot as LT+X would, cursor on it so A walks there.
+
+To hear:
+- A crate one move away: its marker row ends "Move costs 1 action", not "Out of range".
+- LT+B on it: "No dash spot, in one move. Objective: ..., Move costs 1 action, 1 of N"; A walks there.
+- A crate genuinely beyond a dash still reads "Out of range"; a crate only a dash reaches reads "Dash".
+- A marker on an ordinary standable tile reads as before; LT+X is unchanged.
 
 ## Strategy and Geoscape
 
