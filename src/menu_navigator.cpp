@@ -163,6 +163,7 @@ const ControlType& AbilityType()
 // builder fills in as it goes. Everything else in the attach state below stays private to the
 // state machine, which is why it is declared in the anonymous namespace and not the header.
 void* gScreen = nullptr;
+bool gSecondarySelfSpoke = false;
 
 GraphState gState;
 
@@ -649,8 +650,11 @@ void ParkFocus(bool covered = false)
 {
     if (!gAttached || !gActive || !gScreen || !gState.CurKey.IsValid())
         return;
-    if (!GameUI::IsScreenOnStack(gScreen) && !(covered && !GameUI::StackReadable()))
+    if (!GameUI::IsScreenOnStack(gScreen) && !(covered && !GameUI::StackReadable())) {
+        LOG_INFO("MenuNavigator: park refused on %s (covered %d, stack readable %d)",
+            gActive->logName, covered ? 1 : 0, GameUI::StackReadable() ? 1 : 0);
         return;
+    }
     std::erase_if(gParked, [](const ParkedFocus& p) { return p.screen == gScreen; });
     if (gParked.size() >= kMaxParked)
         gParked.erase(gParked.begin());
@@ -1071,8 +1075,15 @@ bool HoldActivationQuiet()
 // held still, or a normal landing when the action moved focus.
 void SpeakStateAfterChange(const ControlId& activated = {})
 {
-    if (!gActive || gActive->Probe() != gScreen) {
+    if (!gActive) {
         Detach();
+        return;
+    }
+    // ⛔ An activation that pushed a picker (a covert slot, a soldier slot) makes the probe fail
+    // while this screen is only COVERED, and the stack walk is blank for the poll the picker is
+    // built: the strict detach refused the park there (NS-095, live 2026-11-06).
+    if (gActive->Probe() != gScreen) {
+        Detach(/*covered*/ true);
         return;
     }
     if (!gGraph->Rerender()) {
@@ -1355,7 +1366,8 @@ void OnSecondaryKey()
 {
     if (!gGraph)
         return;
-    if (gGraph->Secondary())
+    gSecondarySelfSpoke = false;
+    if (gGraph->Secondary() && !gSecondarySelfSpoke)
         SpeakStateAfterChange();
 }
 

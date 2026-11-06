@@ -3945,8 +3945,10 @@ void LaunchCovertAction(bool viaPadX)
         } else if (const WireRecord* card = FindRecord(words, "card")) {
             line = JoinParts(*card, {"locklabel", "lockreason"});
         }
-        if (!line.empty())
+        if (!line.empty()) {
             Narrator::Say(Narrator::Channel::Focus, line);
+            gSecondarySelfSpoke = true;
+        }
         LOG_INFO("MenuNavigator: covert launch by pad X refused (button %s)",
             live.launch ? "disabled" : "hidden");
         return;

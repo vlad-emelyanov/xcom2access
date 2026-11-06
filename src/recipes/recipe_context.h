@@ -104,6 +104,11 @@ struct FocusTarget {
 // The screen the attached recipe was probed onto — what every Build() reads.
 extern void* gScreen;
 
+// Set by a secondary verb that spoke its own answer, so the navigator does not follow it with the
+// focused node's state text (the covert launch refusal said "Confirm action, unavailable" and then
+// the ops row's stray "selected"). The navigator clears it before every secondary press.
+extern bool gSecondarySelfSpoke;
+
 // The kernel's expanded-group set, for a builder that constructs its own GraphBuilder.
 extern GraphState gState;
 
