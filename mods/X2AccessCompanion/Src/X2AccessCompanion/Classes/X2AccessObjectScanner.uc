@@ -502,8 +502,10 @@ private function int ClassifyOption(AccessMarker M, XComGameState_Unit UnitState
 	if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
 		return 1;
 	Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(M.Tile);
+	// Out of reach this turn (a marker's own tile, an object): keep it on the far set rather than
+	// dropping it from both, so LT+B still reaches it as it did before the split.
 	if (Cost < 0)
-		return -1;
+		return 2;
 	return (Cost > Unit.GetMobility()) ? 2 : 1;
 }
 
