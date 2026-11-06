@@ -245,6 +245,7 @@
     "ResourceLow",
     "ResourceCritical",
     "Resources",
+    "UnstaffedEngineers",
     "ResourcesNotRead",
     "PolicyEmptySlot",
     "PolicyHeld",

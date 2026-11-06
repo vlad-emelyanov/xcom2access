@@ -56,6 +56,32 @@ void KeyGraph::Reconcile(GraphRender& render, GraphState& state)
     {
         if (GraphNode* target = render.NodeAt(state.NextSuggestedMove))
             state.CurKey = target->Id;
+        else
+        {
+            // The exact key is gone (a card that was empty is filled, or the reverse). Fall back
+            // to the nearest key of the same family: first the first node UNDER it
+            // ("squad/card/1" -> "squad/card/1/0/-1"), then the nearest existing ancestor
+            // ("squad/card/1/0/-1" -> "squad/card/1").
+            const std::string& want = state.NextSuggestedMove.StructuralKey;
+            const std::string under = want + "/";
+            const GraphNode* pick = nullptr;
+            for (const ControlId& k : ComputeOrder(render))
+                if (k.StructuralKey.compare(0, under.size(), under) == 0)
+                {
+                    pick = render.NodeAt(k);
+                    break;
+                }
+            if (!pick)
+                for (const auto& kv : render.Nodes)
+                    if (kv.first.StructuralKey.compare(0, under.size(), under) == 0
+                        && (!pick || kv.first.StructuralKey < pick->Id.StructuralKey))
+                        pick = kv.second;
+            for (std::size_t cut = want.rfind('/'); !pick && cut != std::string::npos && cut > 0;
+                 cut = want.rfind('/', cut - 1))
+                pick = render.NodeAt(ControlId::Structural(want.substr(0, cut)));
+            if (pick)
+                state.CurKey = pick->Id;
+        }
         state.NextSuggestedMove = {};
     }
 

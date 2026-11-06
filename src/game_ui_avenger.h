@@ -79,6 +79,10 @@ struct ResourceStripView {
     /// while the Avenger is in flight (`UIStrategyMap.UpdateResourceBar`). Reading resources the
     /// player cannot see would be a parity leak in the other direction.
     bool showing = false;
+    /// NS-039: how many unstaffed-engineer icons the HUD draws beside the strip (UIAvengerHUD
+    /// .StaffIcons, one per unstaffed engineer, shown only while the game shows the list); 0 when
+    /// none or hidden.
+    int unstaffedEngineers = 0;
     std::vector<ResourceEntry> entries; // in the game's own push order, left to right
 };
 

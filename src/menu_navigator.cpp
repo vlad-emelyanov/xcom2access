@@ -782,6 +782,10 @@ void Attach()
     std::optional<GraphState> parked = TakeParkedFocus(gActive, gScreen);
     const bool resumed = parked.has_value();
     gState = resumed ? std::move(*parked) : GraphState{};
+    // The parked key is honored as a suggested move so a key that no longer exists (squad card 1
+    // filled or emptied under the picker) falls back to its family: the same card's first node.
+    if (resumed && gState.CurKey.IsValid() && !gState.NextSuggestedMove.IsValid())
+        gState.NextSuggestedMove = gState.CurKey;
     // Back on the Geoscape after an alert, a blade or a flight: the entity the player was on, if
     // the tray still holds it (gGeoFocusKey). The main menu ends the campaign it belonged to.
     if (gActive == &kMainMenuRecipe)

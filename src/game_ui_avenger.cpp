@@ -109,6 +109,12 @@ namespace {
 // UIAvengerHUD::ResourceContainer, pinned in sdk_layout_checks.cpp with its neighbours.
 constexpr int32_t kAvengerHudResourceContainerOffset = 0x420;
 
+// NS-039: the unstaffed-engineer icons the HUD draws beside the strip. CurrentEngineers is the
+// count UpdateStaff cached when it filled StaffIcons (one UIStaffIcon per unstaffed engineer), and
+// StaffIcons is the UIList that holds them. Both pinned in sdk_layout_checks.cpp.
+constexpr int32_t kAvengerHudCurrentEngineersOffset = 0x464; // UIAvengerHUD::CurrentEngineers
+constexpr int32_t kAvengerHudStaffIconsOffset = 0x46C;       // UIAvengerHUD::StaffIcons
+
 // AddResource's two operands (UIX2ResourceHeader.uc:35-42): label, then the coloured value.
 constexpr size_t kResourceLabel = 0;
 constexpr size_t kResourceValue = 1;
@@ -172,6 +178,16 @@ ResourceStripView ReadResourceStrip()
 
     // A CHILD widget's bIsVisible, which the game toggles deliberately here — see the header.
     v.showing = (ReadU32Raw(v.container, kPanelFlagsOffset) & kPanelVisible) != 0;
+
+    // The engineer icons, only while the game is DRAWING them: UpdateStaff shows the list when it
+    // holds an icon, and ClearResources/HideResources hide it with the strip, so the list's own
+    // bIsVisible (a child widget's, toggled deliberately) is the parity test, not the count alone.
+    void* staffIcons = ReadPtrRaw(v.hud, kAvengerHudStaffIconsOffset);
+    if (staffIcons && (ReadU32Raw(staffIcons, kPanelFlagsOffset) & kPanelVisible) != 0) {
+        const int32_t engineers = ReadI32Raw(v.hud, kAvengerHudCurrentEngineersOffset);
+        if (engineers > 0 && engineers < 1000)
+            v.unstaffedEngineers = engineers;
+    }
 
     const int32_t index = FlashShadow::PanelCacheIndex(v.container);
     if (index < 0)

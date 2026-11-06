@@ -301,6 +301,7 @@ var localized string SellItemFallback;
 var localized string ResourceLow;
 var localized string ResourceCritical;
 var localized string Resources;
+var localized string UnstaffedEngineers;
 var localized string ResourcesNotRead;
 var localized string PolicyEmptySlot;
 var localized string PolicyHeld;
@@ -893,6 +894,9 @@ var localized string HelpSndWallSouth;
 var localized string HelpSndWallEast;
 var localized string HelpSndWallWest;
 var localized string HelpSndFlanked;
+
+// Destroyed cover (NS-023)
+var localized string CoverDestroyed;
 
 // Round 18 (batch GC): build mode closed, and a line break typed into a multiline text box.
 var localized string BuildModeLeft;

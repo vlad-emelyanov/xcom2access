@@ -358,6 +358,14 @@ exactly what a reader needs: topmost on the stack, Enter and Escape answered at 
 stops, and the message is one node per LINE, because a Chosen reveal is several paragraphs and
 speech is serial.
 
+- ⛔ **A popup with real buttons opens ON its first button, text said once (NS-111).** The title
+  and the lines are one context (outer title, inner lines joined by `AppendPhrase`) over BOTH stops,
+  so the kernel's common-prefix rule voices them on the landing and stays silent on every move
+  between lines and buttons; an Up or LB/RB to a line reads that line alone. Positions stay off the
+  lines (`positions` false) and a multi-item row stamps the buttons "1 of 2" regardless. No landing
+  change for the generic fallback pair, `UIProgressDialogue` or an empty read. The Skyranger prompt
+  does the same with the operation and its body. Keep the context OUT of any new popup shape that
+  lands on its text, or the first line is said twice.
 - ⛔ **Activation is the screen's own `OnUnrealCommand` and never a button `Click`**: the buttons
   are spawned with empty labels and get their text through Flash, and several alert names branch
   before dispatching (`eAlert_Contact` refuses when contact is unaffordable,

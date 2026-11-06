@@ -150,6 +150,7 @@ private function NarrateFrame(XComGameStateHistory History, int Frame)
 	// game triggers damage and death BEFORE the ability that caused them (see
 	// X2AccessTacticalEvents.CreateTacticalNarrationListener).
 	NarrateUnits(History, GameState, Context, Frame);
+	NarrateCoverLoss(GameState, Frame);
 	NarrateConcealment(History, GameState, Frame);
 }
 
@@ -279,6 +280,18 @@ private function NarrateUnits(XComGameStateHistory History, XComGameState GameSt
 
 		class'X2AccessTacticalEvents'.static.NarrateDeath(Unit, Context, GameState, false);
 	}
+}
+
+// Destroyed cover, after the damage and deaths of the frame: the live path's last outcome, through
+// the same builder.
+private function NarrateCoverLoss(XComGameState GameState, int Frame)
+{
+	local string Line;
+
+	Line = class'X2AccessTacticalEvents'.static.BuildCoverLossLine(
+		class'X2AccessTacticalEvents'.static.CoverLossNamesAtFrame(GameState, Frame));
+	if (Line != "")
+		class'X2AccessNarrator'.static.Combat(Line);
 }
 
 private function NarrateConcealment(XComGameStateHistory History, XComGameState GameState, int Frame)
