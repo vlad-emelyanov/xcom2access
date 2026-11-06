@@ -748,11 +748,13 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	// DeadEye calc and always "hit"; saying so would be noise a sighted player is not shown either.
 	// A burst has no primary roll (its result would be the empty default, which reads as a hit),
 	// so its words are spoken per victim.
-	if (bRolls && TargetUnit != none)
+	if (bRolls && TargetUnit != none && TargetUnit.ObjectID != SourceUnit.ObjectID)
 		class'X2AccessHelper'.static.AppendComma(Line, HitResultWord(Resolved.ResultContext.HitResult));
 
 	// One "at" clause: a primary target already made it, so victims are appended only for a burst.
-	if (TargetUnit == none)
+	// A self-targeted burst (the death explosions: SelfTarget style, blast centred on the body) has
+	// the caster as its primary target, so that is not "a primary target" for this purpose either.
+	if (TargetUnit == none || TargetUnit.ObjectID == SourceUnit.ObjectID)
 		Targets = MultiTargetNames(AbilityContext, Resolved, SourceUnit, bRolls);
 	if (Targets != "")
 		Line = Line @ class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.AbilityAtTarget, Targets);
