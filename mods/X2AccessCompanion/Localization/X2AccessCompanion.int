@@ -777,6 +777,7 @@ HelpPadGeo1="Globe. Right stick left and right step through the list of places. 
 HelpPadGeo2="R B and L B move between the panels. A activates. Y reads the details of the focused place. Left trigger plus left stick click reads the objectives. Left trigger plus Back speaks help."
 HelpPadMenu1="Menu. D-pad or left stick moves between items and changes a value. R B and L B move between sections. A activates."
 HelpPadMenu2="Y reads the details of the focused item, and on the promotion screen the description of the ability. Right and left triggers page down and up. B goes back. On a soldier screen, left trigger plus R B or L B switches to the next or previous soldier. On the photo review, R B and L B step through the photos, X marks a favorite and Y deletes. Left trigger plus Back speaks help."
+HelpPadResearch="On the research list, the right stick up and down read the details of the focused project, one line at a time."
 EngineNone="None"
 EngineTtsUnavailable="TTS not available"
 EngineBackendUnavailable="No speech backend — start a screen reader"

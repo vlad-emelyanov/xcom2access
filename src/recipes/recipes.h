@@ -103,6 +103,10 @@ extern const Recipe kPhotoReviewRecipe;     // Armory > View Photos (UIPhotoboot
 // The pad's LB / RB on the photo review (previous / next photo, the game's own bumper codes, NS-041).
 // Called from the claims on the synthetic Shift+Tab / Tab in menu_navigator.cpp.
 void PhotoReviewPadBumper(bool next);
+// NS-121: the pad's right stick on the Labs research list reads the selected project's details.
+// The predicate is a published flag (window procedure safe); the step runs on the game tick.
+bool CommodityResearchPadActive();
+void CommodityResearchPadStep(int delta);
 extern const Recipe kRewardsRecapRecipe;    // the post-mission rewards recap (UIRewardsRecap)
 // ---- the Avenger Report (recipe_facility_summary.cpp) ----
 extern const Recipe kFacilitySummaryRecipe; // every facility in one table (UIFacilitySummary)

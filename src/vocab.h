@@ -203,6 +203,7 @@ inline constexpr Word HelpPadGeo1{"HelpPadGeo1"};
 inline constexpr Word HelpPadGeo2{"HelpPadGeo2"};
 inline constexpr Word HelpPadMenu1{"HelpPadMenu1"};
 inline constexpr Word HelpPadMenu2{"HelpPadMenu2"};
+inline constexpr Word HelpPadResearch{"HelpPadResearch"};
 inline constexpr Word EngineNone{"EngineNone"};
 inline constexpr Word EngineTtsUnavailable{"EngineTtsUnavailable"};
 inline constexpr Word EngineBackendUnavailable{"EngineBackendUnavailable"};

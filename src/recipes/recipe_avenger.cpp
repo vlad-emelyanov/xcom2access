@@ -6,6 +6,7 @@
 #include "recipes/recipe_context.h"
 #include "recipes/recipes.h"
 
+#include "detail_steps.h"
 #include "game_ui.h"
 #include "keyboard_gate.h"
 #include "log.h"
@@ -1066,11 +1067,25 @@ bool SpeakCommodityOutcome(const CommodityRowSpeech& before, const std::string& 
 // said it) or after a press that opened a dialog (the dialog speaks next).
 bool gCommodityEchoRow = false;
 
+// NS-121: published from Build (the game tick), read by the right-stick claims' predicate in the
+// window procedure: a plain flag, never an engine read. True while the attached commodity list
+// holds research rows. The rest of the feature is below, after the list's write-back.
+bool gCommodityResearchPad = false;
+
 std::unique_ptr<GraphRender> BuildCommodity()
 {
     gCommodityEchoRow = false; // a purchase that closed its screen never consumed it
     GameUI::CommodityView view = GameUI::ReadCommodity(gScreen);
     const std::vector<WireRecord>& records = FetchCommodityWords(view);
+
+    // NS-121: the right stick reads the details on a research list only (see CommodityDetailSteps).
+    gCommodityResearchPad = false;
+    for (const WireRecord& rec : records) {
+        if (RecField(rec, "kind") == "row" && RecField(rec, "research") == "1") {
+            gCommodityResearchPad = true;
+            break;
+        }
+    }
 
     GraphBuilder b;
 
@@ -1221,6 +1236,50 @@ std::string CommodityName()
 bool SetCommodityListIndex(void* screen, int index)
 {
     return GameUI::SetCommoditySelection(GameUI::ReadCommodity(screen), index);
+}
+
+// ---- NS-121: the right stick reads the research details ----
+//
+// On the Labs choose-research list (UIChooseResearch, and its Shadow Chamber sibling, whose rows
+// the companion flags research=1 as well) the pad's right stick, Down / Up, steps through the
+// SELECTED project's details card without moving focus: the left stick and D-pad stay on the list.
+// A trial on research ONLY; build items, the proving ground, the black market and the rest of this
+// family keep the right stick unclaimed until the player has tried it here.
+//
+// ⛔ UIResearchArchives does NOT count. The flag below is the companion's `research` field, which it
+// withholds from the archives: that list is a history of finished techs whose card is a write-up
+// with no cost, time or requirement, so there is nothing to scroll through that the RB details stop
+// and Y do not already give. UIShadowChamberArchives (a UIChooseResearch subclass, not a
+// UIResearchArchives) DOES count: it is a live choose-research list with the same cost card.
+//
+// The lines are the card's own, the ones BuildCommodityCard reads, minus the title (the list row
+// already speaks it), read LIVE at press time: cost, the red shortfall, time, requirements, then
+// the description one SENTENCE per step, then the PCS delta (never present on a research card).
+// The cursor belongs to one selected row of one screen; any other selection starts it over.
+
+DetailSteps::Cursor gCommodityDetailCursor;
+
+std::vector<std::string> CommodityDetailSteps(const WireRecord& card)
+{
+    std::vector<std::string> steps;
+    auto add = [&](const std::string& s) {
+        if (!s.empty())
+            steps.push_back(s);
+    };
+    add(ComposeCardLine(card, "costLabel", "cost"));
+    add(ComposeCardLine(card, nullptr, "short", &Vocab::CommodityShortfall));
+    add(ComposeCardLine(card, "timeLabel", "time"));
+    add(ComposeCardLine(card, nullptr, "req"));
+    for (const std::string& sentence : DetailSteps::SplitSentences(RecField(card, "desc")))
+        add(sentence);
+    add(ComposeCardLine(card, nullptr, "delta"));
+    return steps;
+}
+
+void CommodityDetach()
+{
+    gCommodityResearchPad = false;
+    gCommodityDetailCursor.Reset();
 }
 
 // ---- the personnel roster (UIPersonnel and its ten subclasses) ----
@@ -2864,6 +2923,40 @@ void PhotoReviewPadBumper(bool next)
         Narrator::Say(Narrator::Channel::Focus, PhotoPlace(now));
 }
 
+// NS-121: the claims' gate, a flag Build published (never an engine read: it runs in the window
+// procedure). The claim adds the attach, focus and pad-only tests.
+bool CommodityResearchPadActive()
+{
+    return gCommodityResearchPad;
+}
+
+// NS-121: one right-stick step through the selected research project's details, +1 the next line,
+// -1 the previous. Speaks like a focus move (Narrator Focus channel, plus the navigator's scroll
+// cue) so a step replaces the last one under the reader's own settings. At either end it does
+// nothing: the same silent edge the list's own arrows have, and never a wrap.
+void CommodityResearchPadStep(int delta)
+{
+    void* screen = gScreen;
+    if (!screen)
+        return;
+    const GameUI::CommodityView view = GameUI::ReadCommodity(screen);
+    if (view.selected < 0)
+        return;
+    const WireRecord* card = FindRecord(FetchCommodityWords(view), "card");
+    if (!card)
+        return;
+    const std::vector<std::string> steps = CommodityDetailSteps(*card);
+    // The key is the screen and the selected row: moving the list starts the cursor over.
+    const unsigned long long key = (static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(screen)) << 16)
+        ^ static_cast<unsigned long long>(view.selected + 1);
+    const DetailSteps::StepResult r
+        = gCommodityDetailCursor.Step(key, static_cast<int>(steps.size()), delta);
+    if (!r.moved)
+        return;
+    GameUI::PlayNavSound();
+    Narrator::Say(Narrator::Channel::Focus, steps[static_cast<size_t>(r.index)]);
+}
+
 // ---- the recipes this file defines ----
 //
 // ⛔ THE PROBE ORDER IS NOT HERE. It is the `kRecipes` array literal in menu_navigator.cpp,
@@ -2887,7 +2980,8 @@ const Recipe kRoomBuildRecipe{
 // UIFacility is still on the stack underneath and probes ready.
 const Recipe kCommodityRecipe{
     "commodity list", ProbeFocused<GameUI::FindCommodityScreen>, BuildCommodity, CommodityName,
-    SetCommodityListIndex};
+    SetCommodityListIndex, /*ambient*/ false, /*YieldFocus*/ nullptr, /*ambientExitName*/ nullptr,
+    /*quietActivationPrefix*/ nullptr, CommodityDetach};
 
 // Above every screen it is opened from — the room, the armory, squad select, the debris room's
 // build slots — and below any dialog it raises.

@@ -142,6 +142,7 @@
     "HelpPadGeo2",
     "HelpPadMenu1",
     "HelpPadMenu2",
+    "HelpPadResearch",
     "EngineNone",
     "EngineTtsUnavailable",
     "EngineBackendUnavailable",

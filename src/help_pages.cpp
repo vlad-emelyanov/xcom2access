@@ -300,6 +300,14 @@ void Speak()
         LOG_WARN("HelpPages: context %d page %zu has no text", static_cast<int>(context), sPage);
         return;
     }
+    // NS-121: on the Labs research list the pad's right stick reads the project's details. A full
+    // stop ends both parts, so a plain space joins them; it rides the first page, where the menu's
+    // own movement keys are, so it is heard without asking for more.
+    if (pad && context == Context::Menu && sPage == 0 && MenuNavigator::ResearchPadDetailsActive()) {
+        const std::string research = Vocab::HelpPadResearch;
+        if (!research.empty())
+            text += " " + research;
+    }
     // The first page of a multi-page context says there is more. Both parts end in a full stop,
     // so a plain space joins them.
     if (sPage == 0 && pages.count > 1) {

@@ -712,6 +712,8 @@ void Detach(bool covered = false)
     // load itself.
     if (gAttached && gActive == &kDialogRecipe && gLoadStartedMs)
         gLoadStartedMs = GetTickCount64();
+    if (gAttached && gActive && gActive->OnDetach)
+        gActive->OnDetach();
     ParkFocus(covered);
     ClearGeoscapeHover();
     GeoScanner::DisarmRing();
@@ -1633,6 +1635,23 @@ void Init()
     RegisterClaim({VK_NEXT, ModNone, squadPad,
         [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::SquadSelectPadTrigger(true); },
         "squad select: pad RT (Boost Soldier)"});
+    // NS-121: on the Labs research list the pad's right stick, Down / Up (the Menu layer sends them as
+    // Ctrl+PageDown / Ctrl+PageUp, with repeat), steps through the selected project's details
+    // without moving focus. Pad only, like the squad select claims above: the synthetic key in
+    // controller mode, so the keyboard's Ctrl+PageDown stays the game's. Right / Left (bare
+    // PageDown / PageUp) and the triggers are NOT claimed here. Research lists only: the flag is
+    // published by the commodity recipe's Build and is false on every other commodity screen.
+    auto researchPad = []() {
+        return gAttached && gFocused && gActive == &kCommodityRecipe
+            && Recipes::CommodityResearchPadActive() && KeyboardGate::ControllerMode()
+            && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_NEXT, ModCtrl, researchPad,
+        [](const KeyEvent& e) { if (e.down) Recipes::CommodityResearchPadStep(1); },
+        "research: pad right stick down (next detail line)"});
+    RegisterClaim({VK_PRIOR, ModCtrl, researchPad,
+        [](const KeyEvent& e) { if (e.down) Recipes::CommodityResearchPadStep(-1); },
+        "research: pad right stick up (previous detail line)"});
     // Plus and minus adjust the focused control — the kernel's TryAdjust on keys of its own.
     // Left/Right already do this for a slider or a spinner, but inside a GraphSheet the arrows
     // are column travel and cannot be both, and the trading post's sell quantity is a table row
@@ -1895,6 +1914,11 @@ void NoteLoadCompleting()
 bool MenuAttached()
 {
     return gAttached && !gActive->ambient;
+}
+
+bool ResearchPadDetailsActive()
+{
+    return gAttached && gActive == &kCommodityRecipe && Recipes::CommodityResearchPadActive();
 }
 
 uint64_t PauseDetachedMs()

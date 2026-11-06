@@ -233,6 +233,19 @@ and Space, and claims on the synthetic PageUp / PageDown, hand the screen `FXS_B
 Boost Soldier (`UISquadSelect.uc:1700-1754`; `docs/surfaces/strategy.md`). The triggers stay hidden
 elsewhere.
 
+⛔ **The right stick reads the research details on the Labs research list (NS-121, a trial).** On the
+choose-research list (`UIChooseResearch`, and the Shadow Chamber's `UIShadowChamberArchives`, which
+extends it; NOT `UIResearchArchives`, whose card is a bare write-up) the claims on the synthetic
+Ctrl+PageDown / Ctrl+PageUp (right stick Down / Up) step through the selected project's details:
+cost, the red shortfall, time, requirements, then the description one sentence per step, with the
+list focus unmoved (`CommodityResearchPadStep`, `recipe_avenger.cpp`; claims in `menu_navigator.cpp`).
+Live at press time, title skipped, cursor reset when the list selection changes and on detach. At
+either end nothing is spoken and the cursor stays (the same silent edge the list's arrows have;
+never a wrap). Controller mode and synthetic keys only: the keyboard's Ctrl+PageDown / PageUp stay
+unclaimed. Right / Left (bare PageDown / PageUp), the triggers and RB (the details stop) are
+unchanged. Every other commodity screen (build items, proving ground, black market) keeps the right
+stick unclaimed until the user has tried it here. The pad help names it (`HelpPadResearch`).
+
 ⛔ **Y is not Dark Events on the Geoscape, and does nothing there.** The game's own
 `UIStrategyMap.OnUnrealCommand` opens the board on `FXS_BUTTON_Y`, but the Menu layer hides Y from
 the game and maps it to Space, a key the tray does not claim (a synthetic key reaches mod claims

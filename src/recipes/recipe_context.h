@@ -86,6 +86,10 @@ struct Recipe {
     // kActivationQuietMs - and a window that closes with focus elsewhere speaks the landing then.
     // Null on every other recipe.
     const char* quietActivationPrefix = nullptr;
+
+    // Run by the navigator's Detach while this recipe is still the active one: state the recipe
+    // keeps between renders that belongs to ONE attach (the commodity list's right-stick cursor).
+    void (*OnDetach)() = nullptr;
 };
 
 // Where the game's focus should follow ours (P11 write-back), per node.

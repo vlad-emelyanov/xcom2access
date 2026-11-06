@@ -43,6 +43,10 @@ void NoteLoadCompleting();
 /// attached is their NORMAL state, not a takeover.
 bool MenuAttached();
 
+/// The attached screen is the Labs research list, where the pad's right stick reads the details
+/// (NS-121). A flag read; the menu help adds its sentence while this holds.
+bool ResearchPadDetailsActive();
+
 /// GetTickCount64 of the last time the pause menu recipe detached, 0 when it never has. Lets the
 /// tactical layer tell that its HUD came back because the pause menu closed.
 uint64_t PauseDetachedMs();

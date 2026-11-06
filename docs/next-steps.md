@@ -59,10 +59,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
+| [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-121](#ns-121-right-stick-reads-the-research-details) | open | P2 | Right stick reads the research details |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -964,13 +964,33 @@ Switch the profile per the agreement and switch it back afterwards. At the main 
 layer still works in mouse mode, so the switch back needs no keyboard.
 
 ### NS-121 Right stick reads the research details
-`open` · `P2` · `recipe_avenger.cpp` (commodity recipe, `BuildCommodityCard`), `menu_navigator.cpp` (claims), `input-map.md`
+`fixed-unverified` · `P2` · `recipe_avenger.cpp` (commodity recipe, `BuildCommodityCard`), `menu_navigator.cpp` (claims), `input-map.md`
 
 User request 2026-11-06 (from NS-097 / audit 5.1): on the Labs research list (`UIChooseResearch`), the
 left stick / D-pad stays on the list while the RIGHT stick steps through the selected project's
 details card line by line, instead of RB moving focus into the details stop. Research only, as a
 trial; other commodity lists follow only if the user likes it. The game does nothing with the right
 stick there, so nothing of the game's is displaced (a mod extra, not parity).
+
+Built 2026-11-06 (offline, unheard): on the Labs research list and the Shadow Chamber's, with the pad
+in controller mode, right stick Down / Up (the Menu layer's synthetic Ctrl+PageDown / Ctrl+PageUp) step
+the selected project's card without moving focus. UIResearchArchives is deliberately excluded (its
+card is a bare write-up). Right / Left, the triggers and RB are untouched; no other commodity screen
+is touched. Lines, read live, title skipped: cost, the red shortfall, time, requirements, then the
+description one sentence per step. The cursor restarts when the list selection changes and on detach.
+The ends are silent and do not wrap (the list's own edge). The pad help (LT + Back) names it.
+
+What to hear (pad, Labs, a project selected, left stick on the list):
+- Right stick Down: the cost line (the game's caption and its cost string), then
+  the red shortfall ("... short") only when something is red, then the time, then requirements if any,
+  then the description a sentence at a time. Each step replaces the last one, with the list's scroll tick.
+- Right stick Up walks back the same lines; Up before the first step, or Down after the last, is silent
+  and keeps the place.
+- Move the list with the left stick, then right stick Down: the FIRST line of the new project, not
+  where the last project stopped.
+- Holding the stick repeats steps. RB still moves to the details stop; the keyboard's keys are unchanged.
+- LT + Back on this screen adds "the right stick up and down read the details of the focused project".
+- Build items, the black market and the archives: the right stick still does nothing.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)

@@ -18,6 +18,7 @@ add_executable(GraphTests
     graph/WireRecordTests.cpp
     graph/FlyoverMatchTests.cpp
     graph/SpeechNormaliseTests.cpp
+    graph/DetailStepsTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp
@@ -25,6 +26,7 @@ add_executable(GraphTests
     ${CMAKE_SOURCE_DIR}/src/wire_record.cpp
     ${CMAKE_SOURCE_DIR}/src/flyover_match.cpp
     ${CMAKE_SOURCE_DIR}/src/speech_normalise.cpp
+    ${CMAKE_SOURCE_DIR}/src/detail_steps.cpp
 )
 
 target_include_directories(GraphTests PRIVATE
