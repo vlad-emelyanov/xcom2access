@@ -83,6 +83,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
+| [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
@@ -543,37 +544,38 @@ enemy with no shooting spot gets the refusal, the tile beside it, then spots tow
 the saves tried had a shot); the spots on a far loot, hazard or civilian entry (a fire 8 tiles away was
 in range: LT+B planted on its tile, which cannot be stood on). Heard 2026-11-05: an unconscious squadmate
 sorts first ("Squad. Lisa Hughes, 2 actions, Unconscious, ..., 1 of 7"); "2 actions" on an unconscious
-soldier is NS-104.
+soldier is fixed in NS-106.
 
 ### NS-104 Small tactical reports from the 2026-11-05 verification
-`open` · `P3` · `X2AccessTacticalReader` (target preview), `X2AccessTacticalEvents`, `X2AccessObjectScanner`
+`open` · `P3` · `X2AccessObjectScanner`, `X2AccessTacticalReader` (free aim), `X2AccessTileReader`
 
-Found by the lead driving the pad (controller mode), none traced yet:
-- Target preview (LT+Y) on Destroy Alien Relay (Campaign 7, relay objective failed) ends "Objective:
-  Object": a placeholder name.
-- "Supply Crates ADVENT forces recovered a supply crate." joins the toast's title and body with no
-  separator (enemy turn, Supply Raid).
-- The Squad ring reads "2 actions" on an unconscious soldier ("Lisa Hughes, 2 actions, Unconscious").
+Found by the lead driving the pad (controller mode) and in the Gatecrasher pod run (pad and keyboard).
+The other reports of that pass are built, in NS-106.
 - Level connectors and Exits list the same entries (both "Ladder, ..., 1 of 12" on two maps); check
   that two categories are worth two stops.
-
-Added from the Gatecrasher pod run (same day, pad and keyboard):
-- Banner toasts join title, soldier and body with no separator: "Promotion Earned Rk. Safiya Ghaffar
-  Unlocked Rank: Squaddie", "Skill Event Rk. Safiya Ghaffar XCOM gained 1 Ability Point from a
-  Flanking Shot." Same shape as the Supply Crates toast above.
-- Pad grenade: the first A on THROW FRAG GRENADE says "Free aim, no target" and nothing about the
-  second A that starts the aim (the game creates the grenade targeting method only then). The keyboard
-  says "Arrows to aim". Say the press still owed.
 - Keyboard free aim: the first arrow after picking the grenade speaks "Aiming. On your own tile" and
   does not step. The second arrow steps.
 - Concealed moves end "Seen by 2" while the squad is still concealed. Check that the clause means
   what a player would take it to mean.
-- Go-there labels say "Dash" and "2 shots" together, but a dash leaves no action to shoot. If
-  "shots" means visible targets, say so.
-- Turn start sometimes speaks "Your Turn" with no soldier line: twice on Gatecrasher after an enemy
-  turn. Other turns had it ("Rk. Renée Simon. 6 of 6 health. 2 actions").
 - Accepting "Exit to Main Menu?" re-speaks the pause menu row "Exit to Main Menu, button, 8 of 9"
   before the main menu. In mouse mode, Escape closing the pause menu is silent.
+
+### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
+`fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
+
+Built from the NS-104 reports, none heard yet:
+- Banner toasts (Supply Crates, Promotion Earned, Skill Event) join title, soldier and body as
+  sentences (`PollEventNotices`, `AppendPart`): "Supply Crates. ADVENT forces recovered a supply crate."
+- The squad ring drops the action count on a bleeding-out or unconscious soldier ("Lisa Hughes,
+  Unconscious, ..."), the cut the soldier readout and the brief already make (`DownWords`).
+- Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
+  objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
+  clause is dropped.
+- Pad grenade, first A: "Free aim, no target. A to aim" (controller mode only; keyboard unchanged).
+- Go-there on a dash spot counts "2 in sight" where a one-move spot says "2 shots".
+- Turn start: every XCom `PlayerTurnBegun` now owes the selected soldier's line (`OweSelectionLine`),
+  including the paths where no brief is armed. The missing line was NOT reproduced offline (the logs
+  on disk hold no such turn); if "Your Turn" still arrives bare, the log around it is the next lead.
 
 ## Strategy and Geoscape
 

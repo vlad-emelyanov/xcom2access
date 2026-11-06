@@ -196,11 +196,12 @@ private function PollEventNotices()
 		// The status banners draw the unit's rank-and-name as the subtitle AND its full name inside
 		// the value (X2StatusEffects.AddEffectMessageToTrack: "Burning", "Col. Juanita Marquez",
 		// "Juanita Marquez is burning."), so a subtitle the value already says is not spoken twice.
-		// Joined through the shared appender, never a bare space.
+		// Joined through the shared appender as sentences: a bare space ran "Supply Crates ADVENT
+		// forces recovered..." and "Promotion Earned Rk. Safiya Ghaffar Unlocked Rank" together.
 		if (Notices.Notices[i].Label != ""
 			&& !class'X2AccessHelper'.static.TextRepeatsName(Notices.Notices[i].Value, Notices.Notices[i].Label))
-			class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Label, " ");
-		class'X2AccessHelper'.static.AppendJoined(Line, Notices.Notices[i].Value, " ");
+			class'X2AccessHelper'.static.AppendPart(Line, Notices.Notices[i].Label);
+		class'X2AccessHelper'.static.AppendPart(Line, Notices.Notices[i].Value);
 
 		// The auto-loot toast, "(1) Viper Corpse dropped." (XComGameState_Unit.VisualizeAutoLoot,
 		// XComPresentationLayer.m_strAutoLoot), reads to a blind player as something lying on the

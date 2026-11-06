@@ -611,6 +611,10 @@ NoOneMoveSpot="Нет клетки в пределах одного движен
 NoDashSpot="Нет клетки для рывка"
 NoOneMoveSpotFor="Нет клетки в пределах одного движения: <XGParam:StrValue0/>"
 NoDashSpotFor="Нет клетки для рывка: <XGParam:StrValue0/>"
+PosInSight_One="в поле зрения: <XGParam:IntValue0/>"
+PosInSight_Few="в поле зрения: <XGParam:IntValue0/>"
+PosInSight_Many="в поле зрения: <XGParam:IntValue0/>"
+PressAToAim="A — начать прицеливание"
 
 ; Мобильная электростанция в задании «Защитите „Мститель“ от Избранного». Её актор на карте
 ; подписан в оригинале как «Саркофаг Избранного», а само слово встречается в игре только внутри
