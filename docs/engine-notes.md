@@ -229,6 +229,11 @@ and note that a rule with no measurement under it any more is a rule to delete, 
   open/close log lines. Both raw addresses are pinned by what they point AT, because no offset on a
   non-UObject can be `static_assert`ed: the global by the object's VTABLE, the draw by its prologue
   bytes plus the L"RenderFMV" label it loads at `+0x62`.
+  - Measured 2026-11-06: the option gate is what the player's "Show subtitles" checkbox sets. The New Game
+    screen's checkbox read UNCHECKED while `XComEngine.ini` held `bSubtitlesEnabled=true`; with it checked
+    `CIN_XP_PreIntro` drew each cue at the bottom of the frame and the hook spoke the same line (a mid-scene
+    `xctl shot` agrees). So an unchecked profile is silent AND textless: judge a silent cinematic only
+    with the checkbox confirmed on.
   - ⛔ **The movie is pumped on its OWN THREAD, and that thread calls `Localize`.** (Addresses in
     this bullet and the three below are Steam-build VAs; none is used as a constant by the mod.)
     Each pump,

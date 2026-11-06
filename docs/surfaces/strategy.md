@@ -1098,7 +1098,7 @@ Built offline from `SrcOrig`, unverified live.
   (`SquadSelectPadButton`): X and Y ride every node's `OnSecondary` (Backspace) and `OnTooltip` (Space)
   as in NS-096; LT and RT arrive as the synthetic PageUp / PageDown, which the claims in
   `menu_navigator.cpp` (`squadPad`: this recipe, controller mode, synthetic key only) forward, so the
-  triggers stay hidden from the game everywhere else. None of the four handlers reads the focused
+  triggers stay hidden from the game everywhere else. Heard 2026-11-06: LT on the RELEASE phase opens Manage Equipment (command 332) and Y opens Build Items (303), from a card and from the actions stop; RT (333) is a silent no-op without the Recovery Chamber; X on an empty squad says "Launch mission, unavailable, Not enough soldiers". None of the four handlers reads the focused
   slot. A launch refused by the game (`LaunchButton` disabled) is also SPOKEN: the button's label,
   "disabled", and its tooltip reason; the game itself only plays a sound. The `actions` stop still
   carries launch, Build Items, Boost and Manage Equipment as nodes. Moved: the card's Y re-read of the

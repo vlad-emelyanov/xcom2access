@@ -63,7 +63,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-110](#ns-110-squad-select-pad-buttons-do-the-games-job) | fixed-unverified | P2 | Squad select pad buttons do the game's job |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
@@ -601,17 +600,16 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 - A line break inside game text is a phrase boundary, not a bare space.
 
 ### NS-095 Focus lands on the first section after a sub-screen returns
-`fixed-unverified` · `P2` · `menu_navigator.cpp` (`SpeakStateAfterChange`, `ParkFocus`), `surfaces/strategy.md`
+`fixed-unverified` · `P2` · `menu_navigator.cpp` (`SpeakStateAfterChange`, `ParkFocus`), `recipe_strategy.cpp` (squad cards), `surfaces/strategy.md`
 
-Cause found live 2026-11-06 (round 19): batch FA's park was right but never reached. A slot press goes
-through `SpeakStateAfterChange`, whose probe check called the STRICT `Detach()` the moment the picker
-covered the screen; the stack walk is blank then, so `ParkFocus` refused and the log held no "parked focus"
-line. It now detaches as covered. Heard after the fix (Save 27, controller, covert slots 1 and 2): "Assigned:
-<name>" then the slot with its soldier ("Sergeant Katerina Thanos, button, Clear, Edit, 2 of 3" shape), no
-title, log "parked focus ... covert/slot/0" then "resumed parked focus". Unheard: squad select (replace a
-soldier, swap a weapon in the loadout; the same `SpeakStateAfterChange` path) and mouse mode. A park refusal
-now logs its reasons ("park refused on <recipe> (covered, stack readable)"); the personnel picker's own
-"park refused ... covered 1, stack readable 1" on close is expected (the screen is leaving).
+Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
+in a card's loadout returns to the card left ("Rookie, Thomas ... 2 of 4, Edit"; the line comes ~2 s
+after the B). STILL WRONG: a soldier picked into an EMPTY slot (picker, A) returns to card 1 on its
+"Soldier bonds" control ("resumed parked focus ... squad/card/0/6/-1") although the park was
+"squad/card/1"; the empty slot's node key (`squad/card/1`, Referenced) does not exist once the card is
+filled (its nodes are `squad/card/1/<button>/<util>`), so the resume falls to the game's own focus. Same
+landing after REMOVE on a card (no park logged; the game re-focuses card 1). Fix idea: on a resume whose
+key is gone, prefer the first node whose key starts with the parked card prefix. Mouse mode unheard.
 
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
@@ -627,17 +625,6 @@ every UIAlert recipe; a player who only arrows down never hears them. Say if the
 landing, or if the lines should say "LB for buttons". Wider: 58 vanilla `UI*.uc` classes answer
 `FXS_BUTTON_X`; the audit is NS-097.
 
-### NS-110 Squad select pad buttons do the game's job
-`fixed-unverified` · `P2` · `recipe_strategy.cpp` (`SquadSelectPadButton`), `menu_navigator.cpp` (`squadPad` claims), `surfaces/strategy.md`
-
-Controller mode, squad select, any node: X = launch (or next squad), Y = Build Items, LT = Manage
-Equipment, RT = Boost Soldier, each the game's own `FXS_*` code through `OnUnrealCommand`. Hear: X with
-an empty squad says the launch label, "disabled" and the game's reason (and the game's refusal sound);
-with a full squad X launches; Y opens Build Items (after the engineering objective); LT opens the
-Manage Equipment menu; RT opens the boost soldier list (Recovery Chamber only). Try each from a card
-control and from the actions stop. Unproven: whether the triggers act on the release phase we send
-(the bumpers needed press); if LT / RT do nothing, send them on press. Keyboard and mouse mode
-unchanged. Moved: pad Y no longer re-reads the soldier.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -704,11 +691,19 @@ Engineering visit, 80 s) opened with "cue track 10 cue(s) in group 0 of 1" and c
 base-game video reads fine. Measured candidate: `PlayMovie` loads the cue track only while the global
 at `0x141E82224` is set, and a Kismet-started movie inherits whatever the last caller left.
 `RenderExtraSubtitles` (XComEngine vtable slot 112) body not located. The per-cutscene
-`CIN_TP_OldGods_pt1_ART.<lang>` package is a red herring (all `SpokenText` empty). To settle: sit
-through `CIN_TP_OldGods_pt1`, a Kismet-played `CIN_TP_*` and one non-instant autopsy; record the
-`cue track ...` from the open line and take one `just dev-shot` mid-scene. No text on screen means
-silence is parity; text on screen means a path we do not read (`instance=UINarrativeMgr`,
-`UINarrativeCommLink`). Also owed: Show Subtitles OFF must be silent (the 0x80 flag keeps
+`CIN_TP_OldGods_pt1_ART.<lang>` package is a red herring (all `SpokenText` empty).
+
+Round 21 probe (2026-11-06, no `CIN_TP_*` reached in 20 minutes: Engineering was already visited in
+the save and a new game's Gatecrasher opens with `CIN_XP_PreIntro`, which is `PlayMovie`-started and
+already known good). What it did show: on the New Game screen "Show subtitles" read UNCHECKED; with it
+checked the pre-intro opened "cue track 35 cue(s)", spoke every cue, and a mid-scene `xctl shot` showed
+the same line drawn at the bottom ("...calibrated wrong. It is extremely unlikely the subject could be
+conscious after all this time."): speech equals the screen there. New lead: the silent `CIN_TP_*` runs may
+simply have had the subtitles option off (config `bSubtitlesEnabled=true` in `XComEngine.ini` is not the
+same switch as the engine bit at +0x46C), in which case silence is parity. To settle: with Show subtitles
+confirmed ON (play the pre-intro first), sit through one Kismet `CIN_TP_*` (first Labs / Power Core visit,
+an early autopsy) and `xctl shot` mid-scene: text on screen with 0 lines spoken is the real gap
+(`instance=UINarrativeMgr`, `UINarrativeCommLink`); no text is parity. Also owed: Show Subtitles OFF must be silent (the 0x80 flag keeps
 legal/attract screens readable), and commlink with subtitles off is silent, then announces the line
 in progress when turned back on.
 
@@ -768,12 +763,13 @@ as one line (no crew arrival appeared; a Gatecrasher new game or any recruit hit
 ### NS-088 Small strategy reports from journey 14
 `open` · `P3` · alert and research recipes
 
-- A on the last row of a rumor alert flies the Avenger with no line first; name the departure. NS-109
-  traced it offline and found no cause: the line press and the INVESTIGATE press are the same Enter to
-  the screen, and the departure line comes from the clock watch for both. Needs a live run; read the
-  `GeoScanner: clock:` log lines around it. (On
-  2026-11-05 A on the INVESTIGATE button spoke "Avenger departing for LANDMARK: NORTH AMERICA"; the
-  last-row path itself was not retried.)
+- A on the last row of a rumor alert flies the Avenger with no line first. Probed live 2026-11-06 (round 21,
+  controller, Campaign 9 Geoscape autosave, Disabled Truck rumor after a Landmark scan): A on the LAST row
+  ("Supplies, 7 of 7") DID speak "Avenger departing for Disabled truck: North america", log
+  `GeoScanner: clock: departing` 0.2 s after the popup detached. Not reproduced. Open: the INVESTIGATE
+  button path was not compared in the same run (it spoke the same line on 2026-11-05); the first report
+  may predate the departure fixes, or depended on the Avenger already flying. Close the item if the
+  user does not hear it again.
 
 ### NS-103 Small strategy reports from the 2026-11-05 verification
 `open` · `P3` · geoscape tray
@@ -1004,7 +1000,7 @@ the game, so any game meaning a screen gave them is lost unless that screen forw
 first measured case). Keep today's mapping as the default; customise per screen where the game's own
 scheme is better.
 
-Built: issue 1 of the audit (squad select X, Y, LT, RT) is NS-110.
+Built and heard: issue 1 of the audit (squad select X, Y, LT, RT; round 21).
 
 1. **Audit.** (Audit: docs/controller-menu-audit.md.) For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
    answers (SrcOrig, War of the Chosen SDK; 58 `UI*.uc` classes answer `FXS_BUTTON_X` alone) and what
