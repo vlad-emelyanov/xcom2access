@@ -817,6 +817,7 @@ static function bool IsUnitFlanked(XComGameState_Unit UnitState)
 static function string DescribeSight(TTile Tile, vector TilePos, optional XComGameState_Unit ForUnit,
 	optional out int bFlankedOut)
 {
+	local XComGameState_Unit Who;
 	local int Count, Flankers;
 	local string Result;
 
@@ -824,7 +825,16 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	Flankers = FlankersAtTile(Tile, TilePos, ForUnit, Count);
 	if (Count == 0)
 		return "";
-	Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
+	// The count is the enemies with line of sight to the tile, the game's own eye icon on their
+	// flags, NOT the enemies that have spotted us. While the unit is concealed "Seen by 2" read as
+	// detection, so a concealed unit hears the same fact as "In sight of 2" (NS-104).
+	Who = ForUnit;
+	if (Who == none)
+		Who = ActiveUnitState();
+	if (Who != none && Who.IsConcealed())
+		Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenByConcealed, Count);
+	else
+		Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
 	if (Flankers > 0)
 	{
 		// The flanked TONE says it (the caller passes bFlankedOut to X2AccessCoverCues.Play); the

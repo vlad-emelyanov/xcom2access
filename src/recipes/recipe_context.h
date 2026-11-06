@@ -104,6 +104,11 @@ struct FocusTarget {
 // The screen the attached recipe was probed onto — what every Build() reads.
 extern void* gScreen;
 
+// Set by a secondary verb that spoke its own answer, so the navigator does not follow it with the
+// focused node's state text (the covert launch refusal said "Confirm action, unavailable" and then
+// the ops row's stray "selected"). The navigator clears it before every secondary press.
+extern bool gSecondarySelfSpoke;
+
 // The kernel's expanded-group set, for a builder that constructs its own GraphBuilder.
 extern GraphState gState;
 
@@ -151,6 +156,10 @@ void RequestAmbientExit();
 // inside the window is silent; any other recipe attaching (the failed-load dialog, the list
 // itself again) ends the window.
 void NoteLoadStarted();
+
+// Called from a dialog's ACCEPT activation: the pause menu a dialog pop uncovers inside the next few
+// seconds is the game leaving (Exit to Main Menu), so its resumed attach is silent.
+void NoteDialogAccepted();
 
 // The Space action for a control backed by a game panel: speak its hover tooltip.
 std::function<void()> PanelTooltipAction(void* handle);

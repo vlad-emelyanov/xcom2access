@@ -587,7 +587,8 @@ Three implementation choices worth knowing when reading it:
    default announces itself, and the game's own modal is still behind it. Implementation notes:
    plant lazily on the first free-aim key of each activation (RT/tile-cursor parity — a cold key
    must never act blind), and re-plant on every fresh activation rather than persisting across
-   them, since "predictable origin" is the whole point.
+   them, since "predictable origin" is the whole point. (2026-11-06: the planting press also STEPS
+   from the planted tile, so the first arrow moves the aim; it used to consume the press.)
 
 3. **Per-step line: bearing, distance, blast contents**, plus the friendly-fire clause only when
    true. e.g. `4 north, 2 east. 3 tiles. Blast: Sectoid, ADVENT Trooper.` The full readout stays
