@@ -153,6 +153,13 @@ void BuildStaffPicker(GraphBuilder& b, const std::vector<WireRecord>& records,
     const std::string& keyPrefix, void* (*liveDropList)())
 {
     b.BeginStop("staff");
+    // The picker is a LIST the game opened in place, and the rows alone read as a lone button
+    // ("EMPTY, button") with nothing to say a list is up or how long it is. The context names it
+    // (the mod's own "choose who to assign", the same words the screen name takes when the picker
+    // opens) and stamps "N of M" on every row. The first row is the game's own EMPTY row when the
+    // slot is filled; what pressing it does is the game's business and is not narrated, since the
+    // game draws no such text.
+    b.PushContext(std::string(Vocab::RoomPickStaff), "", /*positions*/ true);
     int shown = 0;
     for (const WireRecord& rec : records) {
         if (RecField(rec, "kind") != "candidate")
@@ -177,6 +184,7 @@ void BuildStaffPicker(GraphBuilder& b, const std::vector<WireRecord>& records,
         b.AddItem(std::move(id), std::move(vt));
         shown++;
     }
+    b.PopContext();
     if (shown == 0) {
         // The picker opens even with nothing to put in it — IsUnitAvailableForThisSlot is what
         // greys the SLOT, not what closes the list. Saying so beats an empty graph, which would

@@ -55,7 +55,7 @@ TEST(SpeechNormalise_ShortRanksBecomeFullRanks)
 {
     CHECK_EQ(std::string("Rookie Fiona Duff"), N("Rk. Fiona Duff"));
     CHECK_EQ(std::string("Lieutenant Osei, Captain Vega"), N("Lt. Osei, Cpt. Vega"));
-    CHECK_EQ(std::string("Rank: Squaddie"), N("Rank: Sq."));
+    CHECK_EQ(std::string("Rank: Squaddie."), N("Rank: Sq."));
     CHECK_EQ(std::string("Warlock Ito"), N("War. Ito"));
 }
 
@@ -87,6 +87,18 @@ TEST(SpeechNormalise_TerminatorsSurviveRankExpansion)
     CHECK_EQ(std::string("Done."), N("Done."));
 }
 
+TEST(SpeechNormalise_KeepListMatchesStemBeforeApostrophe)
+{
+    CHECK_EQ(std::string("HP's"), N("HP'S"));
+    CHECK_EQ(std::string("Heal HP's now"), N("HEAL HP'S NOW"));
+}
+
+TEST(SpeechNormalise_RankAtEndKeepsATerminator)
+{
+    // AppendPhrase saw the abbreviation dot and joined the next phrase with a space only.
+    CHECK_EQ(std::string("Fiona Duff, Rookie."), N("Fiona Duff, Rk."));
+}
+
 TEST(SpeechNormalise_AmbiguousShortIsNotExpandedAndIsReported)
 {
     const RankTable t = BuildRankTable({{"Cpl.", "Corporal"}, {"Cpl.", "Cadet"}, {"Sq.", "Squaddie"}});
@@ -96,7 +108,7 @@ TEST(SpeechNormalise_AmbiguousShortIsNotExpandedAndIsReported)
     Config c;
     c.ranks = t;
     CHECK_EQ(std::string("Cpl. Sq."), Normalise("Cpl. Sq.", Config{}));
-    CHECK_EQ(std::string("Cpl. Squaddie"), Normalise("Cpl. Sq.", c));
+    CHECK_EQ(std::string("Cpl. Squaddie."), Normalise("Cpl. Sq.", c));
 }
 
 TEST(SpeechNormalise_BareWordShortIsNeverExpanded)

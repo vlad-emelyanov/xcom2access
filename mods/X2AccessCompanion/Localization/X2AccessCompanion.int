@@ -15,7 +15,7 @@
 PluralRule=""
 ; Speech normaliser: all-caps words are spoken in sentence case except these (spaces or commas,
 ; upper case); XCOM in any case is spoken as the second word.
-SpeechAcronyms="HP XP AP UFO AWC GTS PCS HQ EMP DNA II III IV"
+SpeechAcronyms="HP XP AP UFO AWC GTS PCS HQ EMP DNA AI UI ID II III IV VI VII VIII IX"
 SpeechXcomWord="X-Com"
 ScreenUnnamed="Screen"
 SectionUnnamed="Section"
@@ -776,3 +776,7 @@ EngineVolume=" Volume"
 HackCancelled="Hack cancelled"
 
 StartupActive="X2 Access active."
+
+; Round 18 (batch GC): spoken when build mode closes; the entry word is the game's own UIBuildFacilities title. TextInputNewLine is a line break in a multiline box.
+BuildModeLeft="Build mode closed"
+TextInputNewLine="New line"

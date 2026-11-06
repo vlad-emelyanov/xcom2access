@@ -187,8 +187,12 @@ U32 ExpandRanks(const U32& text, const std::vector<WideRank>& ranks)
         const bool dupBefore = EndsWithWord(out, hit->fullName);
         const bool dupAfter = !dupBefore && StartsWithWord(text, after, hit->fullName);
         if (!dupBefore && !dupAfter) {
-            out += hit->fullName; // the abbreviation dot goes with the token
+            out += hit->fullName; // the abbreviation dot goes with the token...
             i = after;
+            // ...except at the very end of the line: the producer's AppendPhrase saw that dot as a
+            // terminator and joined the next phrase with a space, so keep one.
+            if (i >= n && hit->shortName.back() == U'.')
+                out.push_back(U'.');
             continue;
         }
         // The rank is already said right beside it: drop the abbreviation and the separator after it.
@@ -297,11 +301,21 @@ U32 FixCaps(const U32& text, bool capsEnabled, const std::vector<U32>& keep, con
             inRun = false;
             continue;
         }
-        const bool kept = std::find(keep.begin(), keep.end(), word) != keep.end();
+        size_t stemLen = word.size();
+        for (size_t k = 0; k < word.size(); ++k) {
+            if (IsApostrophe(word[k])) {
+                stemLen = k;
+                break;
+            }
+        }
+        const bool kept
+            = std::find(keep.begin(), keep.end(), word.substr(0, stemLen)) != keep.end();
         const bool first = !joinsRun;
         inRun = true;
         if (kept) {
-            out += word;
+            out += word.substr(0, stemLen);
+            for (size_t k = stemLen; k < word.size(); ++k)
+                out.push_back(Lower(word[k])); // the possessive tail: "HP's"
             continue;
         }
         for (size_t k = 0; k < word.size(); ++k)

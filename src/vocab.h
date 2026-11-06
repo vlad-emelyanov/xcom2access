@@ -1151,4 +1151,12 @@ inline std::string TabFallback(int index)
     return Format(TabFallbackFormat, std::to_string(index + 1));
 }
 
+// ---- round 18 (batch GC): build mode and the multiline text box ----
+// Build mode's entry word is the overlay's own title, the game's localized UIBuildFacilities
+// BuildFacilitiesTitle; the game draws nothing when build mode closes, so that line is ours.
+inline std::string BuildModeTitle() { return GameString("UIBuildFacilities", "BuildFacilitiesTitle", ScreenUnnamed); }
+inline constexpr Word BuildModeLeft{"BuildModeLeft"};
+// A line break typed into a multiline text box (Enter), spoken as a word instead of an empty echo.
+inline constexpr Word TextInputNewLine{"TextInputNewLine"};
+
 } // namespace Vocab

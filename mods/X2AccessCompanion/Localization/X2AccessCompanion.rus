@@ -12,7 +12,7 @@
 PluralRule="slavic"
 ; Нормализатор речи: слова ЗАГЛАВНЫМИ читаются как обычные, кроме этих (через пробел или запятую,
 ; заглавными). XCOM игра пишет латиницей, и здесь так же.
-SpeechAcronyms="ОЗ НЛО ПБМ ОК"
+SpeechAcronyms="ОЗ НЛО ПБМ ОК ИИ II III IV VI VII VIII IX"
 SpeechXcomWord="XCOM"
 ScreenUnnamed="Экран"
 SectionUnnamed="Раздел"
@@ -773,3 +773,6 @@ EngineVolume=" Громкость"
 HackCancelled="Взлом отменен"
 
 StartupActive="X2 Access работает."
+
+BuildModeLeft="Режим строительства закрыт"
+TextInputNewLine="Новая строка"

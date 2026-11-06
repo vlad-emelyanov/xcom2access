@@ -801,6 +801,26 @@ different ways at once, and each half of the mod owns one.
   at all. Re-providing those two is most of what this surface is for. Launch goes through
   `UIButton::Click()`, which self-gates on `IsDisabled && bIsVisible`; the slot buttons go through
   the slot object's own `HandleClick("theButton"/"theButton2")`.
+- ⛔ **The pad's X reaches the screen only through a Backspace secondary (NS-096).** The Menu layer
+  maps X to Backspace and hides the real X, so `FXS_BUTTON_X` never arrived and X was dead while the
+  game's own hint advertised it. In controller mode every node of the screen that has no secondary
+  of its own carries `LaunchCovertAction(true)`, which hands the SCREEN `kCmdButtonX` (302) through
+  `OnUnrealCommand` (`:1087`), the input path, as the save screen's delete does, from every node, a
+  slot that offers EDIT included. EDIT is the game's Y, and in controller mode it is the slot's Y
+  (Space, the tooltip key; a slot has no tooltip, so nothing is overridden). It does NOT hand the screen
+  `FXS_BUTTON_Y`: `EditSoldierLoadout` (`:1020`) acts only while `bIsSelectingSlots`, the game's own
+  slot mode that this recipe never enters, so the key would be silent. The slot's own
+  `HandleClick("theButton2")` is called instead (the companion's `EditCovertActionLoadout`). The game
+  answers X in every input mode (no `ISCONTROLLERACTIVE` test in that case), but keyboard and mouse
+  mode get no secondary here: Backspace stays the game's, Enter on CONFIRM is the launch. A refused
+  launch is spoken from what the screen exposes: the button's label with `Disabled` when
+  `CanBeginAction` says no, the card's lock line when the button is hidden.
+- ⛔ **Returning from a picker resumes the node the player pressed (NS-095).** The navigator parks the
+  cursor of a screen that something covers, and the return resumes it (title skipped, the node
+  spoken, so a filled slot reads as its new soldier). The park used to be refused on the very poll
+  the picker was pushed: the stack walk goes blank until the pushed screen is inited, and `ParkFocus`
+  read "not on the stack". A probe-failed detach now parks through a blank walk
+  (`Detach(covered)`); the prune drops it if the screen really left.
 - ⛔ **Selecting a row is DESTRUCTIVE, so once a slot is filled the list stops selecting.**
   `SelectedItemChanged` (`:883`) calls `ClearSlots()` BEFORE switching `ActionRef`, submitting a
   game state that empties the OUTGOING action's staff and cost slots. For a sighted player that

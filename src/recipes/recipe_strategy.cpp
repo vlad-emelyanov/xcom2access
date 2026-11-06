@@ -1539,9 +1539,27 @@ std::unique_ptr<GraphRender> BuildWeaponUpgrade()
                     GameUI::SelectWeaponUpgradeRow(GameUI::ReadWeaponUpgrade(gScreen),
                         GameUI::WeaponUpgradeList::Slots, index);
                 }};
+                // The game's own OnItemClicked → ChangeActiveList moves ITS navigator into the
+                // picker at once, but our cursor still stands on the slot node (it survives the
+                // rebuild as the mirror row), so nothing was spoken and only RB reached the
+                // picker. When the picker is up after the press, suggest the row the game
+                // selected: the rerender takes it, and the landing speaks the picker's title
+                // (SELECT UPGRADE) with that row. A refused press (a disabled slot) leaves the
+                // picker closed and nothing is suggested.
                 vt.OnActivate = [index]() {
                     GameUI::ActivateWeaponUpgradeRow(GameUI::ReadWeaponUpgrade(gScreen),
                         GameUI::WeaponUpgradeList::Slots, index);
+                    const GameUI::WeaponUpgradeView after = GameUI::ReadWeaponUpgrade(gScreen);
+                    if (!after.upgradesActive)
+                        return;
+                    int landOn = -1;
+                    for (const GameUI::WeaponUpgradeRow& row : after.upgrades) {
+                        if (landOn < 0 || row.index == after.upgradesSelected)
+                            landOn = row.index;
+                    }
+                    gState.NextSuggestedMove = ControlId::Structural(landOn >= 0
+                            ? "wupgrade/upgrade/" + std::to_string(landOn)
+                            : std::string("wupgrade/upgrades/empty"));
                 };
                 if (!start.IsValid() && index == view.slotsSelected)
                     start = id;
@@ -2797,8 +2815,16 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
                 vt.Announcements.back().Kind = AnnouncementKinds::Label;
                 // Read gScreen at activation: the handler runs from the input drain, a frame or
                 // more after this render. The handler checks affordability itself.
-                vt.OnActivate = [idx = atoi(index.c_str())]() {
-                    GameUI::RevealDarkEvent(gScreen, idx);
+                // The reveal flips this card to its open face under a NEW id, so the pressed
+                // node vanishes and the kernel would park focus on whatever came before the
+                // card (the High Alert card above it). Suggest the card's own open face: the
+                // rerender after the action honours it, and the landing then speaks the card
+                // the game just turned over. A refused reveal (cannot afford) changes nothing,
+                // the suggestion names a node that does not exist, and the kernel drops it.
+                const std::string openFace = key + "card/" + index + "/open/face";
+                vt.OnActivate = [idx = atoi(index.c_str()), openFace]() {
+                    if (GameUI::RevealDarkEvent(gScreen, idx))
+                        gState.NextSuggestedMove = ControlId::Structural(openFace);
                 };
                 b.AddItem(ControlId::Structural(key + base + "reveal"), std::move(vt));
                 added++;
@@ -3867,12 +3893,58 @@ void BuildCovertActionSlots(GraphBuilder& b, const std::vector<WireRecord>& word
         if (!edit.empty()) {
             vt.Announcements.emplace_back(NodeAnnouncement::Static(edit));
             vt.Announcements.back().Kind = AnnouncementKinds::Value;
-            vt.OnSecondary
-                = [index]() { CallCovertActionSlotVerb("EditCovertActionLoadout", index); };
+            // Controller mode: Backspace is the pad's X, which launches from every node (NS-096),
+            // so EDIT rides pad Y, the Space that reads a tooltip. A slot has no tooltip, so Y is
+            // free on this node. The game's own Y (FXS_BUTTON_Y -> EditSoldierLoadout) works only
+            // inside its slot-selection mode, which this recipe never enters, so the slot's own
+            // handler is called, the same HandleClick("theButton2") that path ends in.
+            auto editSlot = [index]() { CallCovertActionSlotVerb("EditCovertActionLoadout", index); };
+            if (KeyboardGate::ControllerMode())
+                vt.OnTooltip = editSlot;
+            else
+                vt.OnSecondary = editSlot;
         }
 
         b.AddItem(ControlId::Structural("covert/slot/" + std::to_string(index)), std::move(vt));
     }
+}
+
+// CONFIRM ACTION. `viaPadX` is the pad's X: it goes through the screen's OWN input path (the
+// screen's OnUnrealCommand answers FXS_BUTTON_X with OnLaunchClicked, UICovertActions.uc:1087), as
+// the save screen's delete does. The CONFIRM stop's Enter clicks the button, the same handler.
+// The game's X is silent when CanBeginAction refuses (a required slot empty, a cost unaffordable) or
+// the button is hidden (an action already running, influence unmet), so the refusal is SAID here
+// from what the screen exposes: the button's label and its disabled state, or the card's lock line.
+void LaunchCovertAction(bool viaPadX)
+{
+    if (viaPadX && !KeyboardGate::ControllerMode())
+        return;
+    const GameUI::CovertActionsView live = GameUI::ReadCovertActions(gScreen);
+    if (viaPadX && (!live.launch || live.launchDisabled)) {
+        const std::vector<WireRecord>& words = FetchCovertActionWords(live);
+        std::string line;
+        if (live.launch) {
+            const WireRecord* rec = FindRecord(words, "confirm");
+            line = rec ? RecField(*rec, "label") : std::string();
+            AppendPhrase(line, std::string(Vocab::Disabled));
+        } else if (const WireRecord* card = FindRecord(words, "card")) {
+            line = JoinParts(*card, {"locklabel", "lockreason"});
+        }
+        if (!line.empty())
+            Narrator::Say(Narrator::Channel::Focus, line);
+        LOG_INFO("MenuNavigator: covert launch by pad X refused (button %s)",
+            live.launch ? "disabled" : "hidden");
+        return;
+    }
+    // Remembered BEFORE the press: the alert it raises takes the current screen.
+    GameUI::CallCompanion(kCovertActionReaderClass, "RememberCovertLaunch", nullptr, nullptr);
+    if (viaPadX)
+        GameUI::SendScreenCommand(live.screen, GameUI::kCmdButtonX);
+    else
+        GameUI::ActivateCovertActionLaunch(live);
+    gPendingCovertLaunch = {true, CovertClock::now(), live.screen};
+    LOG_INFO("MenuNavigator: covert launch pressed%s, watching for the start",
+        viaPadX ? " (pad X)" : "");
 }
 
 std::unique_ptr<GraphRender> BuildCovertActions()
@@ -3908,15 +3980,7 @@ std::unique_ptr<GraphRender> BuildCovertActions()
             vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
             vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
         } else {
-            vt.OnActivate = []() {
-                const GameUI::CovertActionsView live = GameUI::ReadCovertActions(gScreen);
-                // Remembered BEFORE the press: the alert it raises takes the current screen.
-                GameUI::CallCompanion(
-                    kCovertActionReaderClass, "RememberCovertLaunch", nullptr, nullptr);
-                GameUI::ActivateCovertActionLaunch(live);
-                gPendingCovertLaunch = {true, CovertClock::now(), live.screen};
-                LOG_INFO("MenuNavigator: covert launch pressed, watching for the start");
-            };
+            vt.OnActivate = []() { LaunchCovertAction(/*viaPadX*/ false); };
         }
         b.AddItem(ControlId::Structural("covert/confirm"), std::move(vt));
     }
@@ -3926,7 +3990,21 @@ std::unique_ptr<GraphRender> BuildCovertActions()
     AddResourceStop(b);
     if (start.IsValid())
         b.SetStart(start);
-    return b.Build();
+    std::unique_ptr<GraphRender> render = b.Build();
+
+    // NS-096: the pad's X is CONFIRM ACTION on this screen (the game's own hint), but the Menu layer
+    // sends X as Backspace and hides the real X, and Backspace is the focused node's secondary verb.
+    // So in controller mode every node that has no secondary of its own (a slot's EDIT keeps its own:
+    // the pad has no other key for it) gets the launch as its secondary, and X works wherever focus
+    // is. Keyboard and mouse mode keep none: Backspace stays the game's, and Enter on the CONFIRM
+    // stop is the keyboard's launch.
+    if (render && KeyboardGate::ControllerMode()) {
+        for (GraphNode* node : render->Order) {
+            if (node && !node->Vtable.OnSecondary)
+                node->Vtable.OnSecondary = []() { LaunchCovertAction(/*viaPadX*/ true); };
+        }
+    }
+    return render;
 }
 
 // ⚠ No second focus test here, unlike the choose-facility probe's: FindCovertActionsScreen already
@@ -5413,10 +5491,11 @@ std::unique_ptr<GraphRender> BuildBondScreen()
         if (canCycle) {
             // NextSoldier()/PrevSoldier() through the companion — the game's own CycleToSoldier,
             // which also re-points every armory screen underneath at the new soldier.
+            // NO StateText, on purpose: the armory family's cycle watch (avenger.cpp,
+            // PollSoldierCycle) is the ONE place a soldier switch is spoken, whichever input made
+            // it, and the bond screen is on its list. A StateText here said the new soldier a
+            // second time in different words (rank and name, then the watch's line).
             vt.OnAdjust = [](int sign, bool) { CallBondVerb("CycleSoldier", sign > 0 ? 1 : -1); };
-            vt.StateText = []() {
-                return BondSoldierLine(FetchBondWords(GameUI::ReadBondScreen(gScreen)));
-            };
         }
         b.AddItem(ControlId::Structural("bonds/soldier"), std::move(vt));
     }

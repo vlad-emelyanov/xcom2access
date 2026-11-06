@@ -366,3 +366,5 @@
     "TutorialReaderUnavailable",
     "ScreenUnnamed",
     "SectionUnnamed",
+    "BuildModeLeft",
+    "TextInputNewLine",

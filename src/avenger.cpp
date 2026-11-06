@@ -196,6 +196,29 @@ void OnTick()
                 gate.blocker);
     }
 
+    // Build mode is a screen over the grid (UIBuildFacilities) that draws its own overlay and title
+    // at once; neither entering it (A on an empty slot, the grid's own X, Engineering's button) nor
+    // leaving it (B) spoke anything. The entry word is the overlay's own title, the game's
+    // localized BuildFacilitiesTitle; the game draws nothing on the way out, so that line is ours.
+    // Debounced over two polls because the stack walk goes blank for a poll while screens re-push,
+    // and a flicker must not say "closed". Not gated on who owns input: the state is the game's.
+    {
+        static bool sBuildMode = false;
+        static int sBuildFlip = 0;
+        const bool inBuild = gate.gridOnStack && gate.buildOnStack;
+        if (inBuild == sBuildMode) {
+            sBuildFlip = 0;
+        } else if (++sBuildFlip >= 2) {
+            sBuildFlip = 0;
+            sBuildMode = inBuild;
+            // Leaving with the grid gone too is the player leaving the Avenger, not build mode.
+            if (inBuild)
+                Narrator::Say(Narrator::Channel::Focus, Vocab::BuildModeTitle());
+            else if (gate.gridOnStack)
+                Narrator::Say(Narrator::Channel::Focus, Vocab::BuildModeLeft);
+        }
+    }
+
     // The poll runs only while the grid is the current screen — the geoscape and every other
     // strategy screen cost nothing. The falling edge gets ONE more call: the companion resets
     // its change detection when its own lookup returns none, and without that call it would

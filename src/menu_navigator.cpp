@@ -623,11 +623,21 @@ void SpeakMove(const GraphNode* from, const GraphNode* to, const std::string& tr
 
 // Keep the attached recipe's cursor if its screen is only being COVERED — still live on the
 // stack — rather than closed. A screen the stack does not manage is never parked.
-void ParkFocus()
+//
+// `covered` is the probe-failed detach: something else took the keys while this screen stayed
+// where it was. ⛔ The stack walk goes BLANK while a pushed screen is not yet inited (the game
+// builds the personnel picker for about a second: "stack valid 0" in the gap log) and the detach
+// lands on exactly that poll, so "not on the stack" there was a blank read, not the screen
+// leaving. It parked nothing, and the return came back on the first section (NS-095: a covert
+// slot's picker, the squad's soldier picker and armory). A blank walk therefore parks on the
+// covered path; PruneParkedFocus drops the entry on the first poll that reads the stack without
+// the screen, so a screen that really closed behind the blank walk is forgotten as before. Gate
+// and error detaches keep the strict test.
+void ParkFocus(bool covered = false)
 {
     if (!gAttached || !gActive || !gScreen || !gState.CurKey.IsValid())
         return;
-    if (!GameUI::IsScreenOnStack(gScreen))
+    if (!GameUI::IsScreenOnStack(gScreen) && !(covered && !GameUI::StackReadable()))
         return;
     std::erase_if(gParked, [](const ParkedFocus& p) { return p.screen == gScreen; });
     if (gParked.size() >= kMaxParked)
@@ -668,7 +678,7 @@ std::optional<GraphState> TakeParkedFocus(const Recipe* recipe, void* screen)
     return std::nullopt;
 }
 
-void Detach()
+void Detach(bool covered = false)
 {
     const char* name = gActive ? gActive->logName : "?";
     // Tray ENTITY keys only ("geoscape/e<ObjectID>"): a slot key names a position, not a place,
@@ -684,7 +694,7 @@ void Detach()
     // load itself.
     if (gAttached && gActive == &kDialogRecipe && gLoadStartedMs)
         gLoadStartedMs = GetTickCount64();
-    ParkFocus();
+    ParkFocus(covered);
     ClearGeoscapeHover();
     GeoScanner::DisarmRing();
     // The alert text cache is keyed on symbol+path+name, which is self-invalidating for a
@@ -1750,7 +1760,7 @@ void OnTick()
         }
 
         if (gActive->Probe() != gScreen) {
-            Detach();
+            Detach(/*covered*/ true);
             return;
         }
 

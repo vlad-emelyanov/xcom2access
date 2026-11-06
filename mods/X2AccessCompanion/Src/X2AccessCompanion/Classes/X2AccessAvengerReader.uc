@@ -299,6 +299,14 @@ private function string DescribeSelection(UIFacilityGrid Grid, int Index)
 	return Result;
 }
 
+// The game's own tag word without the square brackets it draws around it.
+private function string StripBrackets(string Tag)
+{
+	Tag = Repl(Tag, "[", "");
+	Tag = Repl(Tag, "]", "");
+	return Tag;
+}
+
 // The room's state, from the retained booleans the overlay's own setters wrote.
 //
 // "Locked" is the one word here that closes a real parity gap rather than mirroring text.
@@ -315,10 +323,12 @@ private function string DescribeCondition(UIFacilityGrid_FacilityOverlay Overlay
 	// "row 3, column 3. locked" to a player whose game is Russian. m_strLocked is literally what
 	// the game prints in the status line once a room is un-excavated rather than tutorial-locked,
 	// so on that room this stops being our gloss and becomes the screen's own text.
+	// The game writes these as bracketed tags on the overlay. The word stays the game's; the
+	// brackets are drawing, and a reader says them aloud or swallows them unpredictably.
 	if (Overlay.bLocked)
-		return Overlay.m_strLocked;
+		return StripBrackets(Overlay.m_strLocked);
 	if (Overlay.bUnderConstruction)
-		return Overlay.m_strUnderConstruction;
+		return StripBrackets(Overlay.m_strUnderConstruction);
 
 	// Clearing needs no word of ours: UpdateClearingRoom puts Room.GetClearingInProgressLabel()
 	// straight into strTitle — unconditionally, not focus-gated — so Label already says
