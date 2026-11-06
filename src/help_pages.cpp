@@ -74,9 +74,9 @@ const Vocab::Word kTacticalWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Voca
 // brief and the soldier switch are not live.
 const Vocab::Word kTutorialWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Vocab::HelpWorld3,
     Vocab::HelpTutorial4, Vocab::HelpWorld5, Vocab::HelpWorld6, Vocab::HelpSounds};
-const Vocab::Word kGeoscape[] = {Vocab::HelpGeo1, Vocab::HelpGeo2, Vocab::HelpSounds};
+const Vocab::Word kGeoscape[] = {Vocab::HelpGeo1, Vocab::HelpGeo2};
 const Vocab::Word kAvengerGrid[] = {Vocab::HelpAvenger1};
-const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2, Vocab::HelpSounds};
+const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2};
 // Unread has no page of its own: it speaks Vocab::NavHelpUnavailable directly.
 
 // Controller mode: the same pages, worded in pad inputs (docs/input-map.md, the controller table).
@@ -92,9 +92,9 @@ const Vocab::Word kPadTacticalWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWor
 const Vocab::Word kPadTutorialWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
     Vocab::HelpPadWorld3, Vocab::HelpPadTutorial4, Vocab::HelpPadWorld5,
     Vocab::HelpPadWorld6, Vocab::HelpPadSounds};
-const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2, Vocab::HelpPadSounds};
+const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2};
 const Vocab::Word kPadAvengerGrid[] = {Vocab::HelpPadAvenger1};
-const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2, Vocab::HelpPadSounds};
+const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2};
 
 const Pages kContexts[] = {
     PAGES(kMultilineText, kPadMultilineText), PAGES(kHacking, kPadHacking),
@@ -159,17 +159,15 @@ bool sHave = false;
 bool sGlossary = false;
 size_t sEntry = 0;
 
-// The contexts whose last page is the Sounds page. Not the hacking overlay, text entry, targeting
-// or free aim, where Enter and A already mean something the glossary must not take, and not the
-// Avenger grid, where the pad's A is not ours to claim.
+// The contexts whose last page is the Sounds page: only where the tones can PLAY, which is the
+// tactical layer (the cues are registered under the tactical sound manager alone). Everywhere else
+// the glossary would steal Enter for nothing.
 bool OffersGlossary(Context context)
 {
     switch (context) {
     case Context::TacticalHud:
     case Context::TacticalWorld:
     case Context::TutorialWorld:
-    case Context::Geoscape:
-    case Context::Menu:
         return true;
     default:
         return false;
@@ -227,6 +225,19 @@ void Init()
     // these win over the menu's and the HUD's Enter and the tile cursor's Backspace.
     InputArbiter::RegisterClaim({VK_RETURN, InputArbiter::ModNone, [] { return GlossaryOpen(); },
         OnPlayPress(), "sound glossary: play the entry (Enter, pad A)"});
+    // Any other key closes the glossary at once, so the claims release the instant the player does
+    // something else. An observer only RECORDS (it runs in the window procedure): one bool write.
+    // The pad's own non-Enter inputs are the game's and never reach an observer; for those the
+    // 8 s window still applies.
+    InputArbiter::Observer closer;
+    closer.onKey = [](const InputArbiter::KeyEvent& e) {
+        const bool help = e.vk == VK_OEM_2 && (e.mods & InputArbiter::ModShift) != 0;
+        if (e.vk == VK_RETURN || help || (e.vk == VK_BACK && GlossaryOpenInWorld()))
+            return;
+        sGlossary = false;
+    };
+    closer.description = "sound glossary: any other key closes it";
+    InputArbiter::RegisterObserver(closer);
     InputArbiter::RegisterClaim({VK_BACK, InputArbiter::ModNone,
         [] { return GlossaryOpenInWorld(); }, OnPlayPress(),
         "sound glossary: play the entry (pad A in the tactical world)"});

@@ -1056,15 +1056,13 @@ when it closes.
 ### NS-094 Audio tone glossary
 `fixed-unverified` · `P2` · `help_pages.cpp`, `X2AccessSoundGlossary`, `X2AccessWallTones.Preview`, `X2AccessVocab`
 
-Built: the help's last page in the tactical world, HUD layer, Geoscape and menus is "Sound glossary".
+Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary".
 Pressing the help key again (`?`, LT + Back) steps 13 entries (sight gained / lost, six cover knocks,
 four wall tones, flanked), each speaking its name and meaning; Enter (pad A) plays the entry just
 named; past the last entry help restarts at page one. Verify on a Gatecrasher mission: each entry
-sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); in the Avenger or at
-the main menu the entries speak and Enter says "Unavailable" (the cues are registered under the
-tactical sound manager only); pad A plays in the world (Backspace), HUD and menu layers; the glossary
-ends after 8 s idle or a context change. Not offered in targeting, free aim, hacking, text entry and the
-Avenger grid (Enter or A already mean something there). Rule: every new earcon adds its entry.
+sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); the page is absent from
+menu, Geoscape and Avenger help; pad A plays in the world (Backspace) and HUD layers; the glossary
+ends after 8 s idle, a context change or any other keyboard key (Enter then reaches the game again). Rule: every new earcon adds its entry.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")
