@@ -294,6 +294,12 @@ DirectInput path would not be hidden at all. Unproven for a physical pad; owed i
 The dev harness cannot rely on the engine's pad, so it also delivers a virtual press at the script
 level (below).
 
+**Pad X is Backspace, so a game verb on `FXS_BUTTON_X` needs a secondary.** The covert actions recipe
+gives every node without its own secondary `LaunchCovertAction`, which hands the screen
+`FXS_BUTTON_X` in controller mode only (`surfaces/strategy.md`, NS-096). No new key is claimed:
+the one Backspace claim already runs the focused node's secondary. On a covert slot that offers EDIT,
+pad Y (Space, the tooltip claim) runs EDIT, since the slot has no tooltip of its own.
+
 **Virtual pad past the shell.** `/pad` queues a press that the dev build plays three ways: merged into
 `XInputGetState`, read by the mod's own layer, and, unless the mod's layer acts on that input itself,
 delivered as `XComInputBase.InputEvent(cmd, FXS_ACTION_PRESS)` then `FXS_ACTION_RELEASE` on the live
@@ -502,6 +508,8 @@ target hotkeys (`UITacticalHUD.uc:432`). The dev harness answers what a key answ
 ## Help pages: a claim is not finished until `?` says it
 
 `?` speaks context help from `src/help_pages.cpp`, one `Help*` page per press (words on `X2AccessVocab`, INT and RUS). ⛔ **A new tactical, Avenger or Geoscape claim, or a changed gate, must be added to its context's help page in the same change**, checked against this file: a key the help does not name is a key a blind player cannot learn from the game, and a page naming a key the context no longer has is worse than silence. Contexts, most specific first: multiline text entry, hacking, a non-ambient recipe (Geoscape or menu), free aim, targeting with a target list, a focused HUD layer, tactical world (the tutorial swaps one page), the Geoscape, the Avenger grid. A context is computed from the same published flags the claims gate on, never from engine memory. In controller mode (`KeyboardGate::ControllerMode()`, a published flag) each page is worded in pad inputs instead (`HelpPad*` words, one per keyboard page, same order and page count); mouse mode keeps the keyboard wording.
+
+⛔ **The sound glossary (NS-094) takes Enter, and the pad's A, while it is open.** The last help page of the tactical HUD and tactical world (and tutorial) contexts is "Sound glossary"; pressing help again steps its 13 entries and Enter plays the entry just named. The claims are registered first (`HelpPages::Init`, from `Input::Init`) and live only while the glossary is open (8 s after the last help press or play, same context, and closed at once by any other keyboard key). Pad A is Enter in the Hud layer and Backspace in World, so Backspace is claimed too, in controller mode in the tactical world only. Offered only where the tones can play (the cues are registered under the tactical sound manager alone), so menus, the Geoscape, the Avenger, targeting, free aim, hacking and text entry never lose Enter to it.
 
 Pad help pages, source of each game-native claim (SrcOrig `XComGame/Classes/`, read, not yet live-verified):
 - `HelpPadText1` deliberately names keyboard keys: text entry needs a keyboard, and the keyboard stays on in controller mode.

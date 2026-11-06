@@ -23,6 +23,7 @@ struct AvengerGate {
     bool gridOnStack = false; // UIFacilityGrid is somewhere on the stack
     bool current = false;     // ...and it is the first entry, i.e. GetCurrentScreen() == it
     bool buildMode = false;   // UIBuildFacilities is above it — which does NOT block
+    bool buildOnStack = false; // UIBuildFacilities is above the grid anywhere, covered or not
     char blocker[64] = {};    // what sits on top instead, when it is not; for the log
 
     bool Active() const { return current; }

@@ -89,7 +89,7 @@ All ✅ — shell recipes: `UIShellDifficulty`, `UISecondWave`, `UIShellNarrativ
 | `UIDialogueBox` | the universal modal (confirmations, errors) | ✅ |
 | `UIInputDialogue` | text entry | ✅ observer |
 | `UIProgressDialogue` | blocking progress spinner | ✅ popup recipe |
-| `UIReconnectController` | controller-disconnect variant of the above | ⚠ P3 — chain-covered only if the popup probe walks the class chain |
+| `UIReconnectController` | controller-disconnect variant of the above | ✅ own recipe `kReconnectRecipe` (NS-093; the popup probe matches `UIProgressDialogue` exactly) |
 | `UIRedScreen` | dev warning overlay (`-noRedScreens` suppresses) | ✅ |
 
 ## 4. Avenger — HUD, rooms, facilities

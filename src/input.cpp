@@ -55,6 +55,9 @@ void Init()
     // read at all: a generic menu page is short, a wrong one is worse.
     RegisterClaim({VK_OEM_2, ModShift, nullptr, OnPress([] { HelpPages::Speak(); }),
         "?: context help"});
+    // The sound glossary's play claims (Enter, pad A), live only while the glossary is open and
+    // registered here, first, so they outrank every surface's claim on the same key.
+    HelpPages::Init();
 
     LOG_INFO("Input: hotkey claims registered");
 }

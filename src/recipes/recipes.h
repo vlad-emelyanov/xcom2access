@@ -106,9 +106,10 @@ extern const Recipe kMissionSummaryRecipe;
 extern const Recipe kChosenSummaryRecipe;
 extern const Recipe kLootRecipe;     // the mid-mission loot receipt (UIInventoryTactical)
 extern const Recipe kCharInfoRecipe; // the soldier sheet (UITacticalCharInfoScreen)
+extern const Recipe kReconnectRecipe; // the controller-unplugged dialog (UIReconnectController)
 
 // How many of the above kRecipes must list. Pinned by a static_assert next to the array.
-constexpr std::size_t kRecipeCount = 69;
+constexpr std::size_t kRecipeCount = 70;
 
 } // namespace Recipes
 } // namespace MenuNavigator
