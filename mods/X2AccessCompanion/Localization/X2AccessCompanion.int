@@ -15,7 +15,7 @@
 PluralRule=""
 ; Speech normaliser: all-caps words are spoken in sentence case except these (spaces or commas,
 ; upper case); XCOM in any case is spoken as the second word.
-SpeechAcronyms="HP XP AP UFO AWC GTS PCS HQ EMP DNA II III IV"
+SpeechAcronyms="HP XP AP UFO AWC GTS PCS HQ EMP DNA AI UI ID II III IV VI VII VIII IX"
 SpeechXcomWord="X-Com"
 ScreenUnnamed="Screen"
 SectionUnnamed="Section"

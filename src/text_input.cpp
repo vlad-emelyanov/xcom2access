@@ -172,17 +172,20 @@ void AnnounceDialog(const GameUI::TextInputView& view, const GameUI::TextFieldSt
     auto append
         = [&line](const std::string& part) { X2Access::Graph::AppendPhrase(line, part); };
     append(Vocab::TextInputRole);
-    append(s.text.empty() ? std::string(Vocab::TextInputEmpty) : Utf8(s.text));
-    if (s.HasSelection() && static_cast<size_t>(s.selEnd - s.selBegin) == s.text.size())
-        append(Vocab::Selected);
-    if (view.multiLine)
-        append(Vocab::TextInputConfirmHint);
-    if (line.empty())
-        return;
+    // Two lines, in order: the game's prompt and our role word go through the speech normaliser
+    // (the prompt is the game's ALL-CAPS text), the field's own text does not (the player's words).
     // Alert, not Focus: the player did not press a key to get HERE — a screen appeared over what
     // they were doing. The channel is the label the scrollback shows; routing is the same.
-    // Verbatim: the line carries the field's current text, which is the player's own.
-    Narrator::Say(Narrator::Channel::Alert, line, Narrator::Source::State, /*verbatim*/ true);
+    if (!line.empty())
+        Narrator::Say(Narrator::Channel::Alert, line);
+    std::string field = s.text.empty() ? std::string(Vocab::TextInputEmpty) : Utf8(s.text);
+    auto appendField
+        = [&field](const std::string& part) { X2Access::Graph::AppendPhrase(field, part); };
+    if (s.HasSelection() && static_cast<size_t>(s.selEnd - s.selBegin) == s.text.size())
+        appendField(Vocab::Selected);
+    if (view.multiLine)
+        appendField(Vocab::TextInputConfirmHint);
+    Narrator::Say(Narrator::Channel::Alert, field, Narrator::Source::State, /*verbatim*/ true);
 }
 
 size_t CommonPrefix(const std::wstring& a, const std::wstring& b)
