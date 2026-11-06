@@ -60,10 +60,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
 | [NS-122](#ns-122-crate-markers-read-out-of-range) | fixed-unverified | P2 | Crate markers read out of range |
+| [NS-123](#ns-123-squad-cycle-names-the-soldier-class) | fixed-unverified | P2 | Squad cycle names the soldier class |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-123](#ns-123-squad-cycle-names-the-soldier-class) | open | P2 | Squad cycle names the soldier class |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -571,7 +571,7 @@ objective. Objective: Plant X4". Built, still unheard:
   clause is dropped.
 
 ### NS-123 Squad cycle names the soldier class
-`open` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)
+`fixed-unverified` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)
 
 User request 2026-11-06 (playing, pad): when the bumpers cycle the squad, the line is "Squaddie Matthew
 White. 6 of 6 health. 2 actions"; add the soldier's class after the rank and name ("Squaddie Matthew
@@ -580,6 +580,13 @@ unit, so the class is on screen (check which widget and that it is the class tem
 `X2SoldierClassTemplate.DisplayName`). Non-soldiers (VIPs, Faceless civilians, Chosen-free units) have
 no class: say nothing. Check whether other places that speak the same line (E / Q next unit, the
 squad stop of the scanner) should match; one composer for all.
+
+Fixed (uncompiled): `X2AccessUnitReader.DescribeSelection` joins `DescribeType` (the class template's
+localized `DisplayName`, soldiers only, Rookie included) to the name with `AppendComma`. Parity: the
+soldier panel draws the class icon (`UITacticalHUD_SoldierInfo`, `GetSoldierClassTemplate().IconImage`).
+The scanner squad row is a different composer (`X2AccessSquadReader`) and `;` already had the class.
+To hear: bumper / E / Q on a mission says "Squaddie Matthew White, Ranger. 6 of 6 health. 2 actions";
+a VIP or civilian says no class.
 
 ### NS-122 Crate markers read out of range
 `fixed-unverified` · `P2` · `X2AccessObjectScanner.uc` (`MarkerReachWords`, `GoDestination`, `GoThere`), `X2AccessVocab.uc`

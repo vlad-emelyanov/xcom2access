@@ -611,8 +611,8 @@ private function AddEffectRecords(out string Recs, XComGameState_Unit UnitState)
 
 // What a switch is worth saying: who, in what shape, can they still act, and what can they see.
 // Deliberately shorter than the full block — the player is usually cycling, and the next press
-// supersedes this line anyway (native sends it on the Focus channel). The class, the conditions
-// and the effect names wait for the key.
+// supersedes this line anyway (native sends it on the Focus channel). The class rides the name; the
+// conditions and the effect names wait for the key.
 //
 // The enemy count earns its place on the SHORT line because it is the one value here that
 // changes with the switch rather than describing the soldier: health and actions are facts a
@@ -636,6 +636,11 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	local X2TacticalGameRuleset Rules;
 
 	Result = class'X2AccessTacticalEvents'.static.UnitName(UnitState);
+	// The class rides the name as a clause of the same sentence ("Squaddie Matthew White, Ranger"):
+	// the soldier panel draws the class icon (UITacticalHUD_SoldierInfo.UpdateSoldierInfo,
+	// GetSoldierClassTemplate().IconImage), so the class is on screen; this is its localized name
+	// (DescribeType, the same word the full readout uses). Empty for non-soldiers: nothing added.
+	class'X2AccessHelper'.static.AppendComma(Result, DescribeType(UnitState));
 	AppendPart(Result, class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
 	// Once the mission has ended the HUD is going away and "No actions left" is noise over the
 	// hand-off (2026-11-06: said over the dropship cinematic). The action words wait for a live turn.
