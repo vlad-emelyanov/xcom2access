@@ -14,7 +14,7 @@ priority, or out of scope — is `../ui-inventory.md`, and what is still owed on
 | Surface | Native | Companion / recipe | Rules | Recon |
 |---|---|---|---|---|
 | Main menu, settings, new-campaign flow, pause menu | `game_ui_shell.cpp` | `recipes/recipe_shell.cpp` | shell.md (Settings) | — |
-| View Controller Map (`UIControllerMap`, NS-119) | `game_ui_shell.cpp` (stack finder, `UIGamePad` labels) | `controller map` (`kControllerMapRecipe`, `recipe_shell.cpp`) | shell.md | — (built from `SrcOrig`; unverified) |
+| View Controller Map (`UIControllerMap`, NS-119) | `game_ui_shell.cpp` (stack finder, `UIGamePad` labels) | `controller map` (`kControllerMapRecipe`, `recipe_shell.cpp`) | shell.md | — (built from `SrcOrig`; heard 2026-11-06, round 26) |
 | My2K legal documents + account login (`UIFiraxisLiveLogin`) — the first-launch Terms of Service prompt | `game_ui_my2k.cpp` | — (no companion), `my2k` | shell.md | — (built from `SrcOrig` after a tester report; never run) |
 | Save / load | `game_ui_shell.cpp` | `X2AccessSaveReader.uc`, save/load recipe | shell.md | `save-load-recon.md` |
 | Text-entry dialog | `text_input.cpp` | — (observer, no recipe) | shell.md | `save-load-recon.md` §7.1 |
@@ -47,7 +47,7 @@ priority, or out of scope — is `../ui-inventory.md`, and what is still owed on
 | Skyranger briefing | `dropship.cpp` | `X2AccessDropshipReader.uc` | strategy.md | `dropship-briefing-recon.md` |
 | Modals / alerts | `flash_shadow.cpp` (UIAlert words) | `X2AccessPopupReader.uc`, `popup` | strategy.md | `popup-inventory.md` |
 | Dark events board (`UIAdventOperations`) — a branch of the popup recipe: one stop per card, the pending and active views, reveal | `game_ui_popup.cpp` (the click handler's one call) | `X2AccessPopupReader.DescribeAdventOps`, `popup` (`BuildAdventOperations`) | strategy.md | — (built from `SrcOrig`; never run) |
-| Controller-unplugged dialog (`UIReconnectController`, NS-093) | `game_ui_popup.cpp` (stack finder, message offset) | `reconnect` (`kReconnectRecipe`, `recipe_tactical.cpp`) | tactical.md | — (built from `SrcOrig`; unverified) |
+| Controller-unplugged dialog (`UIReconnectController`, NS-093) | `game_ui_popup.cpp` (stack finder, message offset) | `reconnect` (`kReconnectRecipe`, `recipe_tactical.cpp`) | tactical.md | — (built from `SrcOrig`; heard 2026-11-06, round 26) |
 | Mission blade (`UIMission` + 16 subclasses) | `game_ui_popup.cpp` | `X2AccessMissionReader.uc`, `mission blade` | — | `mission-blade-recon.md` |
 | Skyranger-arrived prompt (`UISkyrangerArrives`) | `game_ui_strategy.cpp` (finder only) | `X2AccessSkyrangerReader.uc`, `skyranger arrives` | strategy.md | — (built from `SrcOrig` alone; recon owed with the first live pass) |
 | Commlink / toasts | `transient_reader.cpp` | `X2AccessTransientReader.uc` | strategy.md | `popup-inventory.md` |

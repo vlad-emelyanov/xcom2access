@@ -64,7 +64,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
-| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -93,13 +92,12 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
 | [NS-034](#ns-034-ufo-and-covert-action-ring-entries) | open | P3 | UFO and covert action ring entries |
 | [NS-038](#ns-038-mission-blade-punts) | fixed-unverified | P3 | Mission blade punts |
-| [NS-118](#ns-118-a-swallowed-lt-chord-button-still-lets-the-lt-tap-fire) | fixed-unverified | P3 | A swallowed LT-chord button still lets the LT tap fire |
-| [NS-119](#ns-119-view-controller-map-is-silent) | fixed-unverified | P3 | View Controller Map is silent |
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
+| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | open | P3 | Controller Map spells the bumpers L B and R B |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -134,7 +132,7 @@ marker named "Plant X4". Still unheard:
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
 
-Not exercised 2026-11-06 (round 25 too: a trooper dropped "Loot available for pickup, expires in 3 turns", the squad was three dead by the time the last soldier could walk 18 tiles, and the marker expired; the Loot ring entry is "Loot: Advent Trooper, expires in 3 turns"). Earlier: (round 16 and the tactical sweep): no loot marker appeared (every corpse said "Recovered at mission end").
+Not exercised 2026-11-06 (round 26 too: three troopers and an officer died, none dropped loot: 'Corpse dropped. Recovered at mission end, nothing to pick up'; round 25: a trooper dropped "Loot available for pickup, expires in 3 turns", the squad was three dead by the time the last soldier could walk 18 tiles, and the marker expired; the Loot ring entry is "Loot: Advent Trooper, expires in 3 turns"). Earlier: (round 16 and the tactical sweep): no loot marker appeared (every corpse said "Recovered at mission end").
 
 Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
 title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
@@ -450,7 +448,7 @@ Hugo Torres, Miss." then "Cover destroyed near Advent Trooper." and "Advent Troo
 Schulz, Miss." preceded by the same line: the named unit is a trooper, not the soldier whose cover a miss chewed
 (or the cover really was the trooper's and the line is right but misleading); find which.
 Round 25 (offline): CAUSE of the enemy-shot lines: the snapshot and the check read each unit's CURRENT tile, and the history runs ahead of the visualization, so an ADVENT Trooper that walked between the two (Launch log: 'Advent Trooper moved' follows each line) stood on new ground with other cover. The snapshot now keeps each unit's tile and a unit that moved is skipped. The grenade silence: the dead trooper is excluded by design, so the snapshot also keeps the cover of the tiles the damage names (DamageTiles) and a tile that lost cover with no unit to name says 'Cover destroyed.'. Unproven offline: that DamageTiles is filled at block start for a grenade; the log lines 'cover snapshot frame', 'cover lost by unit' and 'cover check frame' (tiles that lost cover, moved and skipped) show it.
-Round 25 verifier (pad, Gatecrasher, Frag Grenade from 6 tiles on a trooper on Low Cover): "Throw Grenade at Advent Trooper, Hit.", "4 damage.", "killed!" and NO cover line. Launch log: 'cover snapshot frame 344 damage tiles 36', 'cover check frame 344 unit names 0 moved and skipped 0 tiles that lost cover 0' (DamageTiles IS filled at block start; nothing reads as lost at Completed, so world data is probably not rebuilt yet or the cover object survived: read the tile's cover after the throw). Enemy shots and moves (about 10 across 4 turns) produced no stray cover line (fixed). Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
+Round 25 verifier (pad, Gatecrasher, Frag Grenade from 6 tiles on a trooper on Low Cover): "Throw Grenade at Advent Trooper, Hit.", "4 damage.", "killed!" and NO cover line. Launch log: 'cover snapshot frame 344 damage tiles 36', 'cover check frame 344 unit names 0 moved and skipped 0 tiles that lost cover 0' (DamageTiles IS filled at block start; nothing reads as lost at Completed, so world data is probably not rebuilt yet or the cover object survived: read the tile's cover after the throw). Enemy shots and moves (about 10 across 4 turns) produced no stray cover line (fixed). Round 26 verifier (pad, Gatecrasher, Campaign 13 'sweep base 1'; three Frag Grenades on troopers on Low or High Cover, all killed): every throw logged 'cover snapshot frame N damage tiles 1..39 destroyed actors 0' and 'cover check ... tiles that lost cover 0 destroyed actors 0', no 'cover watch armed', no 'cover recheck ... poll', no 'cover line from damage state' (the watch arms only on destroyed actors N>0), and no cover line spoken: silence is correct there. STILL UNHEARD: a throw with destroyed actors above 0 (needs a visibly destructible car, crate or low wall beside a unit; the benches and planters of the Monument plaza were not destroyable). Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
 is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
 DestroyedActors is filled in the saved frame (replay).
 Round 26 (offline, fixed-unverified): the round 25 log shows the check ran about 6 s after the snapshot (block Completed, after the terrain action's HandleDestructionVisuals) and still read 0 lost tiles, so timing alone is unlikely to be the whole story: either the cover point data is not rebuilt by then, or the grenade destroyed no cover (the log never counted destroyed actors). The SDK gives no event or X2Action that marks the tile cover flags changing (UpdateTileDataCache and ProcessDamageTiles are native). So the check now uses BOTH sources: tile flags first; when they show nothing yet but the damage state lists DestroyedActors and a damage tile had cover at the snapshot, X2AccessCoverWatch re-reads the tiles every 0.25 s for up to 2 s (speaking with names as soon as they show it), and on the last poll falls back to the damage state and says 'Cover destroyed here.'. One line per action, queued after the damage and kill lines. Verify (Gatecrasher, pad): grenade a trooper on low cover. The log tells which case: 'cover snapshot ... destroyed actors N', 'cover check ... covered tiles C destroyed actors N', then if armed 'cover watch armed', 'cover recheck ... poll P ... tiles that lost cover', and 'cover line from damage state' only on the fallback. destroyed actors 0 with no cover line means the cover survived and silence is right. A grenade that destroys a far window beside an uncovered blast zone must stay silent (covered tiles 0), and a window destroyed near covered tiles may false-positive: report it.
@@ -794,23 +792,6 @@ full; a locked room reads "Alien Machinery. row 3, column 1. Locked" with no bra
   (the room re-reads "Open: Engineer required, Decreases Covert Action Duration. button, 1 of 4"; the room node then reads "engineer slots free: 1"); A on the open slot
   speaks "choose who to assign, Mike Martin, Available, button". A one-row list says no "N of M"; still unheard with 2+ engineers.
 
-### NS-112 Sentence-casing flattens proper nouns on the Geoscape and the voice picker
-`open` · `P3` · speech normaliser, `X2AccessGeoScanner`, the voice picker
-
-Found 2026-11-06 (round 23, controller, ring audit of 666 lines): the Geoscape tray and flight lines read the game's
-ALL CAPS labels and sentence-case them, which lowercases every proper noun after the first word: "Avenger departing for
-New mexico", "Avenger arrived at New mexico", "Resource cache: North america", "Scan site, Reaper HQ: New mexico", while
-the mission blade says "New Mexico" in the same run. Also "Uk English 1, button, Preview: X" in the voice picker (a locale
-name the game stores as "UK English"). A trailing abbreviation point also swallows the separator: "Eastern U.S. button,
-Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10".
-
-Round 25 (heard, pad, Save 27): tray and flight lines are right ("Reaper HQ: New Mexico", "Resource Cache: North America", "Scan site, Eastern U.S., button, Making Contact", "Avenger departing for Reaper HQ: New Mexico"). The voice picker FAILED: "Uk English 1, button, Preview: X, 11 of 56" because `UK` was not in `SpeechAcronyms` (the unit test assumed it was). Verifier added `UK` to the English keep-list (unheard). Verify: Armory > soldier > Customize > Character Info > Voice says "UK English". Still uncovered: "Mission Locked! Advent Blacksite, button, Western U.S. 8 of 10" (a digit follows the abbreviation point).
-
-Round 24 (offline): all-caps runs are now TITLE case ("New Mexico", "UK English" via the keep-list, "X-Com
-Headquarters"), and a dotted abbreviation of single capitals followed by a space and a lower-case word gets its
-separator back in the normaliser ("Eastern U.S., button"). `AppendPhrase` is unchanged. Not covered: "Western U.S. 8 of
-10" (a digit follows, not a lower-case word). Verify the Geoscape tray and flight lines and the voice picker by ear.
-
 ### NS-113 LT chords leak their button on the Geoscape
 `fixed-unverified` · `P2` · `gamepad.cpp` (`BuildHideMasks`, `PublishSets`), `input-map.md` (the LT rule)
 
@@ -819,7 +800,7 @@ in World, so in Menu (the Geoscape's layer) no chord took L3 and the raw L3 pass
 `UIStrategyMap.OnUnrealCommand`'s `FXS_BUTTON_L3`. Fix: LT + L3 is now Ctrl+X in Menu, Hud and World (the
 objectives claim is gated on a HUD list on the stack, which the Geoscape's UIAvengerHUD has), and in every layer that
 taps LT every button with no chord is hidden while LT is held (`ltSwallow`), the press taken until its release. Only
-LT + LB / RB in Targeting and FreeAim pass through. Heard 2026-11-06 (round 25, pad): Geoscape LT + L3 speaks the objectives and opens nothing; LT + B / R3 / Start open nothing; bare L3 opens the Chosen database; in free aim LT + A re-announces the throw and does not confirm it. LT + B / R3 / Start DO move the tray focus (NS-118). Still to verify: LT + LB cycling targets in targeting with enemies; releasing LT before L3 does not fire L3 (the virtual pad cannot stagger a release).
+LT + LB / RB in Targeting and FreeAim pass through. Heard 2026-11-06 (rounds 25 and 26, pad): Geoscape LT + L3 speaks the objectives and opens nothing; LT + B / R3 / Start open nothing and move no tray focus (a bare LT tap still pages it, 7 of 7 to 6 of 7); bare L3 opens the Chosen database; in free aim LT + A re-announces the throw and does not confirm it; LT + LB / RB cycle targets in targeting (1 of 2, 2 of 2, 1 of 2). Still to verify: releasing LT before L3 does not fire L3 (the virtual pad cannot stagger a release; needs the physical pad).
 
 ## Avenger and Armory
 
@@ -977,17 +958,6 @@ accepted). Check: title and message; one "Read: …" row per document; Enter ope
 and reads to the end; OK returns to its row; accept all and decline all; the declined-documents
 dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns are not read.
 
-### NS-119 View Controller Map is silent
-`fixed-unverified` · `P3` · pause menu, `UIControllerMap`
-
-Found 2026-11-06 (round 25, pad): A on the pause menu's "View Controller Map" pushes `UIControllerMap` (/status shows it
-focused) and nothing is spoken; B returns to the pause menu. Read its labels, or speak the title and a pointer to LT + Back.
-
-Built round 26 (offline): the labels are localized text (`UIGamePad[16]`, set by `LoadDefaultBattlescape` and injected
-with icon markup), so `kControllerMapRecipe` reads them as one column, "<button>: <action>", after the title and the
-layout's name. Verify: pause menu > View Controller Map, speech says "Controller map, Tactical" (the shell and tactical
-path spawn the Battlescape layout), then Down walks 16 lines starting "A: Take action"; B returns to the pause menu.
-
 ## Input and pad
 
 ### NS-057 Mouse-mode run past the shell
@@ -1102,17 +1072,10 @@ object (Ctrl+Q/E primary, soldier commands ignore Ctrl), on a fresh profile and 
 bindings; Ctrl+Q/E rotate without cycling a soldier in either release order; Controls shows the
 chords and survives Save and restart; finish the GOG tutorial into strategy and audit `Launch.log`.
 
-### NS-118 A swallowed LT-chord button still lets the LT tap fire
-`fixed-unverified` · `P3` · `gamepad.cpp` (`ltSwallow`, the LT tap), `input-map.md` (the LT rule)
+### NS-120 Controller Map spells the bumpers L B and R B
+`open` · `P3` · `recipe_shell.cpp` (`kControllerMapRecipe`), `UIGamePad` labels
 
-Found 2026-11-06 (round 25, pad, Geoscape tray): LT + B, LT + R3 and LT + Start open nothing, as NS-113 intends, but each
-press moved the tray focus one place (`7 of 7`, `6 of 7`, `5 of 7`: PageUp), because the LT release afterwards counts as a
-tap when no chord fired. A hidden button is not a chord, so the tap runs. Make a swallowed press count as chord use, so the
-release does nothing, or say in the input map that the tap is the intended outcome.
-
-Built round 26 (offline): any rising button edge while LT is held as a modifier now cancels the tap, in every layer
-(`gamepad.cpp`, `sChordFired`), whether a chord, a swallowed press or a game-kept button (Targeting bumpers). Verify on
-the Geoscape: LT + B, LT + R3, LT + Start each move no tray focus on the release; a bare LT tap still pages the tray.
+Found 2026-11-06 (round 26, pad, Avenger): View Controller Map (NS-119 now heard: "Controller Map, Avenger", then 16 lines "A: Accept, 1 of 16" ... "D-pad up and down: Select, 16 of 16", B returns) speaks "L B: Previous, 10 of 16" and "R B: Next, 11 of 16" where every other button is a word or one letter ("Left trigger", "Back"). Say "Left bumper" / "Right bumper" (or LB / RB), by the game's own word if it ships one. Unheard in the same run: the map on other layouts (tactical, Geoscape), and "Back: Unused" on the Avenger.
 
 ## Narration and localization
 
