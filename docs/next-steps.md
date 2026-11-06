@@ -61,7 +61,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
-| [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
+| [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
@@ -1042,14 +1042,15 @@ mid-mission (user action, no harness route): the message is spoken; replug: the 
 unchecked: the screen has no button, only the pad's return closes it.
 
 ### NS-094 Audio tone glossary
-`open` · `P2` · `help_pages.cpp`, `X2AccessVocab`, every earcon (`mods/X2AccessCompanion/Sounds/`)
+`fixed-unverified` · `P2` · `help_pages.cpp`, `X2AccessSoundGlossary`, `X2AccessWallTones.Preview`, `X2AccessVocab`
 
-User test 2026-11-05: a line-of-sight cue (`X2Access_LOS_Lost`, the cursor crossing into fog) surprised
-the user, because no help page names any of our sounds. Wanted, as in The Last of Us Part II: a
-glossary reachable from the help that names each tone, says what it means, and PLAYS it on demand
-(sight gained / lost, the six cover knocks, the four wall tones, and the flanked tone `X2Access_Flanked`,
-NS-100: a descending harsh two-note buzz meaning a line's tile or soldier is flanked). Every new earcon (NS-028) adds its
-entry in the same change, so the glossary grows with the tones.
+Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary".
+Pressing the help key again (`?`, LT + Back) steps 13 entries (sight gained / lost, six cover knocks,
+four wall tones, flanked), each speaking its name and meaning; Enter (pad A) plays the entry just
+named; past the last entry help restarts at page one. Verify on a Gatecrasher mission: each entry
+sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); the page is absent from
+menu, Geoscape and Avenger help; pad A plays in the world (Backspace) and HUD layers; the glossary
+ends after 8 s idle, a context change or any other keyboard key (Enter then reaches the game again). Rule: every new earcon adds its entry.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")

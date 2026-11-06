@@ -13,4 +13,9 @@ namespace HelpPages {
 /// the surfaces' published gates, never engine memory, but speaks.
 void Speak();
 
+/// Register the sound glossary's claims (Enter, and Backspace on the pad in the tactical world,
+/// both live only while the glossary is open). Called first from Input::Init so they outrank the
+/// surfaces' own claims on those keys.
+void Init();
+
 } // namespace HelpPages
