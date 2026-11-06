@@ -9,6 +9,7 @@
 // by NAME — which is what reflection does and UnrealScript cannot. See ReadAlertLocalized.
 #include "ue3_reflection.h"
 #include "flash_shadow.h"
+#include "script_call.h"
 
 #include <algorithm>
 #include <cctype>
@@ -67,8 +68,8 @@ constexpr const char* kPopupClasses[] = {
 
 // ⛔ UIProgressDialogue stays EXACT. UIReconnectController extends it, and kPopupRecipe is SECOND
 // in kRecipes — so anything this table newly claims it claims ahead of nearly everything else. A
-// reconnect dialog is a screen no recipe owns and nobody has read, and claiming it would put our
-// stops in front of it sight unseen. Of the fourteen Derived entries only "UIAlert" has any
+// reconnect dialog has a recipe of its own (kReconnectRecipe, NS-093, below), and a tolerant match
+// here would hand it to the popup recipe's buttons instead. Of the fourteen Derived entries only "UIAlert" has any
 // vanilla descendant — the two DLC alerts below — so tolerance on the other thirteen can only ever
 // reach a mod's own override.
 //
@@ -126,6 +127,48 @@ PopupView FindPopupScreen()
     if (v.screen)
         v.className = name;
     return v;
+}
+
+// ---- the controller-unplugged dialog (UIReconnectController, NS-093) ----
+//
+// UIReconnectController extends UIProgressDialogue, which the popup finder matches EXACTLY (see
+// above), so it has a recipe of its own. It IS pushed on the screen stack (the presentation layer
+// pushes it onto the modal movie), so the stack walkers find it and no GObjects scan is needed.
+// Its words are the inherited m_kData, which UIControllerUnplugDialog fills from the presentation
+// layer's own localized var before the push.
+
+namespace {
+
+constexpr const char* kReconnectClass = "UIReconnectController";
+// UIProgressDialogue::m_kData (a FTProgressDialogData) and the description inside it. Pinned in
+// sdk_layout_checks.cpp.
+constexpr int32_t kProgressDataOffset = 0x410;
+constexpr int32_t kProgressDescriptionOffset = 0x10;
+
+} // namespace
+
+void* FindReconnectScreen()
+{
+    void* screen = FindStackScreenRaw(kReconnectClass);
+    return (screen && IsTopStackScreenRaw(screen)) ? screen : nullptr;
+}
+
+bool ReconnectDialogOnStack()
+{
+    return FindStackScreenRaw(kReconnectClass) != nullptr;
+}
+
+std::string ReadReconnectMessage(void* screen)
+{
+    std::string text;
+    if (screen)
+        text = ReadFStringField(screen, kProgressDataOffset + kProgressDescriptionOffset);
+    if (!text.empty())
+        return text;
+    // The screen's copy is empty (not filled yet): the same words live as a localized default on
+    // the presentation layer, which is where the game took them from.
+    return CleanText(LocalizeString(
+        "XComPresentationLayerBase", "m_strPleaseReconnectControllerPC", "XComGame"));
 }
 
 // ---- the mission blade family (UIMission + subclasses) — docs/mission-blade-recon.md ----

@@ -1094,7 +1094,7 @@ void SpeakStateAfterChange(const ControlId& activated = {})
 //    it, or the layer would attach to the screen underneath.
 //  · Settings stacks on the shell, so the shell is last.
 // Each recipe's own definition in src/recipes/ carries the rest of its ordering argument.
-const Recipe* const kRecipes[] = {&kDialogRecipe, &kPopupRecipe,
+const Recipe* const kRecipes[] = {&kDialogRecipe, &kPopupRecipe, &kReconnectRecipe,
     // My2K: pushed over the main menu (the legal documents on a first launch, the account link
     // from the shell's My2K button), raising only dialogs and the text-entry dialog above itself —
     // so above every shell screen and below the dialog. It never shares a stack with the strategy

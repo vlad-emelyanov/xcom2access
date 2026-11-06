@@ -192,6 +192,7 @@
     "ScreenPopup",
     "PopupNoText",
     "PopupDismiss",
+    "ControllerReconnected",
     "CinematicStart",
     "CinematicStartPad",
     "ScreenMissionBlade",

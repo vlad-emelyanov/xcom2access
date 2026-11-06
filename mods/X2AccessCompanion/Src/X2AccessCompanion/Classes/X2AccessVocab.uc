@@ -242,6 +242,7 @@ var localized string RewardAlreadyUnlocked;
 var localized string ScreenPopup;
 var localized string PopupNoText;
 var localized string PopupDismiss;
+var localized string ControllerReconnected;
 var localized string CinematicStart;
 var localized string CinematicStartPad;
 var localized string ScreenMissionBlade;

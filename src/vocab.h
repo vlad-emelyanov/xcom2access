@@ -331,6 +331,9 @@ inline constexpr Word ScreenPopup{"ScreenPopup"};
 inline constexpr Word PopupNoText{"PopupNoText"};
 inline std::string PopupContinue() { return GameString("UIUtilities_Text", "m_strGenericContinue", RoleButton); }
 inline constexpr Word PopupDismiss{"PopupDismiss"};
+// Spoken when the controller-unplugged dialog closes (UIReconnectController, NS-093). The game has
+// no word for the reconnection, only the request to make it, so this one is ours.
+inline constexpr Word ControllerReconnected{"ControllerReconnected"};
 // A full-screen movie opened (movie_subtitles.cpp). The game draws no skip prompt; the pad line
 // names the one key measured live to skip one (Start). Ours: the game has no word for it.
 inline constexpr Word CinematicStart{"CinematicStart"};
