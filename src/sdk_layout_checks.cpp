@@ -858,6 +858,8 @@ static_assert(offsetof(AUIStrategyPolicy_Card, eFaction) == 0x3F0, "policy card 
 static_assert(offsetof(AUIAvengerHUD, ResourceContainer) == 0x420, "avenger HUD resource strip");
 static_assert(offsetof(AUIAvengerHUD, Shortcuts) == 0x43C, "avenger HUD shortcut bar");
 static_assert(offsetof(AUIAvengerHUD, FacilityHeader) == 0x454, "avenger HUD facility header");
+static_assert(offsetof(AUIAvengerHUD, CurrentEngineers) == 0x464, "avenger HUD unstaffed engineer count");
+static_assert(offsetof(AUIAvengerHUD, StaffIcons) == 0x46C, "avenger HUD unstaffed engineer icons");
 
 // ---- the ant farm's Tab layer: the HUD's other panels (game_ui_avenger.cpp ReadShortcutBar /
 // ReadToDoWidget / ReadEventQueue) ----

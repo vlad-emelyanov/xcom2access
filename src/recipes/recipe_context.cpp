@@ -166,6 +166,19 @@ bool AddResourceStop(GraphBuilder& b)
         // a sighted player does not have.
         b.AddItem(ControlId::Structural("resources/" + std::to_string(i)), std::move(vt));
     }
+    // NS-039: the unstaffed-engineer icons beside the strip, one more figure on the same band. The
+    // to-do strip's Staffing category says "an engineer is free" only while an empty engineer
+    // slot exists and never counts; the icons count them regardless, so this is the HUD's fact.
+    if (strip.unstaffedEngineers > 0) {
+        NodeVtable vt;
+        vt.Type = &TextType();
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::UnstaffedEngineers));
+        vt.Announcements.back().Kind = AnnouncementKinds::Label;
+        vt.Announcements.emplace_back(
+            NodeAnnouncement::Static(std::to_string(strip.unstaffedEngineers)));
+        vt.Announcements.back().Kind = AnnouncementKinds::Value;
+        b.AddItem(ControlId::Structural("resources/unstaffed"), std::move(vt));
+    }
     // ⛔ Pop what we pushed. Build() does not check the parent stack, so an unpopped context is
     // silent here and lands on whoever adds a call AFTER this one — which is a live risk, since
     // this is the last line of six builders and will be the last line of more.

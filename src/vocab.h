@@ -542,6 +542,9 @@ inline constexpr Word ResourceCritical{"ResourceCritical"};
 // The stop's own name. The game never labels the strip as a group — to a sighted player it is a
 // band across the top, and its grouping is spatial — so this word has no localized source.
 inline constexpr Word Resources{"Resources"};
+// NS-039: the label of the unstaffed-engineer count the HUD draws as icons beside the strip (one
+// icon per engineer, each a tooltip naming him). No game word: the icons carry no caption.
+inline constexpr Word UnstaffedEngineers{"UnstaffedEngineers"};
 // Said only by the HOTKEY, and only in the one state the stop cannot reach: the strip is ON
 // SCREEN and the Flash capture has nothing for it, because the game paints the strip on a screen
 // change and nothing has changed screens since the capture acquired that panel. Silence there

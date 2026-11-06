@@ -301,6 +301,7 @@ var localized string SellItemFallback;
 var localized string ResourceLow;
 var localized string ResourceCritical;
 var localized string Resources;
+var localized string UnstaffedEngineers;
 var localized string ResourcesNotRead;
 var localized string PolicyEmptySlot;
 var localized string PolicyHeld;
