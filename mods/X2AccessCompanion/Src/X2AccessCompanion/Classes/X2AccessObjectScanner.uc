@@ -176,7 +176,7 @@ var bool bSelValid;
 // The Positions ring's cache (AddPositions). Value types only, the CDO rule. Valid while the same
 // soldier stands on the same tile in the same mission and the history has not moved, so cycling the ring and the
 // RefreshSelection ahead of the slash key cost no second scoring pass.
-var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID;
+var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID, PosCacheMode;
 var TTile PosCacheTile;
 var array<AccessMarker> PosCache;
 
@@ -425,6 +425,9 @@ function GoThere(int Delta, int MoveSet)
 	if (Cat == CAT_POSITIONS && GoOptions.Length == 0)
 	{
 		bSelValid = false;
+		// An empty answer plays no tone, and must also cancel the one the previous spot queued
+		// (a flanked tone is delayed past the knocks), or it sounds over a line that says nothing.
+		class'X2AccessCoverCues'.static.Play(0);
 		NativeResult = EmptyText(CAT_POSITIONS);
 		return;
 	}
@@ -437,6 +440,8 @@ function GoThere(int Delta, int MoveSet)
 	}
 	if (Count == 0)
 	{
+		// Same as the empty ring above: cancel what the previous spot queued.
+		class'X2AccessCoverCues'.static.Play(0);
 		NativeResult = EmptySetText(MoveSet, SelName);
 		return;
 	}
@@ -2999,16 +3004,21 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 	BattleData = XComGameState_BattleData(
 		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
 	MissionID = (BattleData != none) ? BattleData.m_iMissionID : -1;
+	// The cue Mode is part of the key too: the cached detail text was built under it (the flanked
+	// word is spoken in Mode 0 and replaced by the tone otherwise), so a change mid-mission must
+	// rebuild rather than keep a word that no longer matches the cue.
 	bSameSpot = UnitState.ObjectID == PosCacheUnitID && MissionID == PosCacheMissionID
 		&& class'X2AccessTileReader'.static.SameTile(UnitTile, PosCacheTile);
 
-	if (!bSameSpot || HistoryIndex != PosCacheHistory)
+	if (!bSameSpot || HistoryIndex != PosCacheHistory
+		|| class'X2AccessCoverCues'.default.Mode != PosCacheMode)
 	{
 		if (!bSameSpot)
 			SelKeyByCategory[CAT_POSITIONS] = 0;
 		PosCache.Length = 0;
 		PosCacheUnitID = UnitState.ObjectID;
 		PosCacheMissionID = MissionID;
+		PosCacheMode = class'X2AccessCoverCues'.default.Mode;
 		PosCacheTile = UnitTile;
 		PosCacheHistory = HistoryIndex;
 

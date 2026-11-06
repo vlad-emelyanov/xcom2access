@@ -60,7 +60,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
-| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
+| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
@@ -162,7 +162,8 @@ Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INST
 "flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
 (its warning keeps "Seen by N", no dangling comma), arrival line, Squad and cover ring entries, and
 Positions and go-there spots. A line with no flank stays silent, a new step cancels a pending tone.
-The tone must be in the NS-094 glossary.
+The tone must be in the NS-094 glossary. Round 17 also cancels a queued tone on the empty-ring and
+empty-set go-there answers and rebuilds the Positions cache when the cue Mode changes.
 
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
@@ -1029,12 +1030,14 @@ in the main menu moved one row, and in the World layer A gave one preview-and-mo
 still unmeasured.
 
 ### NS-093 Controller disconnect popup is silent
-`open` · `P2` · popup recipes (`game_ui_popup.cpp`: `UIProgressDialogue` is matched exactly), `ui-inventory.md`
+`fixed-unverified` · `P2` · `kReconnectRecipe` (`recipe_tactical.cpp`), `game_ui_popup.cpp`, `X2AccessVocab`
 
-User test 2026-11-05 (tactical, wired pad unplugged): `UIReconnectController` came up and spoke nothing;
-the log shows only the tile reader and HUD standing down. Plugging the pad back in closed it with no
-line either. Wanted: speak the popup's message when it opens, and say the controller is reconnected
-when it closes.
+Cause: the popup recipe matches `UIProgressDialogue` exactly, so its subclass `UIReconnectController`
+(pushed on the stack by `UIControllerUnplugDialog`) had no recipe. Built: a recipe reading the inherited
+`m_kData.strDescription` (the game's own text, falling back to the presentation layer's localized var),
+and a close line "Controller reconnected" (ours, `.int` and `.rus`) from its probe. Verify: unplug the pad
+mid-mission (user action, no harness route): the message is spoken; replug: the close line. Mouse mode
+unchecked: the screen has no button, only the pad's return closes it.
 
 ### NS-094 Audio tone glossary
 `open` · `P2` · `help_pages.cpp`, `X2AccessVocab`, every earcon (`mods/X2AccessCompanion/Sounds/`)
