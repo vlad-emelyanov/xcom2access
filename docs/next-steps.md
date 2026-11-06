@@ -98,6 +98,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
+| [NS-126](#ns-126-armory-room-first-row-reads-view-scientists) | open | P3 | Armory room first row reads View Scientists |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1000,6 +1001,14 @@ Still unheard (nothing on Save 27's list had them):
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
+
+### NS-126 Armory room first row reads View Scientists
+`open` · `P3` · Avenger room recipe
+
+Round 28 (2026-11-06, Save 27, pad): entering the Armory room, its first row spoke "View Scientists,
+button, 1 of 3", which belongs to the Labs room just left. Looks like a stale first row from the
+previous room (a words cache or a write-back racing the room swap). Not investigated: reproduce by
+going Labs, then the Armory, and read the log; check what the screen shows.
 
 ### NS-124 Research list stops after the right stick
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
