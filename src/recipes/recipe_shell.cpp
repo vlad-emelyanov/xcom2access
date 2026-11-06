@@ -613,6 +613,46 @@ std::string NarrativeName()
     return title.empty() ? Vocab::ScreenNarrativeFallback() : title;
 }
 
+// View Controller Map (NS-119): the pause menu's modal showing an image of the pad. Its 16 labels
+// are localized text the screen keeps, so the stop reads them as a column, "<button>: <action>",
+// in the game's slot order. The button names are ours (the image carries them as icons); the
+// actions are the game's own words, so an unused button reads "Unused" exactly as it is drawn.
+std::unique_ptr<GraphRender> BuildControllerMap()
+{
+    const GameUI::ControllerMapView view = GameUI::ReadControllerMap(gScreen);
+    static constexpr Vocab::Word kPadButtons[] = {Vocab::PadBtnA, Vocab::PadBtnX, Vocab::PadBtnB,
+        Vocab::PadBtnY, Vocab::PadBtnLeftStick, Vocab::PadBtnRightStick, Vocab::PadBtnDpadSides,
+        Vocab::PadBtnBack, Vocab::PadBtnStart, Vocab::PadBtnLB, Vocab::PadBtnRB, Vocab::PadBtnLT,
+        Vocab::PadBtnRT, Vocab::PadBtnL3, Vocab::PadBtnR3, Vocab::PadBtnDpadVert};
+    static_assert(sizeof(kPadButtons) / sizeof(kPadButtons[0]) == 16,
+        "UIControllerMap.UIGamePad has sixteen slots");
+    if (view.labels.size() != 16)
+        return nullptr;
+
+    GraphBuilder b;
+    b.BeginStop("buttons");
+    int shown = 0;
+    for (std::size_t i = 0; i < view.labels.size(); i++) {
+        if (view.labels[i].empty())
+            continue;
+        const std::string line =
+            Vocab::Format(Vocab::ControllerMapRowFormat, kPadButtons[i], view.labels[i]);
+        b.AddLabel(ControlId::Structural("cmap/" + std::to_string(i) + "/" + line),
+            [line]() { return line; });
+        shown++;
+    }
+    return shown ? b.Build() : nullptr;
+}
+
+std::string ControllerMapName()
+{
+    const GameUI::ControllerMapView view = GameUI::ReadControllerMap(gScreen);
+    std::string name = view.title.empty()
+        ? Vocab::GameString("UIControllerMap", "m_sControllerMap") : view.title;
+    AppendPhrase(name, view.subtitle);
+    return name;
+}
+
 // The soundtrack picker the difficulty screen's soundtrack row opens (Tactical Legacy Pack
 // only). Same shape as the narrative screen: a choice list, then the confirm button.
 std::unique_ptr<GraphRender> BuildSoundtrack()
@@ -1431,6 +1471,8 @@ const Recipe kDialogRecipe{"dialog", ProbeDialog, BuildDialog, DialogName};
 const Recipe kNarrativeRecipe{
     "narrative content", ProbeFocused<GameUI::FindNarrativeScreen>, BuildNarrative, NarrativeName,
     GameUI::SetNarrativeIndex};
+const Recipe kControllerMapRecipe{"controller map",
+    ProbeFocused<GameUI::FindControllerMapScreen>, BuildControllerMap, ControllerMapName};
 const Recipe kIronManRecipe{
     "ironman", ProbeFocused<GameUI::FindIronManScreen>, BuildIronMan, IronManName};
 const Recipe kSoundtrackRecipe{

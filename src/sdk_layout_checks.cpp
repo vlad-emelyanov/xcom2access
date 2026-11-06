@@ -197,6 +197,16 @@ static_assert(offsetof(AUIShellNarrativeContent, DLCInfos) == 0x510, "narrative 
 static_assert(offsetof(UX2DownloadableContentInfo, NarrativeContentSummary) == 0xB4,
     "DLC narrative summary");
 
+// ---- View Controller Map (UIControllerMap) ----
+static_assert(offsetof(AUIControllerMap, m_sControllerMap) == 0x740, "controller map title");
+static_assert(offsetof(AUIControllerMap, m_sAvenger) == 0x750, "controller map Avenger subtitle");
+static_assert(offsetof(AUIControllerMap, m_sGeoscape) == 0x760, "controller map Geoscape subtitle");
+static_assert(offsetof(AUIControllerMap, m_sTactical) == 0x770, "controller map Tactical subtitle");
+static_assert(offsetof(AUIControllerMap, layout) == 0x7C0, "controller map layout enum");
+static_assert(offsetof(AUIControllerMap, UIGamePad) == 0x7C4, "controller map label array");
+static_assert(sizeof(FUIGamepadLabel) == 0x10, "one FString per label: the array stride");
+static_assert(sizeof(AUIControllerMap::UIGamePad) == 0x100, "sixteen labels");
+
 // ---- the Tactical Legacy Pack hub (UITLEHub) ----
 static_assert(offsetof(AUITLEHub, m_strTitle) == 0x418, "TLE hub title");
 static_assert(offsetof(AUITLEHub, m_strSubtitle) == 0x428, "TLE hub subtitle");

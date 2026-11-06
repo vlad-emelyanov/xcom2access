@@ -1190,4 +1190,25 @@ inline constexpr Word BuildModeLeft{"BuildModeLeft"};
 // A line break typed into a multiline text box (Enter), spoken as a word instead of an empty echo.
 inline constexpr Word TextInputNewLine{"TextInputNewLine"};
 
+// The View Controller Map screen (UIControllerMap): the game draws an image of the pad with a localized
+// label per button; the button NAMES are ours, one word per slot of its UIGamePad array, in slot order
+// (docs/surfaces/shell.md). The row reads "<button>: <label>".
+inline constexpr Word PadBtnA{"PadBtnA"};
+inline constexpr Word PadBtnB{"PadBtnB"};
+inline constexpr Word PadBtnX{"PadBtnX"};
+inline constexpr Word PadBtnY{"PadBtnY"};
+inline constexpr Word PadBtnLeftStick{"PadBtnLeftStick"};
+inline constexpr Word PadBtnRightStick{"PadBtnRightStick"};
+inline constexpr Word PadBtnDpadSides{"PadBtnDpadSides"};
+inline constexpr Word PadBtnBack{"PadBtnBack"};
+inline constexpr Word PadBtnStart{"PadBtnStart"};
+inline constexpr Word PadBtnLB{"PadBtnLB"};
+inline constexpr Word PadBtnRB{"PadBtnRB"};
+inline constexpr Word PadBtnLT{"PadBtnLT"};
+inline constexpr Word PadBtnRT{"PadBtnRT"};
+inline constexpr Word PadBtnL3{"PadBtnL3"};
+inline constexpr Word PadBtnR3{"PadBtnR3"};
+inline constexpr Word PadBtnDpadVert{"PadBtnDpadVert"};
+inline constexpr Word ControllerMapRowFormat{"ControllerMapRowFormat"};
+
 } // namespace Vocab

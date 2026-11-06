@@ -34,6 +34,7 @@ extern const Recipe kSaveLoadRecipe;
 extern const Recipe kCharacterPoolRecipe; // the main menu's character pool (UICharacterPool)
 extern const Recipe kPoolFilesRecipe;     // its import / export picker (UICharacterPool_ListPools)
 extern const Recipe kTLEHubRecipe;        // the Tactical Legacy Pack hub (UITLEHub)
+extern const Recipe kControllerMapRecipe; // pause menu > View Controller Map (UIControllerMap)
 // ---- My2K (recipe_my2k.cpp) ----
 extern const Recipe kMy2KRecipe;          // legal documents + account login (UIFiraxisLiveLogin)
 
@@ -115,7 +116,7 @@ extern const Recipe kCharInfoRecipe; // the soldier sheet (UITacticalCharInfoScr
 extern const Recipe kReconnectRecipe; // the controller-unplugged dialog (UIReconnectController)
 
 // How many of the above kRecipes must list. Pinned by a static_assert next to the array.
-constexpr std::size_t kRecipeCount = 70;
+constexpr std::size_t kRecipeCount = 71;
 
 } // namespace Recipes
 } // namespace MenuNavigator

@@ -1100,6 +1100,12 @@ void OnTick()
             sLtTapHeld = true;
     }
 
+    // NS-118, one rule for every layer: ANY button pressed while LT is held as a modifier cancels
+    // the tap, whether a chord ran, the press was swallowed (no chord mapped) or the game kept it
+    // (the Targeting bumpers). The per-entry marking above covers the chords; this covers the rest.
+    if (sLtTapHeld && (snap.buttons & ~sPrevButtons))
+        sChordFired = true;
+
     PublishSets(snap, ltDown, rtDown, layer);
     sLayer.store(static_cast<uint8_t>(layer), std::memory_order_release);
     sPrevButtons = foreground ? snap.buttons : 0;

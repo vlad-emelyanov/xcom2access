@@ -93,13 +93,13 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
 | [NS-034](#ns-034-ufo-and-covert-action-ring-entries) | open | P3 | UFO and covert action ring entries |
 | [NS-038](#ns-038-mission-blade-punts) | fixed-unverified | P3 | Mission blade punts |
+| [NS-118](#ns-118-a-swallowed-lt-chord-button-still-lets-the-lt-tap-fire) | fixed-unverified | P3 | A swallowed LT-chord button still lets the LT tap fire |
+| [NS-119](#ns-119-view-controller-map-is-silent) | fixed-unverified | P3 | View Controller Map is silent |
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
-| [NS-118](#ns-118-a-swallowed-lt-chord-button-still-lets-the-lt-tap-fire) | open | P3 | A swallowed LT-chord button still lets the LT tap fire |
-| [NS-119](#ns-119-view-controller-map-is-silent) | open | P3 | View Controller Map is silent |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -977,10 +977,15 @@ and reads to the end; OK returns to its row; accept all and decline all; the dec
 dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns are not read.
 
 ### NS-119 View Controller Map is silent
-`open` · `P3` · pause menu, `UIControllerMap`
+`fixed-unverified` · `P3` · pause menu, `UIControllerMap`
 
 Found 2026-11-06 (round 25, pad): A on the pause menu's "View Controller Map" pushes `UIControllerMap` (/status shows it
 focused) and nothing is spoken; B returns to the pause menu. Read its labels, or speak the title and a pointer to LT + Back.
+
+Built round 26 (offline): the labels are localized text (`UIGamePad[16]`, set by `LoadDefaultBattlescape` and injected
+with icon markup), so `kControllerMapRecipe` reads them as one column, "<button>: <action>", after the title and the
+layout's name. Verify: pause menu > View Controller Map, speech says "Controller map, Tactical" (the shell and tactical
+path spawn the Battlescape layout), then Down walks 16 lines starting "A: Take action"; B returns to the pause menu.
 
 ## Input and pad
 
@@ -1097,12 +1102,16 @@ bindings; Ctrl+Q/E rotate without cycling a soldier in either release order; Con
 chords and survives Save and restart; finish the GOG tutorial into strategy and audit `Launch.log`.
 
 ### NS-118 A swallowed LT-chord button still lets the LT tap fire
-`open` · `P3` · `gamepad.cpp` (`ltSwallow`, the LT tap), `input-map.md` (the LT rule)
+`fixed-unverified` · `P3` · `gamepad.cpp` (`ltSwallow`, the LT tap), `input-map.md` (the LT rule)
 
 Found 2026-11-06 (round 25, pad, Geoscape tray): LT + B, LT + R3 and LT + Start open nothing, as NS-113 intends, but each
 press moved the tray focus one place (`7 of 7`, `6 of 7`, `5 of 7`: PageUp), because the LT release afterwards counts as a
 tap when no chord fired. A hidden button is not a chord, so the tap runs. Make a swallowed press count as chord use, so the
 release does nothing, or say in the input map that the tap is the intended outcome.
+
+Built round 26 (offline): any rising button edge while LT is held as a modifier now cancels the tap, in every layer
+(`gamepad.cpp`, `sChordFired`), whether a chord, a swallowed press or a game-kept button (Targeting bumpers). Verify on
+the Geoscape: LT + B, LT + R3, LT + Start each move no tray focus on the release; a bare LT tap still pages the tray.
 
 ## Narration and localization
 
