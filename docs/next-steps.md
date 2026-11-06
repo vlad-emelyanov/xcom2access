@@ -67,6 +67,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-131](#ns-131-lt-rb-before-the-free-aim-starts-reads-free-aim-no-target) | open | P2 | LT+RB before the free aim starts reads "Free aim, no target" |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -115,6 +116,15 @@ differ. Doc paths below are relative to `docs/`.
 <!-- index:end -->
 
 ## Tactical
+
+### NS-131 LT+RB before the free aim starts reads "Free aim, no target"
+`open` · `P2` · `src/gamepad.cpp` (Targeting layer, `LtPassThrough`, `NoteTargetCycle`), `src/tactical_hud.cpp` (target-cycle fallback)
+
+Heard 2026-11-06 (run log `X2Access.1.log`, 18:18:27-30): the player selected the Frag Grenade ("Free aim: Launch Frag Grenade ... Free aim, no target. A to aim"), then pressed LT+RB twice (virtual press cmd 331, 18:18:28 and 18:18:29) and heard "Free aim, no target. A to aim" each time. The aim itself only started at 18:18:37 (cmd 300, A): "FreeAim: active", layer `targeting -> freeaim`.
+
+Cause (clear from the log, no code fault in the aim handler): on a pad the first A only SELECTS a free-aim ability and a second A raises the cursor targeting, so until then the layer is Targeting, not FreeAim. `FreeAim::IsActive` (published from the poll once `CursorMethod` is live) is false, the LT+RB claim to `/` exists only in the FreeAim layer (`gamepad.cpp` kMap), and in Targeting `LtPassThrough` hands LT+RB to the game as a target-cycle bumper. `gamepad.cpp` ~1041 notes the cycle press, the poll has nothing to say, and after `kCycleAnswerMs` the fallback reads the target ("target cycle unanswered by the poll"), which for a free-aim ability is the selection line. `FreeAimGoToMarker` was never reached (it would have said "No marker selected" or the aim). The scanner selection was intact. Pressing A first and then LT+RB is the working order.
+
+Open decision: the answer is true but reads like a refusal of the scanner verb. Options: (a) in the Targeting layer claim LT+RB and say "Press A to aim first" (needs a vocab word in .uc + .int + .rus); (b) make the first A raise the aim at once for free-aim abilities (changes the pad flow, a user call). Not changed offline.
 
 ### NS-130 Burning explosive objects are silent
 `fixed-unverified` · `P1` · `X2AccessExplosives.uc` (new), `X2AccessObjectScanner.uc`, `X2AccessUnitReader.uc`, `X2AccessMissionPoll.uc`
