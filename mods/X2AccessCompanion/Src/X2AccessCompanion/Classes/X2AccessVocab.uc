@@ -864,6 +864,12 @@ var localized string NoOneMoveSpot;
 var localized string NoDashSpot;
 var localized string NoOneMoveSpotFor;
 var localized string NoDashSpotFor;
+// Batch GB: a dash spot counts the enemies in sight (a dash leaves no action to shoot), and the
+// controller first press on a free-aim ability names the press still owed.
+var localized string PosInSight_One;
+var localized string PosInSight_Few;
+var localized string PosInSight_Many;
+var localized string PressAToAim;
 
 // The Chosen Avenger Defense's Mobile Power Generator, an XComInteractiveLevelActor whose
 // FriendlyDisplayName Firaxis copy-pasted from the stronghold's sarcophagus. The game owns no noun

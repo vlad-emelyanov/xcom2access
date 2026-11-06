@@ -313,6 +313,10 @@ static function EventListenerReturn OnPlayerTurnBegun(Object EventData, Object E
 		// and which comes first for the XCom side was not measured, so the poll speaks it once
 		// the points exist. A replay never arms it.
 		class'X2AccessMissionPoll'.static.ArmTurnBrief(PlayerState.ObjectID);
+		// The turn line is always followed by the selected soldier's line, once, even where no
+		// brief is armed (the first turn, before the orientation line) or the selection did not
+		// change. A replay fires no PlayerTurnBegun, so the tutorial is untouched.
+		class'X2AccessMissionPoll'.static.OweSelectionLine();
 	}
 
 	return ELR_NoInterrupt;

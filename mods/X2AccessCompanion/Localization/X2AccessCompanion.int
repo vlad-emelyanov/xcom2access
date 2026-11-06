@@ -613,6 +613,10 @@ NoOneMoveSpot="No one-move spot"
 NoDashSpot="No dash spot"
 NoOneMoveSpotFor="No one-move spot for <XGParam:StrValue0/>"
 NoDashSpotFor="No dash spot for <XGParam:StrValue0/>"
+PosInSight_One="<XGParam:IntValue0/> in sight"
+PosInSight_Few=""
+PosInSight_Many="<XGParam:IntValue0/> in sight"
+PressAToAim="A to aim"
 
 ; The Chosen Avenger Defense's power generator. Its map actor is mislabelled "Chosen Sarcophagus"
 ; by Firaxis' own loc, and the game holds no noun for it outside the objective sentence
