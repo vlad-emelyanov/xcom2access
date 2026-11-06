@@ -135,31 +135,9 @@ and the unit damage lines of that frame). Measure the blast radius from the acti
 ### NS-127 Area attack lines never name who was hit
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents`, `BuildAbilityLine` / `MultiTargetNames`), `X2AccessVocab`
 
-User report 2026-11-06 (Retaliation, Warlock): Matthew White died with no warning he was the target.
-Log: "Warlock: The Elders grant me their legions." (Spectral Army), "Spectral Zombie in view, 14 tiles
-north-west." then "Spectral Zombie: Spectral Rupture." with NO target, then "Corporal Matthew White, 6
-damage." and "KIA. Matthew White was killed!".
+Heard 2026-11-06 (Campaign 8, Wolf Tower, Warlock): "Advent MEC: Micro Missiles at Corporal Matthew White, Hit; Sergeant Tatyana Smirnova, Critical Hit; Corporal Brit Karlsen, Critical Hit."; "Spectral Zombie in view, 13 tiles west, beside Squaddie Mary Ryan."; "Spectral Zombie: Trigger Self Destruct at Squaddie Mary Ryan, Corporal Maricruz Martinez." A grenade with a primary target reads unchanged ("Launch Grenade at Advent Stun Lancer, Hit." and the friendly victim only in the damage lines).
 
-Findings (SrcOrig `X2Ability_ChosenWarlock.uc`, loc `XComGame.int`): "Spectral Rupture" is NOT a melee hit. It
-is the loc name of `EngagePsiSelfDestruct` (line 1167), a SELF-targeted free action that only ARMS the zombie
-(a red flyover is all the game draws). The burst itself is `TriggerPsiSelfDestruct` (cursor target, radius
-multi target, "Trigger Self Destruct", `bFrameEvenWhenUnitIsHidden`) and then `PsiDeathExplosion` (line 1389,
-radius multi target, NO `LocFriendlyName`, so the old composer dropped it as an unnamed bookkeeping ability:
-White's damage line came with no cause). The combat log composer already named multi targets of a primary-less
-ability; the gaps were the unnamed explosion, the fog filter on the caster, and no list cap. The Warlock's
-Spectral Army (`CreateSpectralArmy`, PlayerInput trigger, Neutral, named) was dropped by the fog test: the
-Warlock stood out of the squad's sight, and the game frames a Chosen's cast with a cinescript camera anyway.
-
-Done: (1) `DeathExplosion` / `PsiDeathExplosion` take the vocab word "Explosion" when the game has no name;
-(2) a caster the game frames while hidden (template `bFrameEvenWhenUnitIsHidden`, or a Chosen with a
-`CinescriptCameraType` for the ability) is narratable; (3) a victim list names the first 3 then "and N more";
-(4) "X in view" says "beside <soldier>" when a living squad soldier is within 2 tiles (the "14 tiles" is
-measured from the SELECTED soldier, `ActiveUnitState`, which can be across the map).
-
-To hear: a Spectral Zombie burst reads "Spectral Zombie: Explosion at Corporal Matthew White, Sergeant Tatyana
-Smirnova." before the damage lines; the Warlock's "Warlock: Spectral Army." before the zombies appear;
-"Spectral Zombie in view, 14 tiles north-west, beside Corporal Matthew White." Uncompiled and unheard (the game
-was running when this was written); grenades and Purifier cones with a primary target are unchanged.
+Open: the death explosion line is bare, "Spectral Zombie: Explosion." with no "at <who>", in both bursts (killed by Bladestorm, and after its own Trigger Self Destruct); the damage lines after it name the victims. `MultiTargetNames` probably finds the explosion's `InputContext.MultiTargets` empty, or the victims are in the result context only; check before deciding it is a gap. Also unheard: the Purifier's death explosion; the Warlock's cast line reads "Warlock: Spectral Zombie." (that is this Chosen's ability name, not "Spectral Army").
 
 ### NS-128 Fire on the ground and paths through it are silent
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents.FireLineOnce`), melee targeting line (`X2AccessTacticalReader.DescribeAttackPath`), `X2AccessHelper.PathHazardWords`
@@ -191,26 +169,9 @@ the method), and that the fire state is in the ability frame for incendiary gren
 still not spoken. Not done: the move line "walk N tiles" for non-cursor moves other than these.
 
 ### NS-129 Bleed-out countdown is not spoken
-`fixed-unverified` · `P2` · unit lines (`X2AccessUnitReader`), squad brief and turn-start summary (`X2AccessObjectScanner.StatusWords`), `X2AccessHelper.BleedOutWords`
+`fixed-unverified` · `P2` · `X2AccessHelper.BleedOutWords`
 
-Same mission: Smirnova was "bleeding out" from 17:12 to 17:25 (KIA when the timer ran out); every turn
-said "is still bleeding out" and "Cannot act: Smirnova Bleeding Out" but never how many turns are left
-(stuns read "Stunned: 4").
-
-Parity: the game DRAWS it. `UIUnitFlag.uc:711-716` sets `m_nCriticallyWoundedTurns` from
-`XComGameState_Unit.GetBleedingOutTurnsRemaining` (the bleed-out effect's `iTurnsRemaining`) and the flag shows
-the counter. Done: the status word now carries the count, "Bleeding Out: 2" (the game's own word plus our
-`BleedOutTurns` format), in the soldier sheet (`;`), the squad brief / turn-start "Cannot act:" clause and the
-scanner status line. No "last turn" wording: the game draws only the number, so a 1 is the last turn. The
-game's own "<name> is still bleeding out." notice is the game's text and is left as it is; the brief that
-follows it carries the count.
-
-To hear: at the turn start, "Cannot act: Smirnova Bleeding Out: 2"; on the `;` readout of the downed soldier
-"Bleeding Out: 2".
-
-Stabilize (checked, no change): the medikit's Stabilize is an ability-bar entry; the log shows it spoken as
-"Stabilize, x1, unavailable, No targets available" when nobody is down beside the soldier, so beside a
-bleeding-out ally it reads available by the same pad-reachable ability bar. Unheard with a downed ally.
+Heard 2026-11-06 (Campaign 8, Wolf Tower, controller mode): the scanner's Squad entry "Tatyana Smirnova, Bleeding Out: 2, ... 1 of 9 health", the turn-start "Cannot act: Smirnova Bleeding Out: 1" and the squad brief "Done: Smirnova Bleeding Out: 1" all matched the game's unit flag counter (`m_nCriticallyWoundedTurns` read 1). Still unheard: the `;` sheet line (a downed soldier cannot be selected, so it needs another route to that readout, if one exists); the Stabilize ability beside a bleeding-out ally with a medikit soldier next to them.
 
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
