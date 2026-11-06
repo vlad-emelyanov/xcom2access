@@ -59,8 +59,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
-| [NS-122](#ns-122-crate-markers-read-out-of-range) | fixed-unverified | P2 | Crate markers read out of range |
-| [NS-123](#ns-123-squad-cycle-names-the-soldier-class) | fixed-unverified | P2 | Squad cycle names the soldier class |
 | [NS-125](#ns-125-engineering-build-items-on-the-pad) | fixed-unverified | P2 | Engineering build items on the pad |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -603,6 +601,16 @@ NOT built, the user has not decided: the resources (supplies, intel) button. Wit
 stepping stops on this screen the pad cannot reach the resources stop at all until that is settled
 (with NS-124); the keyboard still reaches it with Tab.
 
+Heard 2026-11-06 (round 27, pad): right stick Down / Up steps "Cost: 30 Supplies", "Est. Time: Instant", then the
+description a sentence per press, Up goes back, ends silent; LT + Back help mentions the bumpers and the right stick;
+keyboard Tab still steps tab / list / details / resources. FAILED: RB / LB never reached `OnCommodityTabPad`. The log
+says "Gamepad: RB -> vk 0x09 (claimed)" and the speech is the generic stop step ("Battle Scanner, 1 of 4", then
+"Resources, Income, (+170 Supplies), 1 of 5"), LB steps back; no "Weapons". Cause: the generic `attached` Tab claims
+(`menu_navigator.cpp` "menu: next stop" / "previous stop", registered around line 1607) come BEFORE the
+`buildItemsPad` Tab claims (around line 1692), so the first match wins and the new claims never fire; the comment
+"Registered BEFORE the generic stop claims" is wrong. Fix: register the two Build Items claims before the generic
+ones. Still unheard after the fix:
+
 What to hear (pad, Engineering, Build Items):
 - RB on Items: "Weapons", then the first weapon row (name, cost, time, built count, red / grey reasons).
   RB again: "Armor" and its first row. RB at Armor and LB at Items: nothing (no wrap).
@@ -614,43 +622,7 @@ What to hear (pad, Engineering, Build Items):
 - Right stick on the proving ground, black market and PCS: still silent. Keyboard: Tab still steps
   tabs / list / details / resources, Ctrl+PageDown is the game's.
 
-### NS-123 Squad cycle names the soldier class
-`fixed-unverified` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)
 
-User request 2026-11-06 (playing, pad): when the bumpers cycle the squad, the line is "Squaddie Matthew
-White. 6 of 6 health. 2 actions"; add the soldier's class after the rank and name ("Squaddie Matthew
-White, Ranger. ..."). Parity: the tactical HUD's soldier panel draws the class icon for the selected
-unit, so the class is on screen (check which widget and that it is the class template's display name,
-`X2SoldierClassTemplate.DisplayName`). Non-soldiers (VIPs, Faceless civilians, Chosen-free units) have
-no class: say nothing. Check whether other places that speak the same line (E / Q next unit, the
-squad stop of the scanner) should match; one composer for all.
-
-Fixed (uncompiled): `X2AccessUnitReader.DescribeSelection` joins `DescribeType` (the class template's
-localized `DisplayName`, soldiers only, Rookie included) to the name with `AppendComma`. Parity: the
-soldier panel draws the class icon (`UITacticalHUD_SoldierInfo`, `GetSoldierClassTemplate().IconImage`).
-The scanner squad row is a different composer (`X2AccessSquadReader`) and `;` already had the class.
-To hear: bumper / E / Q on a mission says "Squaddie Matthew White, Ranger. 6 of 6 health. 2 actions";
-a VIP or civilian says no class.
-
-### NS-122 Crate markers read out of range
-`fixed-unverified` · `P2` · `X2AccessObjectScanner.uc` (`MarkerReachWords`, `GoDestination`, `GoThere`), `X2AccessVocab.uc`
-
-Live 2026-11-06 (pad, supply-crate mission): the marker row said "Advent Supply Crate, 6 tiles
-south-west, Out of range" while LT+X on the same crate said "Move costs 1 action" and A walked there.
-Cause: the marker line asked the reachable-tiles cache about the crate's OWN tile, which it occupies and
-nobody can stand on. LT+B on a crate whose every spot is within one move said a bare "No dash spot for
-...", which after the wrong "Out of range" read as unreachable.
-
-Built 2026-11-06 (offline, unheard): the marker and object rows take their reach word from the tile a
-soldier stands on to use the object (the same `GoDestination` the go-there list uses), preferring a
-one-move spot over a nearer dash spot. LT+B with an empty dash set and a non-empty one-move set speaks
-"No dash spot, in one move" and then the first one-move spot as LT+X would, cursor on it so A walks there.
-
-To hear:
-- A crate one move away: its marker row ends "Move costs 1 action", not "Out of range".
-- LT+B on it: "No dash spot, in one move. Objective: ..., Move costs 1 action, 1 of N"; A walks there.
-- A crate genuinely beyond a dash still reads "Out of range"; a crate only a dash reaches reads "Dash".
-- A marker on an ordinary standable tile reads as before; LT+X is unchanged.
 
 ## Strategy and Geoscape
 
