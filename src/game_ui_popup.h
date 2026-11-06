@@ -65,6 +65,35 @@ void* FindMissionBladeScreen();
 /// mission (no widget respawn), so the screen pointer alone would serve stale words.
 int32_t MissionBladeMissionId(void* screen);
 
+// ---- the Golden Path intel options (UIMission_GPIntelOptions, NS-038) ----
+//
+// The blade's purchase list is a UIList of UIMechaListItem checkboxes. Rows and totals are read
+// from the screen (the visible checkbox child, never our memory); the toggle is the game's own
+// input path. Every other blade yields `valid == false` and nothing here touches it.
+
+struct IntelOptionsView {
+    bool valid = false;
+    std::string optionsLabel;   // IntelOptionsLabel
+    std::string availableLabel; // IntelAvailableLabel
+    std::string totalLabel;     // IntelTotalLabel
+    int available = -1;         // GetAvailableIntel(), -1 when the call failed
+    int total = -1;             // GetTotalIntelCost(), -1 when the call failed
+    std::vector<OptionRow> rows; // index = the row's List index
+};
+
+/// The intel list and its totals, or an invalid view for any other screen. Game thread only.
+IntelOptionsView ReadMissionIntelOptions(void* screen);
+
+/// UIList.SetSelectedIndex on the blade's intel list (the recipe's focus write-back); false on
+/// any screen without one. Game thread only.
+bool SetMissionIntelIndex(void* screen, int index);
+
+/// Toggle one intel row: selection first (SelectIntelCheckbox reads List.GetSelectedItem, not
+/// the checkbox it is handed), then Enter to the LIST, so the row and its checkbox run the
+/// game's own chain. False when the row is disabled (already bought), the selection did not land,
+/// or the call failed. Game thread only.
+bool ToggleMissionIntelOption(void* screen, int index);
+
 // ---- the dark events board (UIAdventOperations) ----
 //
 // The words come from X2AccessPopupReader's DescribeAdventOps; the keys are the screen's own

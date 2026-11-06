@@ -201,6 +201,76 @@ int32_t MissionBladeMissionId(void* screen)
     return static_cast<int32_t>(ReadU32Raw(screen, kUIMissionMissionRefOffset));
 }
 
+// ---- the Golden Path intel options (UIMission_GPIntelOptions) ----
+
+namespace {
+
+// Pinned in sdk_layout_checks.cpp.
+constexpr int32_t kIntelAvailableLabelOffset = 0x830; // IntelAvailableLabel (FString)
+constexpr int32_t kIntelOptionsLabelOffset = 0x840;   // IntelOptionsLabel (FString)
+constexpr int32_t kIntelTotalLabelOffset = 0x860;     // IntelTotalLabel (FString)
+constexpr int32_t kIntelListOffset = 0x878;           // List (UIList*)
+
+constexpr const char* kIntelOptionsClass = "UIMission_GPIntelOptions";
+
+void* IntelList(void* screen)
+{
+    if (!screen || !IsKindOfRaw(screen, kIntelOptionsClass))
+        return nullptr;
+    return ReadPtrRaw(screen, kIntelListOffset);
+}
+
+// GetAvailableIntel / GetTotalIntelCost: no parameters, an int32 ReturnValue at 0. The generated
+// _Params struct carries the functions' locals after it, so the block is padded past them (the
+// size is pinned in sdk_layout_checks.cpp). -1 when the call failed.
+int CallIntelInt(void* screen, const char* funcName)
+{
+    alignas(8) uint8_t block[128] = {};
+    if (!CallNamedFunction(screen, funcName, block))
+        return -1;
+    return *reinterpret_cast<const int32_t*>(block);
+}
+
+} // namespace
+
+IntelOptionsView ReadMissionIntelOptions(void* screen)
+{
+    IntelOptionsView v;
+    void* list = IntelList(screen);
+    if (!list)
+        return v;
+    v.valid = true;
+    v.optionsLabel = CleanText(ReadFStringField(screen, kIntelOptionsLabelOffset));
+    v.availableLabel = CleanText(ReadFStringField(screen, kIntelAvailableLabelOffset));
+    v.totalLabel = CleanText(ReadFStringField(screen, kIntelTotalLabelOffset));
+    v.available = CallIntelInt(screen, "GetAvailableIntel");
+    v.total = CallIntelInt(screen, "GetTotalIntelCost");
+    v.rows = ReadListRows(list);
+    return v;
+}
+
+bool SetMissionIntelIndex(void* screen, int index)
+{
+    return SetListIndex(IntelList(screen), index);
+}
+
+bool ToggleMissionIntelOption(void* screen, int index)
+{
+    void* list = IntelList(screen);
+    if (!list || index < 0)
+        return false;
+    // A bought option is a disabled row; the game would answer Enter with nothing.
+    for (const OptionRow& row : ReadListRows(list)) {
+        if (row.index == index && row.disabled)
+            return false;
+    }
+    if (!SetListIndex(list, index) || ReadI32Raw(list, kListSelectedIndexOffset) != index)
+        return false;
+    // Enter to the LIST, never the screen: a row that declines the key would fall through to
+    // UIMission.OnUnrealCommand, whose A and Enter launch the mission.
+    return SendRowCommand(list, kCmdEnter);
+}
+
 // ---- the dark events board (UIAdventOperations) ----
 
 bool RevealDarkEvent(void* screen, int index)

@@ -3258,6 +3258,62 @@ void ClickMissionBladeButton(int index)
     CallCompanionVerb(gMissionBladeWords, kMissionReaderClass, "ActivateMissionButton", index);
 }
 
+// The Golden Path intel purchase list (UIMission_GPIntelOptions, NS-038): one checkbox stop
+// between the briefing and the buttons. State comes from the row's visible checkbox widget
+// (never ours), the toggle is the game's own Enter-to-the-list path with the selection set
+// first, and the press answers with the game's words: the row, checked or unchecked, disabled
+// when it is already bought, then the screen's own available-intel and total-cost labels. The
+// launch button stays in the buttons stop. The sitrep info button is mouse-only and unread.
+void AddIntelOptionsStop(GraphBuilder& b, const std::string& key)
+{
+    const GameUI::IntelOptionsView view = GameUI::ReadMissionIntelOptions(gScreen);
+    if (!view.valid || view.rows.empty())
+        return;
+
+    // "<label> <number>", through AppendPhrase: the game's labels may or may not end in a colon.
+    std::string status;
+    if (view.available >= 0 && !view.availableLabel.empty()) {
+        status = view.availableLabel;
+        AppendPhrase(status, std::to_string(view.available));
+    }
+    if (view.total >= 0 && !view.totalLabel.empty()) {
+        std::string total = view.totalLabel;
+        AppendPhrase(total, std::to_string(view.total));
+        AppendPhrase(status, total);
+    }
+
+    b.BeginStop("intel");
+    b.PushContext(view.optionsLabel, "", /*positions*/ true);
+    for (const GameUI::OptionRow& row : view.rows) {
+        ControlId id = ControlId::Referenced(row.handle, key + "intel/" + row.label);
+        gFocus[id.StructuralKey] = FocusTarget{row.index, nullptr, false};
+
+        const std::string stateWord = row.checked ? Vocab::Checked : Vocab::Unchecked;
+        NodeVtable vt;
+        vt.Type = &CheckboxType();
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(row.label));
+        vt.Announcements.back().Kind = AnnouncementKinds::Label;
+        vt.Announcements.emplace_back(NodeAnnouncement::Static(stateWord));
+        vt.Announcements.back().Kind = AnnouncementKinds::Value;
+        vt.Announcements.back().Live = true;
+        if (row.disabled) {
+            vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
+            vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
+        }
+        vt.StateText = [label = row.label, stateWord, disabled = row.disabled, status]() {
+            std::string line = label;
+            AppendPhrase(line, stateWord);
+            if (disabled)
+                AppendPhrase(line, std::string(Vocab::Disabled));
+            AppendPhrase(line, status);
+            return line;
+        };
+        vt.OnActivate = [index = row.index]() { GameUI::ToggleMissionIntelOption(gScreen, index); };
+        b.AddItem(std::move(id), std::move(vt));
+    }
+    b.PopContext();
+}
+
 std::unique_ptr<GraphRender> BuildMissionBlade()
 {
     // Nothing joins gFocus: RefreshNavigation keeps the game's own navigator, but its Enter
@@ -3316,6 +3372,8 @@ std::unique_ptr<GraphRender> BuildMissionBlade()
     }
 
     b.PopContext(); // the buttons are controls, not briefing lines — they keep their positions
+    if (screenClass == "UIMission_GPIntelOptions")
+        AddIntelOptionsStop(b, key);
     b.BeginStop("buttons");
     b.StartRow();
     int buttons = 0;
@@ -4858,7 +4916,7 @@ const Recipe kPopupRecipe{"popup", ProbePopup, BuildPopup, PopupName};
 // on being the topmost stack screen, which enforces the same thing from its own side.
 const Recipe kMissionBladeRecipe{
     "mission blade", ProbeFocused<GameUI::FindMissionBladeScreen>, BuildMissionBlade,
-    MissionBladeName};
+    MissionBladeName, GameUI::SetMissionIntelIndex};
 
 // The blade's sequel: pushed over the geoscape when the Skyranger's flight ends, and under only
 // the modals — its probe insists on being the focused stack screen, so it stands down under a
