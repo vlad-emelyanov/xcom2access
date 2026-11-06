@@ -1918,7 +1918,7 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 	local XComWorldData WorldData;
 	local vector TilePos;
 	local string Key, Line;
-	local int RootIndex, CueFlags;
+	local int RootIndex, CueFlags, bFlanked;
 
 	if (EventUnit == none || GameState == none || !class'X2AccessMissionPoll'.static.IsBriefed())
 		return;
@@ -1952,7 +1952,10 @@ static function NarrateArrival(XComGameState_Unit EventUnit, XComGameState GameS
 	class'X2AccessHelper'.static.AppendComma(Line,
 			class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, true, CueFlags));
 	class'X2AccessHelper'.static.AppendComma(Line,
-		class'X2AccessTileReader'.static.DescribeSight(Mover.TileLocation, TilePos, Mover));
+		class'X2AccessTileReader'.static.DescribeSight(Mover.TileLocation, TilePos, Mover, bFlanked));
+	// Flanked is the tone, not a word: the flag rides CueFlags to whichever Play speaks the line.
+	if (bFlanked != 0)
+		CueFlags = CueFlags | class'X2AccessCoverCues'.const.FLANKED_FLAG;
 
 	// The terminator only where the line does not already end in one (a game word may).
 	if (!class'X2AccessHelper'.static.EndsPhrase(Line))

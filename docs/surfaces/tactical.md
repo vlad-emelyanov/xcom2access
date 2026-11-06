@@ -164,6 +164,17 @@ focus.
   south centred, followed by a short compass word ("north side"). `Mode` 0 is today's speech, 2 keeps
   the full words. "No cover" stays text where it gates a second press. The soldier-switch line gains
   sound only. Design, timing and the live checklist: `cover-earcons-design.md`.
+- **Flanked is an earcon too (`X2Access_Flanked`, NS-100).** A short harsh DESCENDING two-note buzz
+  (740 Hz then 494 Hz square waves, 200 ms, centred; `tools/make_flanked_earcon.py` writes
+  `Sounds/X2Access_Flanked.wav`), unlike the soft sine knocks and line-of-sight tones. It REPLACES the
+  word wherever the shared flank test reports a flanked state, so "Seen by 2, flanked" is "Seen by 2"
+  plus the tone: the soldier switch, the move preview and its warning, the cursor tile, the arrival
+  line, Squad and cover ring entries, Positions and go-there spots. It is queued by
+  `X2AccessCoverCues.Play(..., bFlanked)` (or `FLANKED_FLAG` in the flags int, for held lines) and
+  sounds once per line, after that landing's knocks. Mouse and keyboard mode alike: it is a tactical
+  readout. `Mode` 0 keeps the spoken word (`FlankedWord`). The words "flanked" that remain are the
+  ones about an ENEMY being flanked by our shot (target preview, shot readout) and "not flanked by
+  visible enemies".
 - **Wall tones are a looping BED on a spawned actor (`X2AccessWallTones`), re-aimed on every
   landing.** WH40KRTAccess's WallTones (WrathAccess's WallToneSystem) on this engine's grid: four
   looping voices, one per compass cardinal, whose volumes rise on the quadratic proximity curve

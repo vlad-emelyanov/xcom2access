@@ -16,6 +16,11 @@
 // Every landing calls Play, covered or not, so a new landing cancels whatever is still queued from
 // the last one and nothing trails into the next step. Play(0) is that cancel.
 //
+// THE FLANKED TONE (NS-100) rides the same queue: a line that reports a flanked state from the shared
+// flank test (X2AccessTileReader.FlankersAtTile) says no word for it and passes bFlanked to Play, and
+// the tone sounds after the knocks of that landing (or after Delay when there are none). Mode 0 keeps
+// the spoken word (FlankedWord), so words-only play loses nothing.
+//
 // Played through the game's sound manager like the line-of-sight earcons (PlaySoundEvent over the
 // Highlander's SoundCue mapping), so the player's SFX slider applies. The level is set in the
 // generator (tools/make_cover_earcons.py), not at runtime.
@@ -30,6 +35,9 @@ const CUE_HIGH_WEST = "X2Access_CoverHigh_West";
 const CUE_LOW_MID = "X2Access_CoverLow_Mid";
 const CUE_LOW_EAST = "X2Access_CoverLow_East";
 const CUE_LOW_WEST = "X2Access_CoverLow_West";
+const CUE_FLANKED = "X2Access_Flanked";
+// Bit 8 of the flags int, above the engine's cover bits (low 8): the line is flanked.
+const FLANKED_FLAG = 0x100;
 
 // 0 words only (today's speech, no knocks), 1 knocks plus the compass words (default), 2 knocks plus
 // the full words (High cover north), for learning.
@@ -44,6 +52,8 @@ var config float SelectDelay;
 // The queued edges: the engine's cover flags (low 8 bits) and the next direction to knock.
 var int Pending;
 var int NextDir;
+// The flanked tone is owed once the queued knocks are done.
+var bool bFlankPending;
 
 // The one instance in the current world, spawned on demand. Iteration, not a cached reference.
 static function X2AccessCoverCues Get(bool bCreate)
@@ -64,28 +74,52 @@ static function X2AccessCoverCues Get(bool bCreate)
 	return Cues;
 }
 
+// The word a line speaks for a flanked state: the tone replaces it, so empty, except in Mode 0
+// (words only), where there is no tone and the word stays.
+static function string FlankedWord()
+{
+	if (default.Mode == 0)
+		return class'X2AccessVocab'.default.Flanked;
+	return "";
+}
+
 // Queue the knocks for Flags (the cover point's flags: direction bits 0-3, low bits 4-7), after
-// Delay seconds when positive. Flags of 0, or any new call, cancels what was pending. Nothing is
-// spawned for an empty request, and nothing at all in Mode 0.
-static function Play(int Flags, optional float Delay)
+// Delay seconds when positive, then the flanked tone when bFlanked. Flags of 0, or any new call,
+// cancels what was pending. Nothing is spawned for an empty request, and nothing at all in Mode 0.
+static function Play(int Flags, optional float Delay, optional bool bFlanked)
 {
 	local X2AccessCoverCues Cues;
 
 	if (default.Mode == 0)
 		return;
-	Cues = Get((Flags & 0x0F) != 0);
+	// A held line carries its flanked state in the flags (FLANKED_FLAG), as an int is all it keeps.
+	if ((Flags & FLANKED_FLAG) != 0)
+		bFlanked = true;
+	Cues = Get((Flags & 0x0F) != 0 || bFlanked);
 	if (Cues == none)
 		return;
-	Cues.QueueKnocks(Flags, Delay);
+	Cues.QueueKnocks(Flags, Delay, bFlanked);
 }
 
-function QueueKnocks(int Flags, float Delay)
+function QueueKnocks(int Flags, float Delay, bool bFlanked)
 {
 	ClearTimer(nameof(NextKnock));
+	ClearTimer(nameof(FlankedNow));
+	bFlankPending = bFlanked;
 	Pending = Flags & 0xFF;
 	NextDir = 0;
 	if ((Pending & 0x0F) == 0)
+	{
+		// No knocks: the tone goes straight out, after Delay when there is one.
+		if (bFlankPending)
+		{
+			if (Delay > 0.0)
+				SetTimer(Delay, false, nameof(FlankedNow));
+			else
+				FlankedNow();
+		}
 		return;
+	}
 	if (Delay > 0.0)
 		SetTimer(Delay, false, nameof(NextKnock));
 	else
@@ -105,6 +139,7 @@ function NextKnock()
 	if (NextDir >= 4)
 	{
 		Pending = 0;
+		FlankedAfterKnocks();
 		return;
 	}
 	Dir = NextDir;
@@ -122,7 +157,31 @@ function NextKnock()
 	if (NextDir < 4)
 		SetTimer(FMax(EdgeSpacing, 0.05), false, nameof(NextKnock));
 	else
+	{
 		Pending = 0;
+		FlankedAfterKnocks();
+	}
+}
+
+// The tone one knock-spacing after the last knock, so the two onsets do not fuse.
+function FlankedAfterKnocks()
+{
+	if (bFlankPending)
+		SetTimer(FMax(EdgeSpacing, 0.05) + 0.06, false, nameof(FlankedNow));
+}
+
+function FlankedNow()
+{
+	local XComSoundManager SoundMgr;
+
+	if (!bFlankPending)
+		return;
+	bFlankPending = false;
+	SoundMgr = `SOUNDMGR;
+	if (SoundMgr != none)
+		SoundMgr.PlaySoundEvent(CUE_FLANKED);
+	else
+		`log("X2Access: flanked cue skipped - no sound manager", , 'X2Access');
 }
 
 // Direction is X2AccessTileReader's DIR_* order, which is the flag order: 0 north, 1 south,

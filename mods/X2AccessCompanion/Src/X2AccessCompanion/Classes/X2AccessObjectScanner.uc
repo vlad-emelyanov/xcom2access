@@ -486,6 +486,8 @@ function GoThere(int Delta, int MoveSet)
 	SelZ = GoOptions[OptIdx].Tile.Z;
 	bGoReady = true;
 	NativeResult = FormatMarker(GoOptions[OptIdx], Origin, Cur + 1, Count, CAT_POSITIONS);
+	// A flanked spot's tone replaces its word; every other spot cancels a tone still queued.
+	class'X2AccessCoverCues'.static.Play(GoOptions[OptIdx].CoverFlags);
 }
 
 // Which set an option of the go-there list belongs to (see AccessMarker.MoveSet). The option tile's
@@ -552,6 +554,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	local XGUnit Unit;
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
+	local array<int> Flanks;
 	local AccessMarker M;
 	local int i;
 	local int bStandable;
@@ -567,13 +570,14 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		if (Target != none && IsRingEnemy(Target))
 		{
 			class'X2AccessPositionAdvisor'.static.BuildShootingSpots(UnitState, Unit, Sel.Key, Tiles,
-				Labels, Details);
+				Labels, Details, Flanks);
 			for (i = 0; i < Tiles.Length; i++)
 			{
 				M.Key = Sel.Key;
 				M.Tile = Tiles[i];
 				M.Label = Labels[i];
 				M.Detail = Details[i];
+				M.CoverFlags = Flanks[i] != 0 ? class'X2AccessCoverCues'.const.FLANKED_FLAG : 0;
 				M.Dist = 0;
 				M.bIsDestination = false;
 				GoOptions.AddItem(M);
@@ -606,7 +610,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
 	{
 		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
-			Labels, Details);
+			Labels, Details, Flanks);
 		M.Key = Sel.Key;
 		// An interactive object has tiles the GAME lets a soldier act on it from; the nearest standable
 		// tile by distance is often not one of them (a crate offers its action on one side only).
@@ -626,6 +630,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 			M.Tile = Tiles[i];
 			M.Label = Labels[i];
 			M.Detail = Details[i];
+			M.CoverFlags = Flanks[i] != 0 ? class'X2AccessCoverCues'.const.FLANKED_FLAG : 0;
 			M.Dist = 0;
 			M.bIsDestination = false;
 			GoOptions.AddItem(M);
@@ -687,13 +692,14 @@ private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit,
 {
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
+	local array<int> Flanks;
 	local AccessMarker M;
 	local int i;
 
 	if (GoOptions.Length == 0)
 		return;
 	class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
-		Labels, Details);
+		Labels, Details, Flanks);
 	for (i = 0; i < Tiles.Length; i++)
 	{
 		if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
@@ -702,6 +708,7 @@ private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit,
 		M.Tile = Tiles[i];
 		M.Label = Labels[i];
 		M.Detail = Details[i];
+		M.CoverFlags = Flanks[i] != 0 ? class'X2AccessCoverCues'.const.FLANKED_FLAG : 0;
 		M.Dist = 0;
 		M.bIsDestination = false;
 		GoOptions.AddItem(M);
@@ -876,7 +883,7 @@ private function string AnnounceCategory(int Category, TTile Origin, int Delta, 
 {
 	local array<AccessMarker> Entries;
 	local string Line;
-	local int Idx;
+	local int Idx, bFlanked, Flags;
 
 	BuildCategory(Category, Origin, Entries);
 	if (Entries.Length == 0)
@@ -903,10 +910,14 @@ private function string AnnounceCategory(int Category, TTile Origin, int Delta, 
 	SelZ = Entries[Idx].Tile.Z;
 	bSelValid = true;
 
-	Line = FormatMarker(Entries[Idx], Origin, Idx + 1, Entries.Length, Category);
+	Line = FormatMarker(Entries[Idx], Origin, Idx + 1, Entries.Length, Category, bFlanked);
 	// The cover ring knocks its entry's edges as the words are spoken; every other entry plays 0,
-	// which cancels a queue left by the last cover entry.
-	class'X2AccessCoverCues'.static.Play(Entries[Idx].CoverFlags);
+	// which cancels a queue left by the last cover entry. A flanked entry (a cover entry's sight
+	// clause, a squad entry's own flag, a Positions spot) adds the flanked tone after the knocks.
+	Flags = Entries[Idx].CoverFlags;
+	if (bFlanked != 0)
+		Flags = Flags | class'X2AccessCoverCues'.const.FLANKED_FLAG;
+	class'X2AccessCoverCues'.static.Play(Flags);
 
 	// Only the ring names the category. A dedicated key already told the player which one they
 	// pressed, and repeating it every time would be a word in front of every reading.
@@ -1233,11 +1244,18 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 		class'X2AccessHelper'.static.AppendComma(M.Detail, StatusWords(UnitState));
 
-		// The cover shield on a soldier's own flag: "flanked" from the shared flank test
-		// (X2AccessTileReader.FlankersAtTile, visible enemies only), else the cover they stand in,
-		// "No cover" on open ground.
-		StrTmp = class'X2AccessTileReader'.static.DescribeUnitFlanked(UnitState);
-		if (StrTmp == "" && UnitState.CanTakeCover())
+		// The cover shield on a soldier's own flag: flanked from the shared flank test
+		// (X2AccessTileReader.FlankersAtTile, visible enemies only), said by the flanked tone when
+		// the entry is announced (CoverFlags carries the flag), else the cover they stand in, "No
+		// cover" on open ground.
+		M.CoverFlags = 0;
+		StrTmp = "";
+		if (class'X2AccessTileReader'.static.IsUnitFlanked(UnitState))
+		{
+			M.CoverFlags = class'X2AccessCoverCues'.const.FLANKED_FLAG;
+			StrTmp = class'X2AccessCoverCues'.static.FlankedWord();
+		}
+		else if (UnitState.CanTakeCover())
 			StrTmp = class'X2AccessTacticalReader'.static.CoverWords(UnitState.GetCoverTypeFromLocation());
 		class'X2AccessHelper'.static.AppendComma(M.Detail, StrTmp);
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
@@ -2965,6 +2983,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 	local array<AccessMarker> Markers;
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
+	local array<int> Flanks;
 	local AccessMarker M;
 	local TTile ObjectiveTile, UnitTile;
 	local int i, HistoryIndex, MissionID;
@@ -3001,7 +3020,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 
 		Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
 		class'X2AccessPositionAdvisor'.static.BuildPositions(UnitState, Unit, Markers.Length > 0,
-			ObjectiveTile, Tiles, Labels, Details);
+			ObjectiveTile, Tiles, Labels, Details, Flanks);
 
 		WorldData = `XWORLD;
 		for (i = 0; i < Tiles.Length; i++)
@@ -3011,6 +3030,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 			M.Tile = Tiles[i];
 			M.Label = Labels[i];
 			M.Detail = Details[i];
+			M.CoverFlags = Flanks[i] != 0 ? class'X2AccessCoverCues'.const.FLANKED_FLAG : 0;
 			M.bIsDestination = false;
 			PosCache.AddItem(M);
 		}
@@ -3039,7 +3059,7 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 // sight clause here either (every cover entry is already latched-explored; the test is the contract).
 // No ranking: the clause describes the entry the player chose and reorders nothing.
 private function string FormatMarker(AccessMarker M, TTile Origin, int Position, int Total,
-	optional int Category)
+	optional int Category, optional out int bFlankedOut)
 {
 	local XComWorldData WorldData;
 	local FOWTileStatus FOW;
@@ -3047,6 +3067,7 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 	local XComGameState_Unit UnitState;
 	local string Result;
 
+	bFlankedOut = 0;
 	// A position is somewhere the SOLDIER walks to, so it is measured from the soldier even while
 	// the scan origin is the free-aim point (AddPositions sets Dist the same way).
 	if (Category == CAT_POSITIONS)
@@ -3067,7 +3088,7 @@ private function string FormatMarker(AccessMarker M, TTile Origin, int Position,
 		WorldData.GetTileFOWValue(M.Tile, FOW, GameplayFlags);
 		if (FOW != eFOWTileStatus_NeverSeen)
 			AppendComma(Result, class'X2AccessTileReader'.static.DescribeSight(M.Tile,
-				WorldData.GetPositionFromTileCoordinates(M.Tile)));
+				WorldData.GetPositionFromTileCoordinates(M.Tile), none, bFlankedOut));
 	}
 	if (M.bIsDestination)
 		AppendComma(Result, ReachWords(M.Tile));

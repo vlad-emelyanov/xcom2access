@@ -55,7 +55,8 @@ struct PosCandidate
 	var bool bOwnTile;
 	var bool bLoot;
 	var bool bHasCover;
-	var int Edge;        // best cover on any edge: 0 none, 1 half, 2 full
+	var bool bFlanked;   // a visible enemy goes around the cover: spoken as the flanked tone
+	var int Edge;       // best cover on any edge: 0 none, 1 half, 2 full
 	var string Label;
 	var string Detail;
 };
@@ -76,10 +77,10 @@ const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-sh
 // scanner's markers ring names, used only while no enemy is visible.
 static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool bHaveObjective,
 	TTile ObjectiveTile, out array<TTile> OutTiles, out array<string> OutLabels,
-	out array<string> OutDetails)
+	out array<string> OutDetails, out array<int> OutFlanked)
 {
 	BuildCore(UnitState, Unit, bHaveObjective, ObjectiveTile, false, 0, OutTiles, OutLabels,
-		OutDetails);
+		OutDetails, OutFlanked);
 }
 
 // Target mode: spots from which UnitState would have the enemy TargetID as a visible target, best
@@ -87,24 +88,28 @@ static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool b
 // caller then speaks its refusal. When the probe cap dropped tiles the counts go to the log only
 // (NS-101: the player does not hear them).
 static function BuildShootingSpots(XComGameState_Unit UnitState, XGUnit Unit, int TargetID,
-	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails)
+	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
+	out array<int> OutFlanked)
 {
 	local TTile NoTile;
 
-	BuildCore(UnitState, Unit, false, NoTile, false, TargetID, OutTiles, OutLabels, OutDetails);
+	BuildCore(UnitState, Unit, false, NoTile, false, TargetID, OutTiles, OutLabels, OutDetails,
+		OutFlanked);
 }
 
 // Objective mode: the spots ranked with the progress term toward ObjectiveTile on, enemies in view
 // or not.
 static function BuildObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit, TTile ObjectiveTile,
-	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails)
+	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
+	out array<int> OutFlanked)
 {
-	BuildCore(UnitState, Unit, true, ObjectiveTile, true, 0, OutTiles, OutLabels, OutDetails);
+	BuildCore(UnitState, Unit, true, ObjectiveTile, true, 0, OutTiles, OutLabels, OutDetails,
+		OutFlanked);
 }
 
 private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, bool bHaveObjective,
 	TTile ObjectiveTile, bool bForceObjective, int TargetID, out array<TTile> OutTiles,
-	out array<string> OutLabels, out array<string> OutDetails)
+	out array<string> OutLabels, out array<string> OutDetails, out array<int> OutFlanked)
 {
 	local XComGameStateHistory History;
 	local XComWorldData WorldData;
@@ -129,6 +134,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
 	OutDetails.Length = 0;
+	OutFlanked.Length = 0;
 
 	if (UnitState == none || Unit == none || Unit.m_kReachableTilesCache == none)
 		return;
@@ -303,6 +309,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		OutTiles.AddItem(Ranked[i].Tile);
 		OutLabels.AddItem(Ranked[i].Label);
 		OutDetails.AddItem(Ranked[i].Detail);
+		OutFlanked.AddItem(Ranked[i].bFlanked ? 1 : 0);
 	}
 
 	`log("X2Access: positions reach" @ string(Total) @ "priced" @ string(Considered)
@@ -619,7 +626,13 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 		if (Flankers == 0 && C.bHasCover)
 			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosNotFlanked);
 		else if (C.bHasCover)
-			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.Flanked);
+		{
+			// The flanked TONE says it, played when the spot is announced (the scanner reads
+			// OutFlanked); the word only in Mode 0.
+			C.bFlanked = true;
+			class'X2AccessHelper'.static.AppendComma(Detail,
+				class'X2AccessCoverCues'.static.FlankedWord());
+		}
 		// (no cover: the label already says "No cover", and that is the whole word for it)
 	}
 	else if (bEnemies)

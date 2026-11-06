@@ -384,11 +384,12 @@ private function string BuildMovePreview(XComPathingPawn PathingPawn, XGUnit Act
 	class'X2AccessHelper'.static.AppendComma(WarnText, DescribePathHazards(PathingPawn, UnitState));
 
 	Cover = DescribeCoverEdges(DestPos, false, CueFlags);
-	class'X2AccessCoverCues'.static.Play(CueFlags);
 	if (Cover == "")
 		AppendComma(WarnText, class'X2AccessVocab'.default.NoCover);
-	// Who would see the soldier there and whether the cover holds.
+	// Who would see the soldier there and whether the cover holds. A flanked destination is a
+	// warning, said by the flanked tone after the knocks ("Seen by 2" stays in the line).
 	Sight = DescribeSight(Dest, DestPos, none, bFlanked);
+	class'X2AccessCoverCues'.static.Play(CueFlags, 0.0, bFlanked != 0);
 	if (bFlanked != 0)
 	{
 		AppendComma(WarnText, Sight);
@@ -596,11 +597,11 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 {
 	local XComWorldData WorldData;
 	local vector TilePos;
-	local string Result, UnitPart;
+	local string Result, UnitPart, Sight;
 	local FOWTileStatus FOW;
 	local byte GameplayFlags;
 	local bool bImpassable, bNoFooting, bNoStop;
-	local int CueFlags;
+	local int CueFlags, bFlanked;
 
 	WorldData = `XWORLD;
 	TilePos = WorldData.GetPositionFromTileCoordinates(Tile);
@@ -656,16 +657,17 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 	// two surfaces cannot disagree about where the zone is.
 	AppendPart(Result, class'X2AccessHelper'.static.DescribeEvacZone(Tile));
 	AppendPart(Result, DescribeCoverEdges(TilePos, bVerbose, CueFlags));
-	// The knocks for this tile's cover; a covered tile after a LOS tone waits a beat. Every landing
-	// plays, so open ground cancels the previous tile's queue.
-	class'X2AccessCoverCues'.static.Play(CueFlags,
-		bSightCuedNow ? class'X2AccessCoverCues'.default.SightOffset : 0.0);
-	bSightCuedNow = false;
-	// Straight after the cover it qualifies: who would see a soldier here, and whether that
-	// cover holds against them. Tiles nobody can stop on skip it for the reason they skip
-	// reachability.
+	// Who would see a soldier here, and whether that cover holds against them, straight after the
+	// cover it qualifies. Tiles nobody can stop on skip it for the reason they skip reachability.
 	if (!bNoStop)
-		AppendPart(Result, DescribeSight(Tile, TilePos));
+		Sight = DescribeSight(Tile, TilePos, none, bFlanked);
+	// The knocks for this tile's cover, then the flanked tone when the sight clause found a flanker;
+	// a covered tile after a LOS tone waits a beat. Every landing plays, so open ground cancels the
+	// previous tile's queue.
+	class'X2AccessCoverCues'.static.Play(CueFlags,
+		bSightCuedNow ? class'X2AccessCoverCues'.default.SightOffset : 0.0, bFlanked != 0);
+	bSightCuedNow = false;
+	AppendPart(Result, Sight);
 
 	// The red detection overlay, per tile (docs/concealment-recon.md §3). No FOW gate of our own:
 	// the game paints red over explored fog too, and a never-seen tile already returned above.
@@ -786,18 +788,17 @@ static function int FlankersAtTile(TTile Tile, vector TilePos, optional XComGame
 	return Flankers;
 }
 
-// The unit-flag form of the flank test, for a friendly soldier standing where they stand: the word
-// "flanked" when FlankersAtTile says a visible enemy goes around their cover, empty otherwise. The
-// selection line and the squad ring both speak it, and a soldier on open ground gets nothing here
-// (the ring's cover word says "No cover" for them), so neither surface calls open ground flanked.
-static function string DescribeUnitFlanked(XComGameState_Unit UnitState)
+// The unit-flag form of the flank test, for a friendly soldier standing where they stand: true when
+// FlankersAtTile says a visible enemy goes around their cover. The selection line and the squad ring
+// both report it, and a soldier on open ground is never flanked here (the ring's cover word says
+// "No cover" for them), so neither surface calls open ground flanked. The caller says it with the
+// flanked TONE (X2AccessCoverCues.Play bFlanked) and the word only in Mode 0 (FlankedWord).
+static function bool IsUnitFlanked(XComGameState_Unit UnitState)
 {
 	if (UnitState == none || !UnitState.IsAlive() || !UnitState.CanTakeCover())
-		return "";
-	if (FlankersAtTile(UnitState.TileLocation,
-		`XWORLD.GetPositionFromTileCoordinates(UnitState.TileLocation), UnitState) > 0)
-		return class'X2AccessVocab'.default.Flanked;
-	return "";
+		return false;
+	return FlankersAtTile(UnitState.TileLocation,
+		`XWORLD.GetPositionFromTileCoordinates(UnitState.TileLocation), UnitState) > 0;
 }
 
 // Who would see a soldier standing on Tile, and whether the tile's cover holds against them: the
@@ -826,7 +827,9 @@ static function string DescribeSight(TTile Tile, vector TilePos, optional XComGa
 	Result = class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.SeenBy, Count);
 	if (Flankers > 0)
 	{
-		AppendComma(Result, class'X2AccessVocab'.default.Flanked);
+		// The flanked TONE says it (the caller passes bFlankedOut to X2AccessCoverCues.Play); the
+		// word is empty except in Mode 0, and AppendComma drops an empty part.
+		AppendComma(Result, class'X2AccessCoverCues'.static.FlankedWord());
 		bFlankedOut = 1;
 	}
 	return Result;

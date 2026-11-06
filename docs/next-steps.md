@@ -32,9 +32,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
-| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
-| [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
+| [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
+| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | open | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
@@ -162,13 +162,13 @@ attaches with 0 focus targets, so the items are found only by moving the stick. 
 names what was picked up (each item, with counts), and the items are reachable as stops.
 
 ### NS-100 Flanked earcon
-`open` · `P1` · `X2AccessUnitReader`, `X2AccessTileReader` (move preview, cursor tile), `X2AccessObjectScanner` (ring entries, go-there labels), `mods/X2AccessCompanion/Sounds/`
+`fixed-unverified` · `P1` · `X2AccessCoverCues`, `X2AccessTileReader`, `X2AccessUnitReader`, `X2AccessObjectScanner`, `X2AccessPositionAdvisor`, `Sounds/X2Access_Flanked.wav`
 
-User playtest 2026-11-05: "flanked" is crucial and gets buried in the middle of long lines. Wanted: a
-distinct sound cue whenever a line reports a flanked state, from the one shared flank test
-(`surfaces/tactical.md`, "One flank test"): the soldier switch, the move preview and its warning, the
-cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decided by the user 2026-11-05: the tone
-REPLACES the word "flanked" ("Seen by N, flanked" keeps "Seen by N"). Add it to the tone glossary (NS-094).
+Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INSTEAD of the word
+"flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
+(its warning keeps "Seen by N", no dangling comma), arrival line, Squad and cover ring entries, and
+Positions and go-there spots. A line with no flank stays silent, a new step cancels a pending tone.
+The tone must be in the NS-094 glossary.
 
 ### NS-101 Drop the "checked N of M reachable tiles" clause
 `fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (`PosCapped` removed from vocab)
@@ -1049,7 +1049,8 @@ when it closes.
 User test 2026-11-05: a line-of-sight cue (`X2Access_LOS_Lost`, the cursor crossing into fog) surprised
 the user, because no help page names any of our sounds. Wanted, as in The Last of Us Part II: a
 glossary reachable from the help that names each tone, says what it means, and PLAYS it on demand
-(sight gained / lost, the six cover knocks, the four wall tones). Every new earcon (NS-028) adds its
+(sight gained / lost, the six cover knocks, the four wall tones, and the flanked tone `X2Access_Flanked`,
+NS-100: a descending harsh two-note buzz meaning a line's tile or soldier is flanked). Every new earcon (NS-028) adds its
 entry in the same change, so the glossary grows with the tones.
 
 ### NS-062 Camera bindings and the GOG tutorial
