@@ -993,7 +993,7 @@ the game, so any game meaning a screen gave them is lost unless that screen forw
 first measured case). Keep today's mapping as the default; customise per screen where the game's own
 scheme is better.
 
-1. **Audit.** For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
+1. **Audit.** (Audit: docs/controller-menu-audit.md.) For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
    answers (SrcOrig, War of the Chosen SDK; 58 `UI*.uc` classes answer `FXS_BUTTON_X` alone) and what
    its nav-help bar advertises (`AddLeftHelp` / `AddRightHelp` / `AddSelectNavHelp`: the game's own
    promise to the player), against what our Menu layer does with that button there. Output: a table per
