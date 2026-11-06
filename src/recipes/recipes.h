@@ -107,6 +107,12 @@ void PhotoReviewPadBumper(bool next);
 // The predicate is a published flag (window procedure safe); the step runs on the game tick.
 bool CommodityResearchPadActive();
 void CommodityResearchPadStep(int delta);
+// NS-125: Engineering's Build Items takes the same right stick, and the pad's RB / LB are the game's
+// own category change there. CommodityPadDetailsActive gates the right-stick claims (research list
+// or Build Items); CommodityTabPadStep sends the game's bumper code and reports where to land.
+bool CommodityBuildItemsPadActive();
+bool CommodityPadDetailsActive();
+int CommodityTabPadStep(bool next, std::string& tabName);
 extern const Recipe kRewardsRecapRecipe;    // the post-mission rewards recap (UIRewardsRecap)
 // ---- the Avenger Report (recipe_facility_summary.cpp) ----
 extern const Recipe kFacilitySummaryRecipe; // every facility in one table (UIFacilitySummary)

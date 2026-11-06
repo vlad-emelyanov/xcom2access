@@ -1408,6 +1408,35 @@ void OnTabPage(int dir)
     }
 }
 
+// NS-125: the pad's RB / LB on Engineering's Build Items. The recipe sends the game's own bumper
+// code and says where the list landed; this puts OUR focus on that first row (the game reselects
+// it in PopulateData), then says the new category and the row. At an end the game does nothing
+// and so do we, silently, like the list's own edge.
+void OnCommodityTabPad(bool next)
+{
+    if (!gGraph || gActive != &kCommodityRecipe)
+        return;
+    std::string tabName;
+    const int first = Recipes::CommodityTabPadStep(next, tabName);
+    if (first == -2)
+        return;
+    GameUI::PlayNavSound();
+    if (!gGraph->Rerender()) {
+        Detach();
+        return;
+    }
+    const std::string landing = first >= 0 ? "commodity/row/" + std::to_string(first) : "commodity/empty";
+    GraphNode* node = nullptr;
+    if (gGraph->Focus(ControlId::Structural(landing)))
+        node = gGraph->CurrentNode();
+    if (!tabName.empty())
+        Narrator::Say(Narrator::Channel::Focus, tabName);
+    if (node) {
+        WriteBackFocus(node);
+        SpeakMove(nullptr, node, "");
+    }
+}
+
 } // namespace
 
 // The one key handler the recipes themselves name: every activatable node's action is this
@@ -1643,7 +1672,7 @@ void Init()
     // published by the commodity recipe's Build and is false on every other commodity screen.
     auto researchPad = []() {
         return gAttached && gFocused && gActive == &kCommodityRecipe
-            && Recipes::CommodityResearchPadActive() && KeyboardGate::ControllerMode()
+            && Recipes::CommodityPadDetailsActive() && KeyboardGate::ControllerMode()
             && InputArbiter::InjectingSynthetic();
     };
     RegisterClaim({VK_NEXT, ModCtrl, researchPad,
@@ -1652,6 +1681,20 @@ void Init()
     RegisterClaim({VK_PRIOR, ModCtrl, researchPad,
         [](const KeyEvent& e) { if (e.down) Recipes::CommodityResearchPadStep(-1); },
         "research: pad right stick up (previous detail line)"});
+    // NS-125: Build Items takes the same right stick (the gate above covers it) and its bumpers are
+    // the game's own category change. Registered BEFORE the generic stop claims below, the first
+    // match wins. Pad only (synthetic Tab / Shift+Tab in controller mode): the keyboard keeps Tab.
+    auto buildItemsPad = []() {
+        return gAttached && gFocused && gActive == &kCommodityRecipe
+            && Recipes::CommodityBuildItemsPadActive() && KeyboardGate::ControllerMode()
+            && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_TAB, ModNone, buildItemsPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(true); },
+        "build items: pad RB (next category)"});
+    RegisterClaim({VK_TAB, ModShift, buildItemsPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(false); },
+        "build items: pad LB (previous category)"});
     // Plus and minus adjust the focused control — the kernel's TryAdjust on keys of its own.
     // Left/Right already do this for a slider or a spinner, but inside a GraphSheet the arrows
     // are column travel and cannot be both, and the trading post's sell quantity is a table row
@@ -1919,6 +1962,11 @@ bool MenuAttached()
 bool ResearchPadDetailsActive()
 {
     return gAttached && gActive == &kCommodityRecipe && Recipes::CommodityResearchPadActive();
+}
+
+bool BuildItemsPadActive()
+{
+    return gAttached && gActive == &kCommodityRecipe && Recipes::CommodityBuildItemsPadActive();
 }
 
 uint64_t PauseDetachedMs()

@@ -213,6 +213,10 @@ PRESS phase).
    the TAB (`SwitchCommodityTab`, `SwitchPersonnelTab` already exist) instead of stops, or forward
    `kCmdBumperLeft/Right` to the screen; keep Tab for stops. The armory chord stays but the help
    page should say it (the game's help bar shows bare LB/RB).
+   **Update 2026-11-06 (NS-125): Engineering's build items now follow the game** - on the pad, RB / LB
+   forward the game's own `kCmdBumperRight / Left` to the screen (its clamp, no wrap) and the focus
+   lands on the new category's first row; the keyboard keeps Tab for stops. The other screens of this
+   issue are unchanged.
 4. **Y is a tooltip where the game advertises a verb on Y**: Resistance Orders filter
    (`UIStrategyPolicy.uc:1234`, no node at all), Character Pool create / delete
    (`UICharacterPool.uc:418`), TLE soldier info (`UITLE_LadderModeMenu.uc:226`, `UILadderSoldierInfo.uc:615`),

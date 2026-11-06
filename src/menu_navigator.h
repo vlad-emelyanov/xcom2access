@@ -47,6 +47,10 @@ bool MenuAttached();
 /// (NS-121). A flag read; the menu help adds its sentence while this holds.
 bool ResearchPadDetailsActive();
 
+/// The attached screen is Engineering's Build Items, where the pad's bumpers change the category
+/// and the right stick reads the details (NS-125). A flag read, for the menu help.
+bool BuildItemsPadActive();
+
 /// GetTickCount64 of the last time the pause menu recipe detached, 0 when it never has. Lets the
 /// tactical layer tell that its HUD came back because the pause menu closed.
 uint64_t PauseDetachedMs();

@@ -1071,6 +1071,9 @@ bool gCommodityEchoRow = false;
 // window procedure: a plain flag, never an engine read. True while the attached commodity list
 // holds research rows. The rest of the feature is below, after the list's write-back.
 bool gCommodityResearchPad = false;
+// NS-125: the same kind of published flag for Engineering's Build Items (UIInventory_BuildItems,
+// told by native's class-chain test, the one that already decides the tab strip).
+bool gCommodityBuildItemsPad = false;
 
 std::unique_ptr<GraphRender> BuildCommodity()
 {
@@ -1080,6 +1083,7 @@ std::unique_ptr<GraphRender> BuildCommodity()
 
     // NS-121: the right stick reads the details on a research list only (see CommodityDetailSteps).
     gCommodityResearchPad = false;
+    gCommodityBuildItemsPad = view.tabbed; // NS-125: right stick and bumpers, Build Items only
     for (const WireRecord& rec : records) {
         if (RecField(rec, "kind") == "row" && RecField(rec, "research") == "1") {
             gCommodityResearchPad = true;
@@ -1279,6 +1283,7 @@ std::vector<std::string> CommodityDetailSteps(const WireRecord& card)
 void CommodityDetach()
 {
     gCommodityResearchPad = false;
+    gCommodityBuildItemsPad = false;
     gCommodityDetailCursor.Reset();
 }
 
@@ -2928,6 +2933,67 @@ void PhotoReviewPadBumper(bool next)
 bool CommodityResearchPadActive()
 {
     return gCommodityResearchPad;
+}
+
+// NS-125: Build Items takes the same right stick, and its own bumpers (below).
+bool CommodityBuildItemsPadActive()
+{
+    return gCommodityBuildItemsPad;
+}
+
+// The right-stick claims' gate: a research list or Build Items, no other commodity screen.
+bool CommodityPadDetailsActive()
+{
+    return DetailSteps::PadDetailsScreen(gCommodityResearchPad, gCommodityBuildItemsPad);
+}
+
+// NS-125: the pad's RB / LB on Engineering's Build Items, the game's own category change.
+//
+// ROUTE: the game's own bumper codes are handed to the screen's OnUnrealCommand (kCmdBumperRight /
+// kCmdBumperLeft, the photo review's and the soldier cycle's pattern), NOT a SwitchTab call of our
+// own. UIInventory_BuildItems.OnUnrealCommand (:504) owns the clamp: LB steps down while the tab is
+// above 0, RB steps up while it is below Armor, both forcing the repopulate, so the screen keeps
+// its own end rule (no wrap; wrapping is the D-pad's) instead of ours copying it. NextTab only
+// PREDICTS that rule so an end press sends nothing and says nothing (the list's own silent edge);
+// what is spoken afterwards is the live tab strip.
+//
+// Returns the first row's list index to land on (-1: an empty category), or -2 when nothing
+// changed. `tabName` is the new tab's own label.
+int CommodityTabPadStep(bool next, std::string& tabName)
+{
+    void* screen = gScreen;
+    if (!screen)
+        return -2;
+    const GameUI::CommodityView before = GameUI::ReadCommodity(screen);
+    if (!before.tabbed)
+        return -2;
+    int selected = -1;
+    for (const WireRecord& rec : FetchCommodityWords(before)) {
+        if (RecField(rec, "kind") == "tab" && RecField(rec, "selected") == "1") {
+            selected = atoi(RecField(rec, "index").c_str());
+            break;
+        }
+    }
+    if (selected < 0 || DetailSteps::NextTab(selected, next) == selected)
+        return -2;
+    GameUI::SendScreenCommand(screen, next ? GameUI::kCmdBumperRight : GameUI::kCmdBumperLeft);
+    // The respawn usually changes the cache key, and "usually" is not enough (see the tab verb).
+    gCommodityWords.Invalidate();
+    gCommodityDetailCursor.Reset(); // a new category is a new subject, even at the same row index
+    const std::vector<WireRecord>& fresh
+        = FetchCommodityWords(GameUI::ReadCommodity(screen));
+    tabName.clear();
+    for (const WireRecord& rec : fresh) {
+        if (RecField(rec, "kind") == "tab" && RecField(rec, "selected") == "1") {
+            tabName = RecField(rec, "label");
+            break;
+        }
+    }
+    for (const WireRecord& rec : fresh) {
+        if (RecField(rec, "kind") == "row" && !RecField(rec, "name").empty())
+            return atoi(RecField(rec, "index").c_str());
+    }
+    return -1;
 }
 
 // NS-121: one right-stick step through the selected research project's details, +1 the next line,

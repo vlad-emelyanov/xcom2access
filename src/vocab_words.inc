@@ -143,6 +143,7 @@
     "HelpPadMenu1",
     "HelpPadMenu2",
     "HelpPadResearch",
+    "HelpPadBuildItems",
     "EngineNone",
     "EngineTtsUnavailable",
     "EngineBackendUnavailable",

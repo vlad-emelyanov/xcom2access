@@ -246,6 +246,19 @@ unclaimed. Right / Left (bare PageDown / PageUp), the triggers and RB (the detai
 unchanged. Every other commodity screen (build items, proving ground, black market) keeps the right
 stick unclaimed until the user has tried it here. The pad help names it (`HelpPadResearch`).
 
+⛔ **Engineering's Build Items follows the game's pad scheme (NS-125).** On `UIInventory_BuildItems`
+(told by native's `CommodityView.tabbed`, the class-chain test; no other commodity screen) with the
+pad in controller mode, two things on the synthetic keys. (1) The right stick Down / Up (Ctrl+PageDown /
+Ctrl+PageUp) step the selected item's details exactly as on the research list (the same
+`CommodityDetailSteps`, cursor and silent ends; the claims' gate is `CommodityPadDetailsActive`, research
+OR build items). (2) RB / LB (synthetic Tab / Shift+Tab) change the category: the recipe hands the screen
+the game's own `kCmdBumperRight / Left` through `OnUnrealCommand` (`UIInventory_BuildItems.uc:504`), so the
+game keeps its clamp (LB down while above Items, RB up while below Armor, no wrap; the D-pad wraps) and
+the claim only predicts it to stay silent at an end (`DetailSteps::NextTab`). It then says the new
+category and the focused first row. The old RB stop change is gone on the pad here, so the resources
+stop is unreachable by bumper (the user has not decided its button, NS-125 / NS-124). The keyboard keeps
+Tab stops and Ctrl+PageDown. The pad help names both (`HelpPadBuildItems`).
+
 ⛔ **Y is not Dark Events on the Geoscape, and does nothing there.** The game's own
 `UIStrategyMap.OnUnrealCommand` opens the board on `FXS_BUTTON_Y`, but the Menu layer hides Y from
 the game and maps it to Space, a key the tray does not claim (a synthetic key reaches mod claims

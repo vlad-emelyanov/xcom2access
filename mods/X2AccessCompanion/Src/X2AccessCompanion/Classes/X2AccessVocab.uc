@@ -112,6 +112,7 @@ var localized string HelpPadGeo2;
 var localized string HelpPadMenu1;
 var localized string HelpPadMenu2;
 var localized string HelpPadResearch;
+var localized string HelpPadBuildItems;
 var localized string SurfaceReportReader;
 var localized string SurfaceBondReader;
 var localized string SurfaceChosenReader;

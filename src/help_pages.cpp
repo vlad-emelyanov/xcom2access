@@ -308,6 +308,12 @@ void Speak()
         if (!research.empty())
             text += " " + research;
     }
+    // NS-125: the same on Engineering's Build Items, where the bumpers also change the category.
+    if (pad && context == Context::Menu && sPage == 0 && MenuNavigator::BuildItemsPadActive()) {
+        const std::string buildItems = Vocab::HelpPadBuildItems;
+        if (!buildItems.empty())
+            text += " " + buildItems;
+    }
     // The first page of a multi-page context says there is more. Both parts end in a full stop,
     // so a plain space joins them.
     if (sPage == 0 && pages.count > 1) {

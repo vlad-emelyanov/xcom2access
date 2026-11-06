@@ -61,10 +61,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
 | [NS-122](#ns-122-crate-markers-read-out-of-range) | fixed-unverified | P2 | Crate markers read out of range |
 | [NS-123](#ns-123-squad-cycle-names-the-soldier-class) | fixed-unverified | P2 | Squad cycle names the soldier class |
+| [NS-125](#ns-125-engineering-build-items-on-the-pad) | fixed-unverified | P2 | Engineering build items on the pad |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-125](#ns-125-engineering-build-items-on-the-pad) | open | P2 | Engineering build items on the pad |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -572,7 +572,7 @@ objective. Objective: Plant X4". Built, still unheard:
   clause is dropped.
 
 ### NS-125 Engineering build items on the pad
-`open` · `P2` · `recipe_avenger.cpp` (commodity recipe), `menu_navigator.cpp` (claims), `gamepad.cpp`, `input-map.md`
+`fixed-unverified` · `P2` · `recipe_avenger.cpp` (commodity recipe), `menu_navigator.cpp` (claims), `gamepad.cpp`, `input-map.md`
 
 User request 2026-11-06, after trying NS-121: give Engineering's Build Items (`UIInventory_BuildItems`)
 the research list's pad scheme, pad / controller mode only:
@@ -587,6 +587,32 @@ the research list's pad scheme, pad / controller mode only:
   not decided ("maybe Y or some other button"). Same open question as NS-124 for research; settle
   both together, and check first what Y (the Menu layer's tooltip) reads on these lists.
 The keyboard keeps today's Tab stops.
+
+Built 2026-11-06 (offline, unheard), pad / controller mode only, keyboard unchanged. The screen is
+told by native's class-chain test (`CommodityView.tabbed`, `UIInventory_BuildItems`), published as a
+flag from Build; the research flag and this one together gate the right-stick claims
+(`CommodityPadDetailsActive`), so the proving ground, black market, PCS and archives stay silent.
+Right stick Down / Up read the selected item's card (cost, red shortfall, time if any, requirements,
+description by sentence; title skipped), silent ends. RB / LB hand the screen the game's own
+`kCmdBumperRight / Left` (not our `SwitchCommodityTab`): the game keeps its clamp (no wrap) and its forced
+repopulate; `DetailSteps::NextTab` only predicts it so an end press is silent. After a switch the cache is
+invalidated, the detail cursor reset, focus lands on the first row, and the new category and that row
+are spoken. The pad help (LT + Back) says it (`HelpPadBuildItems`).
+
+NOT built, the user has not decided: the resources (supplies, intel) button. With RB no longer
+stepping stops on this screen the pad cannot reach the resources stop at all until that is settled
+(with NS-124); the keyboard still reaches it with Tab.
+
+What to hear (pad, Engineering, Build Items):
+- RB on Items: "Weapons", then the first weapon row (name, cost, time, built count, red / grey reasons).
+  RB again: "Armor" and its first row. RB at Armor and LB at Items: nothing (no wrap).
+- Right stick Down on that row: the cost line, then the red shortfall if short, the time, the
+  requirements, then the description a sentence per press. Up goes back; the ends are silent.
+- A category switch restarts the stick at the first line; D-pad Left / Right still wrap categories
+  (game's own) without our speech, as before.
+- An empty category (greyed tab): the category name, then the empty-list line.
+- Right stick on the proving ground, black market and PCS: still silent. Keyboard: Tab still steps
+  tabs / list / details / resources, Ctrl+PageDown is the game's.
 
 ### NS-123 Squad cycle names the soldier class
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)

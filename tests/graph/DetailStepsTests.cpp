@@ -78,3 +78,22 @@ TEST(DetailSteps_CursorSurvivesACardThatGetsShorter)
     CHECK_EQ(0, c.Step(1, 2, -1).index); // clamped to the last line (1), then one up
     CHECK(!c.Step(1, 0, +1).moved);
 }
+
+TEST(DetailSteps_BumperTabClampsAtBothEnds)
+{
+    CHECK_EQ(1, NextTab(0, true));
+    CHECK_EQ(2, NextTab(1, true));
+    CHECK_EQ(2, NextTab(2, true));  // Armor is the last: no wrap to Items
+    CHECK_EQ(1, NextTab(2, false));
+    CHECK_EQ(0, NextTab(1, false));
+    CHECK_EQ(0, NextTab(0, false)); // Items is the first: no wrap to Armor
+    CHECK_EQ(-1, NextTab(-1, true)); // no selected tab known: nothing to predict
+    CHECK_EQ(5, NextTab(5, false));
+}
+
+TEST(DetailSteps_PadDetailsScreenIsResearchOrBuildItemsOnly)
+{
+    CHECK(PadDetailsScreen(true, false));
+    CHECK(PadDetailsScreen(false, true));
+    CHECK(!PadDetailsScreen(false, false)); // proving ground, black market, PCS, archives
+}

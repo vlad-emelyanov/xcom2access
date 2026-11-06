@@ -16,6 +16,24 @@ namespace DetailSteps {
 /// Nothing is dropped or reworded: joined with single spaces the pieces are the input, trimmed.
 std::vector<std::string> SplitSentences(const std::string& text);
 
+/// NS-125: which commodity screens take the pad's right stick: a research list, or Engineering's
+/// Build Items. Every other screen of the family (proving ground, black market, PCS) answers false.
+inline bool PadDetailsScreen(bool researchList, bool buildItems) { return researchList || buildItems; }
+
+/// NS-125: the tab Build Items lands on after a bumper, the way the game's own handler decides it
+/// (UIInventory_BuildItems.OnUnrealCommand): LB steps down while above tab 0, RB steps up while
+/// below the last tab (Armor, index 2). Clamped, never wrapped, so at an end it returns `selected`.
+/// The caller sends the game's own bumper code only when this differs, and the game applies it.
+inline int NextTab(int selected, bool next)
+{
+    constexpr int kLastTab = 2; // EUIItemType: Misc (shown first) = 0, Weapon = 1, Armor = 2
+    if (selected < 0 || selected > kLastTab)
+        return selected;
+    if (next)
+        return selected < kLastTab ? selected + 1 : selected;
+    return selected > 0 ? selected - 1 : selected;
+}
+
 /// Where a step landed.
 struct StepResult {
     bool moved = false; // false: the cursor is already at that end, and stays there
