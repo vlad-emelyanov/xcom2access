@@ -64,6 +64,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-125](#ns-125-engineering-build-items-on-the-pad) | open | P2 | Engineering build items on the pad |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -569,6 +570,23 @@ objective. Objective: Plant X4". Built, still unheard:
 - Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
+
+### NS-125 Engineering build items on the pad
+`open` · `P2` · `recipe_avenger.cpp` (commodity recipe), `menu_navigator.cpp` (claims), `gamepad.cpp`, `input-map.md`
+
+User request 2026-11-06, after trying NS-121: give Engineering's Build Items (`UIInventory_BuildItems`)
+the research list's pad scheme, pad / controller mode only:
+- RB / LB switch the category tab (Items, Weapons, Armor, ...). This is the GAME's own pad meaning
+  there (`UIInventory_BuildItems.uc:504`, help bar `:99`; bumpers clamp at the ends, the D-pad wraps,
+  audit section 5.1), today replaced by our stop change. Use `SwitchCommodityTab` (exists) and speak the
+  new tab and its first row.
+- Left stick / D-pad: the list, as today.
+- Right stick Down / Up: the selected item's details card line by line, the NS-121 mechanism
+  (`CommodityDetailSteps`, cursor per row), enabled for this screen too.
+- The resources (supplies, intel, ...): on a button the screen leaves free; Y suggested by the user,
+  not decided ("maybe Y or some other button"). Same open question as NS-124 for research; settle
+  both together, and check first what Y (the Menu layer's tooltip) reads on these lists.
+The keyboard keeps today's Tab stops.
 
 ### NS-123 Squad cycle names the soldier class
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)
