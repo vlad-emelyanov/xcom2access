@@ -136,9 +136,10 @@ Heard 2026-11-06 (round 16, Campaign 11 Gatecrasher Turn 2, controller mode): LT
 Trooper, High Cover, not flanked by visible enemies, 3 shots, 5 tiles north-west, 2 of 5"; LT+B says "No
 dash spot for Advent Trooper"; an empty one-move set says "No one-move spot for Hugo Torres"; LT+L3 reads
 "Objectives: ..." and leaves the stack alone, bare L3 opens Show Character Details; keyboard `]` and
-`Quote` answer as LT+X and LT+B. Still unheard: a DASH set with spots (no one-move/dash split showed a
-non-empty dash set), A previewing exactly the spoken spot (one A walked six tiles to a spot spoken as
-"5 tiles north-west", path length not compared), and in free aim `]` doing nothing.
+`Quote` answer as LT+X and LT+B. Heard 2026-11-06 (round 18): a dash set with spots ("High Cover, not
+flanked by visible enemies, 2 in sight, Dash, 15 tiles west, 2 of 2") and A previewing exactly that spot
+("Dash. walk 15 tiles. east side. Seen by 2. Press again to move"). Still unheard: in free aim `]` doing
+nothing.
 
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
@@ -175,10 +176,11 @@ expanded", the keep-list line and no ambiguous-rank ERROR; tactical soldier swit
 memorial "Rookie Ursula Braun, button, ..."; View Soldiers "Katerina Thanos, 'Juggernaut', button,
 promotion available, Sergeant Grenadier"; ring audit finds no `Rk.|Sq.|Cpl.|Sgt.`, no double space, no
 `[A-Z]{3,}` run (ADVENT, LOCKED, BLACK MARKET all sentence-cased).
-- BROKEN: "PM" / "AM" are sentence-cased: the load list reads "11/5/2026 - 11:24 Pm". Add them to
-  `SpeechAcronyms` (INT and RUS) per the rule below.
-- Not heard: soldier bonds, covert slot "+ Add soldier", squad select, personnel, after action, XCOM as
-  "X-Com", text-entry echo of typed capitals, Loot recovery, and the Russian pass (user 2026-11-05).
+Heard 2026-11-06 (round 18): load list "5/8/2035 - 3:11 AM, 11/6/2026 - 12:35 AM" and "4:56 PM" keep
+capitals; covert slot "+ Add soldier"; bonds "Emma Van Damme, button, Rookie, High (7.3)", personnel
+"Corporal Specialist"; the run's ring audit (321 lines) has no double space, no `[A-Z]{3,}` run, no short rank.
+- Not heard: squad select, after action, XCOM as "X-Com" (no line named it), text-entry echo of typed
+  capitals, Loot recovery, and the Russian pass (user 2026-11-05).
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -563,19 +565,21 @@ The other reports of that pass are built, in NS-106.
 ### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
 `fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
 
-Built from the NS-104 reports, none heard yet:
+Heard 2026-11-06 (round 18, Campaign 11 Turn 2 autosave): pad grenade first A "Free aim: Throw Frag
+Grenade, 4 of 4, 1 charge. Free aim, no target. A to aim"; dash spot "2 in sight"; two enemy turns, each
+ending "Your Turn", "3 enemies in view", then exactly ONE soldier line (no double). Built, still unheard:
 - Banner toasts (Supply Crates, Promotion Earned, Skill Event) join title, soldier and body as
   sentences (`PollEventNotices`, `AppendPart`): "Supply Crates. ADVENT forces recovered a supply crate."
+  (the run's toasts were "Alien activity" and kill lines only).
 - The squad ring drops the action count on a bleeding-out or unconscious soldier ("Lisa Hughes,
-  Unconscious, ..."), the cut the soldier readout and the brief already make (`DownWords`).
+  Unconscious, ..."), the cut the soldier readout and the brief already make (`DownWords`); no
+  downed soldier appeared (two were killed outright).
 - Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
-- Pad grenade, first A: "Free aim, no target. A to aim" (controller mode only; keyboard unchanged).
-- Go-there on a dash spot counts "2 in sight" where a one-move spot says "2 shots".
 - Turn start: every XCom `PlayerTurnBegun` now owes the selected soldier's line (`OweSelectionLine`),
   including the paths where no brief is armed. The missing line was NOT reproduced offline (the logs
-  on disk hold no such turn); if "Your Turn" still arrives bare, the log around it is the next lead.
+  on disk hold no such turn); if "Your Turn" still arrives bare, the log around it is the next lead (two turns heard clean in round 18).
 
 ## Strategy and Geoscape
 
@@ -609,8 +613,12 @@ Cause: the park was refused on the poll the picker was pushed (blank stack walk)
 resumed. Hear, in controller mode, Save 27 (Campaign 4): Resistance Ring, Covert Actions, A on an empty
 slot, A on a soldier: "Assigned: <name>", then the slot with its soldier, no "COVERT ACTIONS" title, and
 the next A acts on that slot. Squad select: replace a soldier, then swap a weapon in the loadout; the
-return reads the card it left, not the first section. Unheard: mouse mode, and squad select at all (its
-detach was inferred from the covert log).
+return reads the card it left, not the first section. BROKEN 2026-11-06 (round 18, Save 27, controller): A on an empty
+slot, pick a soldier: SR> "Assigned: Sergeant Katerina Thanos", then SR> "Covert actions", SR> "Available
+operations: Reapers, Hunt the Chosen Warlock: Part I, button, Reward: ..., 1 of 4" (the title and the ops
+list re-read, focus on the ops list, not the slot; the next A then opened slot 1). Same for slot 2
+("Assigned: Corporal Jia Li Pan"). Unheard: mouse mode, and squad select at all (its detach was inferred
+from the covert log).
 
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
@@ -619,6 +627,12 @@ Pad X is now CONFIRM ACTION from any node of the screen (controller mode only), 
 that offers EDIT edits the loadout. Hear, Save 27: staff every required slot, press X: "Covert action started: ...".
 With a required slot empty X says the confirm label and "disabled" instead of silence; with another
 action running (button hidden) it says the card's lock line, if any. Keyboard and mouse mode unchanged.
+Heard 2026-11-06 (round 18, Save 27, virtual pad): X from the ops list with slots empty: "Confirm action,
+unavailable" (then a stray "selected"); with the required slots filled: popup "Confirm covert action",
+A, "Covert action started: Behind Enemy Lines, Time remaining: 5 Days"; Y on a filled slot opens the
+soldier's loadout and B returns to that slot. Not exercised: X from a slot node. Open: the confirm popup
+reads its text rows ("Reapers, 2 of 8" ... "Jia Li Pan, 8 of 8") but never names its confirm and cancel
+buttons.
 Wider: 58 vanilla `UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.
 
 ### NS-031 Round 10 strategy residual
@@ -767,32 +781,20 @@ NS-107; one stays open:
 ### NS-107 Small strategy fixes from the NS-103 reports
 `fixed-unverified` · `P3` · `recipe_strategy.cpp` (dark events, weapon upgrades, bonds), `avenger.cpp` (build mode), `recipe_avenger.cpp` (staff picker), `text_input.cpp`, `X2AccessEndGameReader`, `X2AccessAvengerReader`
 
-Each from the 2026-11-05 controller run, traced offline from the recipe and the screen's SrcOrig, none
-heard yet. Verifier steps (Save 27, Campaign 4):
-- Dark Events: A on a hidden card's REVEAL now suggests the card's own open face as the next focus
-  (`BuildAdventOperations`), so the landing speaks the revealed card's title, status and summary instead
-  of parking on the High Alert card. Both input modes (the reveal goes through `OnRevealClicked`).
-  Pad X (reveal first affordable) is the screen's own and is not covered: check where it lands.
-- Build mode: `avenger.cpp` OnTick says the game's own UIBuildFacilities title (`BuildFacilitiesTitle`)
-  when the overlay goes up (A on an empty slot, the grid's X, Engineering's button) and the vocab line
-  "Build mode closed" (`BuildModeLeft`) when it goes down with the grid still there. Debounced two polls;
-  `AvengerGate.buildOnStack` is true under a dialog too.
-  Building a facility ends build mode, so expect the closed line after the construction message.
-- Weapon upgrades: A on a slot now suggests the picker's selected row (or the empty-picker line) so
-  focus moves in and the landing speaks "SELECT UPGRADE" with that row, instead of only RB reaching it.
-- Bonds: the soldier spinner lost its `StateText`; the armory cycle watch (`PollSoldierCycle`) is the one
-  place a switch is spoken. Check one line per Left/Right. The armory hub and the loadout spinners were
-  not touched and may show the same double line: listen there too.
-- Memorial: the epitaph action reads "ADD EPITAPH" (`m_strAddEpitaph`) while there is none, in controller
-  mode only, as the screen's nav help does; mouse mode keeps the button's CHANGE EPITAPH (that button
-  always shows `m_strEpitaphButton`). Bare Enter in a multiline text box now echoes "New line"
-  (`TextInputNewLine`, `text_input.cpp`), verbatim for everything else; the RUS line is unverified by
-  rule.
-- Engineer staff slot: the picker's rows (shared by the built room and the debris room) are one list
-  under the "choose who to assign" context with "N of M" on each row. Nothing says what A on EMPTY
-  does: the game draws no such text, so none is spoken.
-- Avenger grid: `DescribeCondition` strips the square brackets from the game's locked and under
-  construction tags; the word stays `m_strLocked`.
+Heard 2026-11-06 (round 18, Save 27, controller): Reveal on a dark event lands on "Stiletto Rounds,
+Status, Preparing, Some Advent soldiers are equipped with rounds..."; build mode entry "Build facilities,
+Alien Machinery. row 2, column 2. Clear Alien Machinery..." and B "Build mode closed" then the room row;
+weapon upgrade A "Select upgrade, Advanced Stock, button, Missed Shots Do Damage, x1" (slot to picker);
+bonds: a soldier switch (LT+RB) speaks "Rookie Mathis Jacobs" and the first row once, ranks once and in
+full; a locked room reads "Alien Machinery. row 3, column 1. Locked" with no brackets. Still unheard:
+- Pad X on Dark Events (reveal first affordable): check where it lands.
+- Memorial: the epitaph action reads "ADD EPITAPH" while there is none (the card shows it as X; the
+  virtual pad X and Backspace reached nothing, so it needs the physical pad), and bare Enter in a
+  multiline box echoes "New line" (`TextInputNewLine`, `text_input.cpp`; do not save an epitaph). RUS
+  line unverified by rule.
+- Engineer staff slot: the picker's rows are one list under "choose who to assign" with "N of M" on each
+  row. A on an empty slot in the Resistance Ring spoke "choose who to assign, Empty, button" and opened no
+  list (no engineer free); needs a free engineer. Nothing says what A on EMPTY does.
 
 ## Avenger and Armory
 
@@ -1047,7 +1049,11 @@ unchecked: the screen has no button, only the pad's return closes it.
 Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary".
 Pressing the help key again (`?`, LT + Back) steps 13 entries (sight gained / lost, six cover knocks,
 four wall tones, flanked), each speaking its name and meaning; Enter (pad A) plays the entry just
-named; past the last entry help restarts at page one. Verify on a Gatecrasher mission: each entry
+named; past the last entry help restarts at page one. Heard 2026-11-06 (round 18, pad, Campaign 11 Turn 2): LT+Back
+reaches "Sound glossary. Press left trigger plus Back again...", steps "Sight gained ...", "Sight lost ...", the
+cover knocks and "North wall tone ..."; A is claimed as Backspace and calls `PlayEntry` (log: "resolved function
+PlayEntry", no "Unavailable" spoken); DDown closes it and A in the world then answers normally ("Already
+here"). Not exercised: keyboard `?`, the tones by ear, the flanked entry. Verify on a Gatecrasher mission: each entry
 sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); the page is absent from
 menu, Geoscape and Avenger help; pad A plays in the world (Backspace) and HUD layers; the glossary
 ends after 8 s idle, a context change or any other keyboard key (Enter then reaches the game again). Rule: every new earcon adds its entry.
