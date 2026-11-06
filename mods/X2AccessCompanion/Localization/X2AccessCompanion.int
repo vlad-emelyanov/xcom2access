@@ -635,6 +635,7 @@ SeenByConcealed="In sight of <XGParam:IntValue0/>"
 AndMoreTargets="and <XGParam:IntValue0/> more"
 AbilityExplosion="Explosion"
 BesideUnit="beside <XGParam:StrValue0/>"
+BleedOutTurns="<XGParam:StrValue0/>: <XGParam:StrValue1/>"
 
 LadderRowFormat="Operation {0}"
 BondLevelFormat="bond level {0}"

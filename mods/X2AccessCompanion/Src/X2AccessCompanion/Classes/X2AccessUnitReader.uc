@@ -709,7 +709,7 @@ static function string DownWords(XComGameState_Unit UnitState)
 	if (UnitState == none)
 		return "";
 	if (UnitState.IsBleedingOut())
-		return class'X2StatusEffects'.default.BleedingOutFriendlyName;
+		return class'X2AccessHelper'.static.BleedOutWords(UnitState);
 	if (UnitState.IsUnconscious())
 		return class'X2StatusEffects'.default.UnconsciousFriendlyName;
 	return "";
@@ -801,7 +801,14 @@ static function string EffectNames(XComGameState_Unit UnitState, EPerkBuffCatego
 
 	Effects = UnitState.GetUISummary_UnitEffectsByCategory(Category);
 	for (i = 0; i < Effects.Length; i++)
-		class'X2AccessHelper'.static.AppendComma(Result, Effects[i].Name);
+	{
+		// The bleed-out effect is drawn with its turns left, so it is spoken with them.
+		if (Category == ePerkBuff_Penalty && UnitState.IsBleedingOut()
+			&& Effects[i].Name == class'X2StatusEffects'.default.BleedingOutFriendlyName)
+			class'X2AccessHelper'.static.AppendComma(Result, class'X2AccessHelper'.static.BleedOutWords(UnitState));
+		else
+			class'X2AccessHelper'.static.AppendComma(Result, Effects[i].Name);
+	}
 
 	return Result;
 }

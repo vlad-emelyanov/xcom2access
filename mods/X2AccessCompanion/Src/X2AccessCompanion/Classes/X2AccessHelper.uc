@@ -618,6 +618,27 @@ static function string UnlistedPenaltyWords(XComGameState_Unit UnitState)
 	return Result;
 }
 
+// "Bleeding Out: 2" — the game's own status word and the turns the unit has left, which the unit flag
+// draws as its critical-wound counter (UIUnitFlag.RealizeCriticallyWounded: m_nCriticallyWoundedTurns,
+// set from GetBleedingOutTurnsRemaining, the bleed-out effect's iTurnsRemaining). Same shape as the
+// stun count above. Empty for a unit that is not bleeding out; the bare word when the effect cannot
+// be found, so the status is never lost to a missing count.
+static function string BleedOutWords(XComGameState_Unit UnitState)
+{
+	local string Label;
+	local int Turns;
+
+	if (UnitState == none || !UnitState.IsBleedingOut())
+		return "";
+
+	Label = class'X2StatusEffects'.default.BleedingOutFriendlyName;
+	Turns = UnitState.GetBleedingOutTurnsRemaining();
+	if (Turns <= 0)
+		return Label;
+
+	return class'X2AccessVocab'.static.FillS2(class'X2AccessVocab'.default.BleedOutTurns, Label, string(Turns));
+}
+
 // "Stunned: 2" — the word AND how many actions the stun still owes, which is the half that decides
 // whether this unit is worth walking to or shooting at.
 //

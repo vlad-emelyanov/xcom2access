@@ -939,6 +939,9 @@ var localized string AndMoreTargets;
 var localized string AbilityExplosion;
 var localized string BesideUnit;
 
+// Round 29 (NS-129). The bleed-out status with the turns the unit flag draws beside it.
+var localized string BleedOutTurns;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

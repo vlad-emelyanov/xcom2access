@@ -632,6 +632,7 @@ SeenByConcealed="В поле зрения: <XGParam:IntValue0/>"
 AndMoreTargets="и ещё <XGParam:IntValue0/>"
 AbilityExplosion="Взрыв"
 BesideUnit="рядом: <XGParam:StrValue0/>"
+BleedOutTurns="<XGParam:StrValue0/>: <XGParam:StrValue1/>"
 
 LadderRowFormat="Операция {0}"
 BondLevelFormat="уровень связи {0}"

@@ -1357,13 +1357,20 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 static function string StatusWords(XComGameState_Unit UnitState, optional bool bSkipConcealed)
 {
 	local array<UISummary_UnitEffect> Penalties;
-	local string Result, Lead;
+	local string Result, Lead, LeadName;
 	local int i;
 
 	if (UnitState.IsBleedingOut())
-		Lead = class'X2StatusEffects'.default.BleedingOutFriendlyName;
+	{
+		// The lead carries the turns left (the flag's counter); the penalty list names the effect bare.
+		LeadName = class'X2StatusEffects'.default.BleedingOutFriendlyName;
+		Lead = class'X2AccessHelper'.static.BleedOutWords(UnitState);
+	}
 	else if (UnitState.IsUnconscious())
-		Lead = class'X2StatusEffects'.default.UnconsciousFriendlyName;
+	{
+		LeadName = class'X2StatusEffects'.default.UnconsciousFriendlyName;
+		Lead = LeadName;
+	}
 
 	class'X2AccessHelper'.static.AppendComma(Result, Lead);
 	class'X2AccessHelper'.static.AppendComma(Result,
@@ -1374,7 +1381,7 @@ static function string StatusWords(XComGameState_Unit UnitState, optional bool b
 	{
 		// An effect with no FriendlyName is one that set bDisplayInUI without setting a word —
 		// skipped rather than emitted, because a bare separator reads as a missing fact.
-		if (Penalties[i].Name == "" || Penalties[i].Name == Lead)
+		if (Penalties[i].Name == "" || Penalties[i].Name == LeadName)
 			continue;
 		// A penalty effect that carries the same word the hand-held pair already said (a civilian
 		// panic effect that does call SetDisplayInfo) read "Panicked, Panicked": one status, once.

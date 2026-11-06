@@ -62,10 +62,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
 | [NS-125](#ns-125-engineering-build-items-on-the-pad) | fixed-unverified | P2 | Engineering build items on the pad |
+| [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | fixed-unverified | P2 | Bleed-out countdown is not spoken |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | open | P2 | Bleed-out countdown is not spoken |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -160,15 +160,26 @@ destination spoken in the targeting line and before a move ("path crosses fire")
 path-hazard test. The hazards scanner already lists fire ("Hazards. Fire, 34 tiles across").
 
 ### NS-129 Bleed-out countdown is not spoken
-`open` · `P2` · unit lines (`X2AccessUnitReader`), turn-start summary
+`fixed-unverified` · `P2` · unit lines (`X2AccessUnitReader`), squad brief and turn-start summary (`X2AccessObjectScanner.StatusWords`), `X2AccessHelper.BleedOutWords`
 
 Same mission: Smirnova was "bleeding out" from 17:12 to 17:25 (KIA when the timer ran out); every turn
 said "is still bleeding out" and "Cannot act: Smirnova Bleeding Out" but never how many turns are left
-(stuns read "Stunned: 4"). Check parity first: does the game draw the bleed-out turns (unit flag,
-soldier info, tooltip; `X2Effect_Persistent` duration of the BleedingOut effect)? If drawn, speak it
-("Bleeding Out: 2") in the same places as the stun count, and on the last turn say it is the last.
-Also check the HUD offers Stabilize (medikit) to the player in a way the pad reaches.
+(stuns read "Stunned: 4").
 
+Parity: the game DRAWS it. `UIUnitFlag.uc:711-716` sets `m_nCriticallyWoundedTurns` from
+`XComGameState_Unit.GetBleedingOutTurnsRemaining` (the bleed-out effect's `iTurnsRemaining`) and the flag shows
+the counter. Done: the status word now carries the count, "Bleeding Out: 2" (the game's own word plus our
+`BleedOutTurns` format), in the soldier sheet (`;`), the squad brief / turn-start "Cannot act:" clause and the
+scanner status line. No "last turn" wording: the game draws only the number, so a 1 is the last turn. The
+game's own "<name> is still bleeding out." notice is the game's text and is left as it is; the brief that
+follows it carries the count.
+
+To hear: at the turn start, "Cannot act: Smirnova Bleeding Out: 2"; on the `;` readout of the downed soldier
+"Bleeding Out: 2".
+
+Stabilize (checked, no change): the medikit's Stabilize is an ability-bar entry; the log shows it spoken as
+"Stabilize, x1, unavailable, No targets available" when nobody is down beside the soldier, so beside a
+bleeding-out ally it reads available by the same pad-reachable ability bar. Unheard with a downed ally.
 
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
