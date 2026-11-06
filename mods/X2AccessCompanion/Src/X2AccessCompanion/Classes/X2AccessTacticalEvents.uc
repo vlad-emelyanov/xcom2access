@@ -1416,7 +1416,7 @@ static function FireLineOnce(XComGameState GameState)
 	local XComWorldData WorldData;
 	local FOWTileStatus FOW;
 	local byte GameplayFlags;
-	local TTile T, Center;
+	local TTile T, FireMid;
 	local string Line, Where;
 	local int i, NTiles, SumX, SumY, DX, DY, DZ, Dist, Best;
 
@@ -1444,7 +1444,7 @@ static function FireLineOnce(XComGameState GameState)
 				continue;
 
 			if (NTiles == 0)
-				Center = T;
+				FireMid = T;
 			SumX += T.X;
 			SumY += T.Y;
 			NTiles++;
@@ -1458,17 +1458,17 @@ static function FireLineOnce(XComGameState GameState)
 	if (!ClaimDamageNarration(GameState.HistoryIndex, FIRE_CLAIM_UNIT))
 		return;
 
-	Center.X = SumX / NTiles;
-	Center.Y = SumY / NTiles;
+	FireMid.X = SumX / NTiles;
+	FireMid.Y = SumY / NTiles;
 
 	Best = FIRE_NEAR_TILES + 1;
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
 	{
 		if (Unit.IsDead() || Unit.bRemovedFromPlay || !IsNarratable(Unit))
 			continue;
-		DX = Abs(Unit.TileLocation.X - Center.X);
-		DY = Abs(Unit.TileLocation.Y - Center.Y);
-		DZ = Abs(Unit.TileLocation.Z - Center.Z);
+		DX = Abs(Unit.TileLocation.X - FireMid.X);
+		DY = Abs(Unit.TileLocation.Y - FireMid.Y);
+		DZ = Abs(Unit.TileLocation.Z - FireMid.Z);
 		if (DZ > 1)
 			continue;
 		Dist = Max(DX, DY);
@@ -1485,7 +1485,7 @@ static function FireLineOnce(XComGameState GameState)
 	{
 		Active = class'X2AccessTileReader'.static.ActiveUnitState();
 		if (Active != none)
-			Where = class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, Center);
+			Where = class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, FireMid);
 	}
 
 	Line = class'X2AccessVocab'.static.Count(NTiles, class'X2AccessVocab'.default.FireTiles_One,
