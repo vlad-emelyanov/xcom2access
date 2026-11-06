@@ -92,7 +92,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
 | [NS-034](#ns-034-ufo-and-covert-action-ring-entries) | open | P3 | UFO and covert action ring entries |
-| [NS-038](#ns-038-mission-blade-punts) | open | P3 | Mission blade punts |
+| [NS-038](#ns-038-mission-blade-punts) | fixed-unverified | P3 | Mission blade punts |
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
@@ -739,11 +739,18 @@ Main paths heard; these branches are not. (Heard 2026-11-05 on the pad: after ac
   without a font tag.
 
 ### NS-038 Mission blade punts
-`open` · `P3` · `X2AccessMissionReader`, mission blade recipe
+`fixed-unverified` · `P3` · `X2AccessMissionReader`, mission blade recipe (`AddIntelOptionsStop`), `game_ui_popup.cpp`
 
-`UIMission_GPIntelOptions` reads intel options but cannot purchase one (the rows are `UIMechaListItem`
-checkboxes; the toggle path and the purchased-state read are owed together). The sitrep panel's
-mouse-only info button has no node (low value: each sitrep is read inline).
+Round 23 (offline): `UIMission_GPIntelOptions` now has an `intel` stop between the briefing and the buttons.
+Rows are read natively from the screen's `List` (visible checkbox child; disabled = already bought); A/Enter
+runs `SetListIndex` then Enter to the LIST (never the screen: a declined key would reach `UIMission`'s launch),
+and the press speaks "<option: cost>, checked/unchecked[, disabled], <available label> N, <total label> M" from
+the screen's own labels and `GetAvailableIntel` / `GetTotalIntelCost`. The companion no longer pushes the option
+lines or totals (stale after one press). The Launch button stays in the buttons stop.
+Verify: a Golden Path mission with intel options (unknown which save has one; a late-campaign Forge/Shadow
+Chamber blade), toggle a row with Enter and with the pad A, confirm the total on screen, launch.
+
+Tail, open: the sitrep panel's mouse-only info button has no node (low value: each sitrep is read inline).
 
 ### NS-039 Strategy panels still unread
 `open` · `P3` · `UIFacility`, `UIAvengerHUD` (`surfaces/avenger.md`)

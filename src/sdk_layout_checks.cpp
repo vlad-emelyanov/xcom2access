@@ -1043,6 +1043,23 @@ static_assert(offsetof(AUIStrategyMap_HUD, CachedDoom) == 0x4C4, "doom meter cac
 // dereferenced natively.
 static_assert(offsetof(AUIMission, MissionRef) == 0x600, "UIMission::MissionRef");
 
+// The Golden Path intel blade (UIMission_GPIntelOptions, game_ui_popup.cpp): the three loc
+// labels it speaks and the purchase list, plus the two int getters called through a hand-rolled
+// 128-byte block with the ReturnValue at 0 (the generated structs carry the functions' locals
+// after it; both must fit the block).
+static_assert(offsetof(AUIMission_GPIntelOptions, IntelAvailableLabel) == 0x830, "intel available label");
+static_assert(offsetof(AUIMission_GPIntelOptions, IntelOptionsLabel) == 0x840, "intel options label");
+static_assert(offsetof(AUIMission_GPIntelOptions, IntelTotalLabel) == 0x860, "intel total label");
+static_assert(offsetof(AUIMission_GPIntelOptions, List) == 0x878, "intel list");
+static_assert(offsetof(AUIMission_GPIntelOptions_execGetAvailableIntel_Params, ReturnValue) == 0x0,
+    "GetAvailableIntel return");
+static_assert(sizeof(AUIMission_GPIntelOptions_execGetAvailableIntel_Params) <= 128,
+    "GetAvailableIntel block (128 bytes in game_ui_popup.cpp) must cover the struct");
+static_assert(offsetof(AUIMission_GPIntelOptions_execGetTotalIntelCost_Params, ReturnValue) == 0x0,
+    "GetTotalIntelCost return");
+static_assert(sizeof(AUIMission_GPIntelOptions_execGetTotalIntelCost_Params) <= 128,
+    "GetTotalIntelCost block (128 bytes in game_ui_popup.cpp) must cover the struct");
+
 // The dark events board's one outbound call: OnRevealClicked(int Idx), the handler the mouse
 // click and the controller's X both end in. Idx is the only parameter (the rest of the generated
 // struct is locals); the hand-rolled block in game_ui_popup.cpp is padded past the struct's

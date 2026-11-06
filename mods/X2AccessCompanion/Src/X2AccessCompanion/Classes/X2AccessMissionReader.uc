@@ -210,30 +210,15 @@ private function DescribeGoldenPath(UIMission_GoldenPath Screen)
 
 private function DescribeGPIntelOptions(UIMission_GPIntelOptions Screen)
 {
-	local array<StrategyCostReward> IntelOptions;
-	local X2HackRewardTemplateManager HackMgr;
-	local X2HackRewardTemplate OptionTemplate;
-	local int i;
-
 	PushHeader("UIMission_GPIntelOptions", Screen.GetMissionTitle(), Screen.GetRegionName());
 	PushLine(Screen.GetOpName());
 	PushPair(Screen.m_strMissionObjective, Screen.GetObjectiveString());
 	PushLine(Screen.GetMissionDescString());
 
-	// The intel purchase list, read the way UpdateDisplay builds its rows. Read-only for now:
-	// the rows are UIMechaListItem checkboxes and the purchase toggle is owed
-	// (docs/next-steps.md) — the blade still launches and cancels without it.
-	PushLine(Screen.IntelOptionsLabel);
-	HackMgr = class'X2HackRewardTemplateManager'.static.GetHackRewardTemplateManager();
-	IntelOptions = Screen.GetMissionIntelOptions();
-	for (i = 0; i < IntelOptions.Length; i++)
-	{
-		OptionTemplate = HackMgr.FindHackRewardTemplate(IntelOptions[i].Reward);
-		if (OptionTemplate != none)
-			PushLine(OptionTemplate.GetFriendlyName() $ ": " $ string(Screen.GetIntelCost(IntelOptions[i])));
-	}
-	PushPair(Screen.IntelAvailableLabel, string(Screen.GetAvailableIntel()));
-	PushPair(Screen.IntelTotalLabel, string(Screen.GetTotalIntelCost()));
+	// The intel purchase list is NOT here: its rows, their checked state and the available and
+	// total intel change with every toggle, so the native recipe reads them live from the screen
+	// (game_ui_popup.cpp, ReadMissionIntelOptions) and toggles them on the game's own input path.
+	// A wire line would be stale after the first press.
 }
 
 // ResOps / RescueSoldier / LostAndAbandoned share one Flash blade (XPACK_Alert_MissionBlades)
