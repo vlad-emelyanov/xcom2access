@@ -377,6 +377,17 @@ static function PollTurnBrief(XComTacticalGRI GRI)
 		class'X2AccessNarrator'.static.Alert(Line);
 }
 
+// "Your Turn" always owes the selected soldier's line, whether or not a brief is armed. ArmTurnBrief
+// sets the same flag, but it returns early on the mission's first turn, before the orientation line
+// and in a replay, and those paths left the line to the selection poll's change test alone: a turn
+// that began on the soldier the last one ended on changed nothing and spoke nothing (NS-104). Called
+// by the turn handler for every XCom turn start; the flag is consumed once by TakeReselect, and the
+// selection poll still waits behind a pending brief, so the order is turn line, brief, soldier.
+static function OweSelectionLine()
+{
+	default.bReselectPending = true;
+}
+
 // True once per armed turn, after the brief has been spoken or dropped: the caller forgets its last
 // announced soldier so the turn's opening selection is read again (NS-082, the missing soldier line).
 static function bool TakeReselect()

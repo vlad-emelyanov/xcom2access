@@ -60,8 +60,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
-| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
-| [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
+| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
+| [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
@@ -84,6 +84,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
+| [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
@@ -163,7 +164,8 @@ Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INST
 "flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
 (its warning keeps "Seen by N", no dangling comma), arrival line, Squad and cover ring entries, and
 Positions and go-there spots. A line with no flank stays silent, a new step cancels a pending tone.
-The tone must be in the NS-094 glossary.
+The tone must be in the NS-094 glossary. Round 17 also cancels a queued tone on the empty-ring and
+empty-set go-there answers and rebuilds the Positions cache when the cue Mode changes.
 
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
@@ -543,37 +545,38 @@ enemy with no shooting spot gets the refusal, the tile beside it, then spots tow
 the saves tried had a shot); the spots on a far loot, hazard or civilian entry (a fire 8 tiles away was
 in range: LT+B planted on its tile, which cannot be stood on). Heard 2026-11-05: an unconscious squadmate
 sorts first ("Squad. Lisa Hughes, 2 actions, Unconscious, ..., 1 of 7"); "2 actions" on an unconscious
-soldier is NS-104.
+soldier is fixed in NS-106.
 
 ### NS-104 Small tactical reports from the 2026-11-05 verification
-`open` · `P3` · `X2AccessTacticalReader` (target preview), `X2AccessTacticalEvents`, `X2AccessObjectScanner`
+`open` · `P3` · `X2AccessObjectScanner`, `X2AccessTacticalReader` (free aim), `X2AccessTileReader`
 
-Found by the lead driving the pad (controller mode), none traced yet:
-- Target preview (LT+Y) on Destroy Alien Relay (Campaign 7, relay objective failed) ends "Objective:
-  Object": a placeholder name.
-- "Supply Crates ADVENT forces recovered a supply crate." joins the toast's title and body with no
-  separator (enemy turn, Supply Raid).
-- The Squad ring reads "2 actions" on an unconscious soldier ("Lisa Hughes, 2 actions, Unconscious").
+Found by the lead driving the pad (controller mode) and in the Gatecrasher pod run (pad and keyboard).
+The other reports of that pass are built, in NS-106.
 - Level connectors and Exits list the same entries (both "Ladder, ..., 1 of 12" on two maps); check
   that two categories are worth two stops.
-
-Added from the Gatecrasher pod run (same day, pad and keyboard):
-- Banner toasts join title, soldier and body with no separator: "Promotion Earned Rk. Safiya Ghaffar
-  Unlocked Rank: Squaddie", "Skill Event Rk. Safiya Ghaffar XCOM gained 1 Ability Point from a
-  Flanking Shot." Same shape as the Supply Crates toast above.
-- Pad grenade: the first A on THROW FRAG GRENADE says "Free aim, no target" and nothing about the
-  second A that starts the aim (the game creates the grenade targeting method only then). The keyboard
-  says "Arrows to aim". Say the press still owed.
 - Keyboard free aim: the first arrow after picking the grenade speaks "Aiming. On your own tile" and
   does not step. The second arrow steps.
 - Concealed moves end "Seen by 2" while the squad is still concealed. Check that the clause means
   what a player would take it to mean.
-- Go-there labels say "Dash" and "2 shots" together, but a dash leaves no action to shoot. If
-  "shots" means visible targets, say so.
-- Turn start sometimes speaks "Your Turn" with no soldier line: twice on Gatecrasher after an enemy
-  turn. Other turns had it ("Rk. Renée Simon. 6 of 6 health. 2 actions").
 - Accepting "Exit to Main Menu?" re-speaks the pause menu row "Exit to Main Menu, button, 8 of 9"
   before the main menu. In mouse mode, Escape closing the pause menu is silent.
+
+### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
+`fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
+
+Built from the NS-104 reports, none heard yet:
+- Banner toasts (Supply Crates, Promotion Earned, Skill Event) join title, soldier and body as
+  sentences (`PollEventNotices`, `AppendPart`): "Supply Crates. ADVENT forces recovered a supply crate."
+- The squad ring drops the action count on a bleeding-out or unconscious soldier ("Lisa Hughes,
+  Unconscious, ..."), the cut the soldier readout and the brief already make (`DownWords`).
+- Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
+  objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
+  clause is dropped.
+- Pad grenade, first A: "Free aim, no target. A to aim" (controller mode only; keyboard unchanged).
+- Go-there on a dash spot counts "2 in sight" where a one-move spot says "2 shots".
+- Turn start: every XCom `PlayerTurnBegun` now owes the selected soldier's line (`OweSelectionLine`),
+  including the paths where no brief is armed. The missing line was NOT reproduced offline (the logs
+  on disk hold no such turn); if "Your Turn" still arrives bare, the log around it is the next lead.
 
 ## Strategy and Geoscape
 
@@ -1045,22 +1048,25 @@ in the main menu moved one row, and in the World layer A gave one preview-and-mo
 still unmeasured.
 
 ### NS-093 Controller disconnect popup is silent
-`open` · `P2` · popup recipes (`game_ui_popup.cpp`: `UIProgressDialogue` is matched exactly), `ui-inventory.md`
+`fixed-unverified` · `P2` · `kReconnectRecipe` (`recipe_tactical.cpp`), `game_ui_popup.cpp`, `X2AccessVocab`
 
-User test 2026-11-05 (tactical, wired pad unplugged): `UIReconnectController` came up and spoke nothing;
-the log shows only the tile reader and HUD standing down. Plugging the pad back in closed it with no
-line either. Wanted: speak the popup's message when it opens, and say the controller is reconnected
-when it closes.
+Cause: the popup recipe matches `UIProgressDialogue` exactly, so its subclass `UIReconnectController`
+(pushed on the stack by `UIControllerUnplugDialog`) had no recipe. Built: a recipe reading the inherited
+`m_kData.strDescription` (the game's own text, falling back to the presentation layer's localized var),
+and a close line "Controller reconnected" (ours, `.int` and `.rus`) from its probe. Verify: unplug the pad
+mid-mission (user action, no harness route): the message is spoken; replug: the close line. Mouse mode
+unchecked: the screen has no button, only the pad's return closes it.
 
 ### NS-094 Audio tone glossary
-`open` · `P2` · `help_pages.cpp`, `X2AccessVocab`, every earcon (`mods/X2AccessCompanion/Sounds/`)
+`fixed-unverified` · `P2` · `help_pages.cpp`, `X2AccessSoundGlossary`, `X2AccessWallTones.Preview`, `X2AccessVocab`
 
-User test 2026-11-05: a line-of-sight cue (`X2Access_LOS_Lost`, the cursor crossing into fog) surprised
-the user, because no help page names any of our sounds. Wanted, as in The Last of Us Part II: a
-glossary reachable from the help that names each tone, says what it means, and PLAYS it on demand
-(sight gained / lost, the six cover knocks, the four wall tones, and the flanked tone `X2Access_Flanked`,
-NS-100: a descending harsh two-note buzz meaning a line's tile or soldier is flanked). Every new earcon (NS-028) adds its
-entry in the same change, so the glossary grows with the tones.
+Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary".
+Pressing the help key again (`?`, LT + Back) steps 13 entries (sight gained / lost, six cover knocks,
+four wall tones, flanked), each speaking its name and meaning; Enter (pad A) plays the entry just
+named; past the last entry help restarts at page one. Verify on a Gatecrasher mission: each entry
+sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); the page is absent from
+menu, Geoscape and Avenger help; pad A plays in the world (Backspace) and HUD layers; the glossary
+ends after 8 s idle, a context change or any other keyboard key (Enter then reaches the game again). Rule: every new earcon adds its entry.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")

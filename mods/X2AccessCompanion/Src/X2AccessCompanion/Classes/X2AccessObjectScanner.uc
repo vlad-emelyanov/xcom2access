@@ -176,7 +176,7 @@ var bool bSelValid;
 // The Positions ring's cache (AddPositions). Value types only, the CDO rule. Valid while the same
 // soldier stands on the same tile in the same mission and the history has not moved, so cycling the ring and the
 // RefreshSelection ahead of the slash key cost no second scoring pass.
-var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID;
+var int PosCacheUnitID, PosCacheHistory, PosCacheMissionID, PosCacheMode;
 var TTile PosCacheTile;
 var array<AccessMarker> PosCache;
 
@@ -425,6 +425,9 @@ function GoThere(int Delta, int MoveSet)
 	if (Cat == CAT_POSITIONS && GoOptions.Length == 0)
 	{
 		bSelValid = false;
+		// An empty answer plays no tone, and must also cancel the one the previous spot queued
+		// (a flanked tone is delayed past the knocks), or it sounds over a line that says nothing.
+		class'X2AccessCoverCues'.static.Play(0);
 		NativeResult = EmptyText(CAT_POSITIONS);
 		return;
 	}
@@ -437,6 +440,8 @@ function GoThere(int Delta, int MoveSet)
 	}
 	if (Count == 0)
 	{
+		// Same as the empty ring above: cancel what the previous spot queued.
+		class'X2AccessCoverCues'.static.Play(0);
 		NativeResult = EmptySetText(MoveSet, SelName);
 		return;
 	}
@@ -1236,8 +1241,12 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 		M.Detail = "";
 		if (UnitState.ObjectID == ActiveID)
 			class'X2AccessHelper'.static.AppendComma(M.Detail, class'X2AccessVocab'.default.Selected);
-		class'X2AccessHelper'.static.AppendComma(M.Detail,
-			class'X2AccessHelper'.static.ActionPointWords(UnitState));
+		// A soldier who is down keeps the points the game dealt, and "2 actions, Unconscious" read as
+		// a soldier who could still act: the status words below say why, and no count is spoken (the
+		// soldier readout and the squad brief make the same cut through DownWords).
+		if (class'X2AccessUnitReader'.static.DownWords(UnitState) == "")
+			class'X2AccessHelper'.static.AppendComma(M.Detail,
+				class'X2AccessHelper'.static.ActionPointWords(UnitState));
 		// The overwatch icon on the soldier's own flag (UIUnitFlag.RealizeOverwatch), the Targets
 		// stop's word. Not gated on team: this loop is the friendly flags.
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
@@ -1695,7 +1704,9 @@ private function AddObjectiveMarkers(TTile Origin, out array<AccessMarker> Marke
 // fallback ("Interactive object") — then the mission's own display name ("Destroy Alien Relay"),
 // which is what the objective list shows a sighted player and the only words a placed destroy
 // target carries (the relay has no FriendlyDisplayName and no interaction of its own).
-private function string ObjectiveTargetLabel(XComGameState_InteractiveObject Obj)
+// Static and public: the shot HUD's target preview names an objective target through it too, so the
+// two cannot answer differently about one relay.
+static function string ObjectiveTargetLabel(XComGameState_InteractiveObject Obj)
 {
 	local string Label, MissionName;
 	local XComGameState_BattleData BattleData;
@@ -2999,16 +3010,21 @@ private function AddPositions(TTile Origin, out array<AccessMarker> Entries)
 	BattleData = XComGameState_BattleData(
 		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
 	MissionID = (BattleData != none) ? BattleData.m_iMissionID : -1;
+	// The cue Mode is part of the key too: the cached detail text was built under it (the flanked
+	// word is spoken in Mode 0 and replaced by the tone otherwise), so a change mid-mission must
+	// rebuild rather than keep a word that no longer matches the cue.
 	bSameSpot = UnitState.ObjectID == PosCacheUnitID && MissionID == PosCacheMissionID
 		&& class'X2AccessTileReader'.static.SameTile(UnitTile, PosCacheTile);
 
-	if (!bSameSpot || HistoryIndex != PosCacheHistory)
+	if (!bSameSpot || HistoryIndex != PosCacheHistory
+		|| class'X2AccessCoverCues'.default.Mode != PosCacheMode)
 	{
 		if (!bSameSpot)
 			SelKeyByCategory[CAT_POSITIONS] = 0;
 		PosCache.Length = 0;
 		PosCacheUnitID = UnitState.ObjectID;
 		PosCacheMissionID = MissionID;
+		PosCacheMode = class'X2AccessCoverCues'.default.Mode;
 		PosCacheTile = UnitTile;
 		PosCacheHistory = HistoryIndex;
 

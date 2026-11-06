@@ -335,6 +335,9 @@ inline constexpr Word ScreenPopup{"ScreenPopup"};
 inline constexpr Word PopupNoText{"PopupNoText"};
 inline std::string PopupContinue() { return GameString("UIUtilities_Text", "m_strGenericContinue", RoleButton); }
 inline constexpr Word PopupDismiss{"PopupDismiss"};
+// Spoken when the controller-unplugged dialog closes (UIReconnectController, NS-093). The game has
+// no word for the reconnection, only the request to make it, so this one is ours.
+inline constexpr Word ControllerReconnected{"ControllerReconnected"};
 // A full-screen movie opened (movie_subtitles.cpp). The game draws no skip prompt; the pad line
 // names the one key measured live to skip one (Start). Ours: the game has no word for it.
 inline constexpr Word CinematicStart{"CinematicStart"};
@@ -1105,6 +1108,25 @@ inline constexpr Word TutorialNoMessage{"TutorialNoMessage"};
 // The companion mod is not loaded, so the HUD blade's words cannot be recovered. Said only on a
 // pressed key — never from the poll, which must not talk about its own failures.
 inline constexpr Word TutorialReaderUnavailable{"TutorialReaderUnavailable"};
+
+// The sound glossary (NS-094): the help page that opens it, one entry per tone, and the word
+// for a tone that cannot be played here (Unavailable already exists in the loc files).
+inline constexpr Word HelpSounds{"HelpSounds"};
+inline constexpr Word HelpPadSounds{"HelpPadSounds"};
+inline constexpr Word HelpSndSightGained{"HelpSndSightGained"};
+inline constexpr Word HelpSndSightLost{"HelpSndSightLost"};
+inline constexpr Word HelpSndHighWest{"HelpSndHighWest"};
+inline constexpr Word HelpSndHighMid{"HelpSndHighMid"};
+inline constexpr Word HelpSndHighEast{"HelpSndHighEast"};
+inline constexpr Word HelpSndLowWest{"HelpSndLowWest"};
+inline constexpr Word HelpSndLowMid{"HelpSndLowMid"};
+inline constexpr Word HelpSndLowEast{"HelpSndLowEast"};
+inline constexpr Word HelpSndWallNorth{"HelpSndWallNorth"};
+inline constexpr Word HelpSndWallSouth{"HelpSndWallSouth"};
+inline constexpr Word HelpSndWallEast{"HelpSndWallEast"};
+inline constexpr Word HelpSndWallWest{"HelpSndWallWest"};
+inline constexpr Word HelpSndFlanked{"HelpSndFlanked"};
+inline constexpr Word Unavailable{"Unavailable"};
 
 // "<Surface> unavailable." — what a surface says when `FindCompanionCDO` misses, i.e. when the
 // companion `.u` did not load. That is this project's single most common deployment failure (see

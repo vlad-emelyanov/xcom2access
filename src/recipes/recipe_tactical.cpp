@@ -30,6 +30,8 @@
 #include "recipes/recipe_context.h"
 #include "recipes/recipes.h"
 
+#include "game_ui_popup.h"
+#include "keyboard_gate.h"
 #include "objective_reader.h"
 #include "narrator.h"
 #include "vocab.h"
@@ -955,6 +957,52 @@ std::string CharInfoName()
     return name.empty() ? std::string(Vocab::ScreenCharInfoFallback()) : name;
 }
 
+// ---- the controller-unplugged dialog (UIReconnectController, NS-093) ----
+//
+// A tactical pause the game raises when the pad leaves: a modal with one message, no buttons (the
+// abort callback is none, so the screen draws no cancel) and no key that answers it - only the
+// pad coming back closes it. Pushed on the stack, so the tactical gate raises blocked and the HUD
+// layer detaches on its own. The popup recipe cannot take it (UIProgressDialogue is matched
+// exactly there), so this one reads the same inherited message.
+//
+// The close line lives in the PROBE: no recipe has a detach hook, but the navigator probes every
+// recipe while detached and this one while attached, so the probe that stops finding the screen
+// is the one place that sees it go. Only a bool is kept across frames, never the screen.
+void* ProbeReconnect()
+{
+    static bool sWasUp = false;
+    void* screen = GameUI::FindReconnectScreen();
+    if (screen && GameUI::IsScreenFocused(screen)) {
+        sWasUp = true;
+        return screen;
+    }
+    // Gone from the stack altogether, not merely covered. In mouse mode the only way off is the
+    // options screen forcing the mouse, which is not a reconnection and says nothing.
+    if (sWasUp && !GameUI::ReconnectDialogOnStack()) {
+        sWasUp = false;
+        if (KeyboardGate::ControllerMode())
+            Narrator::Say(Narrator::Channel::Focus, Vocab::ControllerReconnected);
+    }
+    return nullptr;
+}
+
+std::unique_ptr<GraphRender> BuildReconnect()
+{
+    std::string message = GameUI::ReadReconnectMessage(gScreen);
+    if (message.empty())
+        message = Vocab::PopupNoText;
+    GraphBuilder b;
+    b.BeginStop("message");
+    // The words are in the key, so a re-raised dialog reads as new nodes to the differ.
+    b.AddLabel(ControlId::Structural("reconnect/" + message), [message]() { return message; });
+    return b.Build();
+}
+
+std::string ReconnectName()
+{
+    return Vocab::ScreenPopup;
+}
+
 } // namespace
 
 // Probed near the end of kRecipes: nothing it can share a stack with is below it there — every
@@ -989,6 +1037,8 @@ const Recipe kLootRecipe{"loot", ProbeFocused<GameUI::FindLootScreen>, BuildLoot
 
 const Recipe kCharInfoRecipe{"soldier info", ProbeFocused<GameUI::FindCharInfoScreen>,
     BuildCharInfo, CharInfoName};
+
+const Recipe kReconnectRecipe{"reconnect", ProbeReconnect, BuildReconnect, ReconnectName};
 
 } // namespace Recipes
 } // namespace MenuNavigator

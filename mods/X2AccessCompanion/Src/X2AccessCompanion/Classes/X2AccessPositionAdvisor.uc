@@ -637,7 +637,14 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	}
 	else if (bEnemies)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosOutOfSight);
-	if (Shots > 0)
+	// A dash spends every action, so "2 shots" beside "Dash" promised a shot the soldier cannot take:
+	// a dash spot counts the enemies in sight from the tile instead. One-move and own-tile spots keep
+	// "shots". The count is the same either way.
+	if (Shots > 0 && C.bDash && !C.bOwnTile)
+		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Count(Shots,
+			class'X2AccessVocab'.default.PosInSight_One, class'X2AccessVocab'.default.PosInSight_Few,
+			class'X2AccessVocab'.default.PosInSight_Many));
+	else if (Shots > 0)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Count(Shots,
 			class'X2AccessVocab'.default.PosShots_One, class'X2AccessVocab'.default.PosShots_Few,
 			class'X2AccessVocab'.default.PosShots_Many));

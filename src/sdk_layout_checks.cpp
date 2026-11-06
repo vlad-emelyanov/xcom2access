@@ -487,6 +487,10 @@ static_assert(offsetof(FTInputDialogData, strInputBoxText) == 0x10, "input dialo
 static_assert(offsetof(FTInputDialogData, iMaxChars) == 0x20, "input dialog max chars");
 static_assert(offsetof(FTInputDialogData, DialogType) == 0x24, "input dialog type");
 
+// ---- UIReconnectController (NS-093): UIProgressDialogue's m_kData ----
+static_assert(offsetof(AUIProgressDialogue, m_kData) == 0x410, "progress dialog data");
+static_assert(offsetof(FTProgressDialogData, strDescription) == 0x10, "progress dialog message");
+
 // ---- UIListItemString (flags at 0x414 are bitfields; ConfirmText pins them) ----
 static_assert(offsetof(AUIListItemString, Text) == 0x3F4, "UIListItemString::Text");
 static_assert(offsetof(AUIListItemString, ConfirmText) == 0x418,

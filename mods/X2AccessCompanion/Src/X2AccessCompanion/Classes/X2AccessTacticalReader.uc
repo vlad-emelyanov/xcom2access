@@ -543,7 +543,15 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	local string Result;
 
 	if (Action.bFreeAim)
-		return class'X2AccessVocab'.default.FreeAimNoTarget;
+	{
+		Result = class'X2AccessVocab'.default.FreeAimNoTarget;
+		// With a controller the first A only selects the ability and a SECOND A starts the aim
+		// (AbilityRequiresTargetingActivation); the keyboard's selection raises the aim at once and
+		// the line that follows says "Arrows to aim". Say the press still owed, in controller mode only.
+		if (HUD.Movie != none && !HUD.Movie.IsMouseActive())
+			AppendPart(Result, class'X2AccessVocab'.default.PressAToAim);
+		return Result;
+	}
 
 	if (TargetRef.ObjectID <= 0)
 	{
@@ -1516,6 +1524,16 @@ static function string DescribeNonUnitTarget(StateObjectReference TargetRef)
 		// object's interact ability. "Взлом, 3 of 7. Hackable object" was the shot HUD naming
 		// in English something the scanner names in the player's language two keys away.
 		Label = class'X2AccessObjectScanner'.static.InteractiveLabel(IObj);
+		// An objective target the game gives no words (the Destroy Alien Relay) is named by the
+		// mission's own objective text, as the scanner's markers ring does. When even that is empty
+		// the label is still the generic placeholder, and "Objective: Object" says nothing: the
+		// clause is dropped and the placeholder stands alone.
+		if (class'Helpers'.static.IsObjectiveTarget(TargetRef.ObjectID))
+		{
+			Label = class'X2AccessObjectScanner'.static.ObjectiveTargetLabel(IObj);
+			if (Label == class'X2AccessVocab'.default.InteractiveObject)
+				return Label;
+		}
 	}
 	else if (Destructible != none)
 		Label = class'X2AccessObjectScanner'.static.DestructibleLabel(Destructible);

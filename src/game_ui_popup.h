@@ -33,6 +33,20 @@ PopupView FindPopupScreen();
 /// probe and its build in agreement without re-listing the classes.
 bool IsPopupScreen(void* screen);
 
+// ---- the controller-unplugged dialog (UIReconnectController, NS-093) ----
+
+/// The UIReconnectController screen when it is the topmost live stack entry, else null. Game
+/// thread only.
+void* FindReconnectScreen();
+
+/// Is the dialog anywhere on the stack (topmost or not)? The close detector's question: a screen
+/// pushed over it must not read as the pad coming back.
+bool ReconnectDialogOnStack();
+
+/// The dialog's message in the game's own words: the screen's m_kData.strDescription, falling
+/// back to the presentation layer's localized default. Empty on any fault.
+std::string ReadReconnectMessage(void* screen);
+
 // ---- the mission blade family (UIMission + subclasses) — docs/mission-blade-recon.md ----
 //
 // The geoscape's commit-to-a-mission screen: one base skeleton, 14 shipped subclasses plus two

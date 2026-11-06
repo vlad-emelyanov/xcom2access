@@ -250,6 +250,7 @@ var localized string RewardAlreadyUnlocked;
 var localized string ScreenPopup;
 var localized string PopupNoText;
 var localized string PopupDismiss;
+var localized string ControllerReconnected;
 var localized string CinematicStart;
 var localized string CinematicStartPad;
 var localized string ScreenMissionBlade;
@@ -864,12 +865,34 @@ var localized string NoOneMoveSpot;
 var localized string NoDashSpot;
 var localized string NoOneMoveSpotFor;
 var localized string NoDashSpotFor;
+// Batch GB: a dash spot counts the enemies in sight (a dash leaves no action to shoot), and the
+// controller first press on a free-aim ability names the press still owed.
+var localized string PosInSight_One;
+var localized string PosInSight_Few;
+var localized string PosInSight_Many;
+var localized string PressAToAim;
 
 // The Chosen Avenger Defense's Mobile Power Generator, an XComInteractiveLevelActor whose
 // FriendlyDisplayName Firaxis copy-pasted from the stronghold's sarcophagus. The game owns no noun
 // for it anywhere but inside the objective SENTENCE, and a mod loc file under the map package's own
 // name does not override the key (tried 2026-09-17, heard unchanged), so the word is ours.
 var localized string ChosenADGeneratorName;
+// The sound glossary (NS-094): the help page that opens it, then one entry per tone.
+var localized string HelpSounds;
+var localized string HelpPadSounds;
+var localized string HelpSndSightGained;
+var localized string HelpSndSightLost;
+var localized string HelpSndHighWest;
+var localized string HelpSndHighMid;
+var localized string HelpSndHighEast;
+var localized string HelpSndLowWest;
+var localized string HelpSndLowMid;
+var localized string HelpSndLowEast;
+var localized string HelpSndWallNorth;
+var localized string HelpSndWallSouth;
+var localized string HelpSndWallEast;
+var localized string HelpSndWallWest;
+var localized string HelpSndFlanked;
 
 // Round 18 (batch GC): build mode closed, and a line break typed into a multiline text box.
 var localized string BuildModeLeft;
