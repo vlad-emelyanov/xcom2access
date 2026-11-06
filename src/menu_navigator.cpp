@@ -1604,6 +1604,20 @@ void Init()
     RegisterClaim({VK_TAB, ModShift, photoPad,
         [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::PhotoReviewPadBumper(false); },
         "photo review: pad LB (previous photo)"});
+    // NS-125: Build Items takes the same right stick (the researchPad gate further down covers it) and its bumpers are
+    // the game's own category change. Registered BEFORE the generic stop claims, the first matching
+    // claim wins (round 27: registered after them, RB / LB stepped stops). Pad only (synthetic Tab / Shift+Tab in controller mode): the keyboard keeps Tab.
+    auto buildItemsPad = []() {
+        return gAttached && gFocused && gActive == &kCommodityRecipe
+            && Recipes::CommodityBuildItemsPadActive() && KeyboardGate::ControllerMode()
+            && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_TAB, ModNone, buildItemsPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(true); },
+        "build items: pad RB (next category)"});
+    RegisterClaim({VK_TAB, ModShift, buildItemsPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(false); },
+        "build items: pad LB (previous category)"});
     RegisterClaim({VK_TAB, ModNone, attached, onDown([]() { OnStop(1); }), "menu: next stop"});
     RegisterClaim({VK_TAB, ModShift, attached, onDown([]() { OnStop(-1); }), "menu: previous stop"});
     RegisterClaim({VK_RETURN, ModNone, attached,
@@ -1681,20 +1695,6 @@ void Init()
     RegisterClaim({VK_PRIOR, ModCtrl, researchPad,
         [](const KeyEvent& e) { if (e.down) Recipes::CommodityResearchPadStep(-1); },
         "research: pad right stick up (previous detail line)"});
-    // NS-125: Build Items takes the same right stick (the gate above covers it) and its bumpers are
-    // the game's own category change. Registered BEFORE the generic stop claims below, the first
-    // match wins. Pad only (synthetic Tab / Shift+Tab in controller mode): the keyboard keeps Tab.
-    auto buildItemsPad = []() {
-        return gAttached && gFocused && gActive == &kCommodityRecipe
-            && Recipes::CommodityBuildItemsPadActive() && KeyboardGate::ControllerMode()
-            && InputArbiter::InjectingSynthetic();
-    };
-    RegisterClaim({VK_TAB, ModNone, buildItemsPad,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(true); },
-        "build items: pad RB (next category)"});
-    RegisterClaim({VK_TAB, ModShift, buildItemsPad,
-        [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(false); },
-        "build items: pad LB (previous category)"});
     // Plus and minus adjust the focused control — the kernel's TryAdjust on keys of its own.
     // Left/Right already do this for a slider or a spinner, but inside a GraphSheet the arrows
     // are column travel and cannot be both, and the trading post's sell quantity is a table row
