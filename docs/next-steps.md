@@ -51,28 +51,28 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-035](#ns-035-dark-events-board-residual) | fixed-unverified | P2 | Dark Events board residual |
 | [NS-042](#ns-042-staffing-built-facilities-and-the-upgrade-screen) | fixed-unverified | P2 | Staffing built facilities and the upgrade screen |
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
+| [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
+| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
+| [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
-| [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
-| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
-| [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
-| [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
-| [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
+| [NS-121](#ns-121-right-stick-reads-the-research-details) | open | P2 | Right stick reads the research details |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
 | [NS-022](#ns-022-tactical-narration-gaps) | fixed-unverified | P3 | Tactical narration gaps |
+| [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | fixed-unverified | P3 | Small tactical reports from 2026-11-02 |
 | [NS-024](#ns-024-tactical-wording-defects) | fixed-unverified | P3 | Tactical wording defects |
 | [NS-025](#ns-025-hacking-odds-before-commit) | fixed-unverified | P3 | Hacking odds before commit |
 | [NS-029](#ns-029-tactical-legacy-pack-mission-half) | fixed-unverified | P3 | Tactical Legacy Pack mission half |
 | [NS-037](#ns-037-strategy-chains-unexercised-branches) | fixed-unverified | P3 | Strategy chains unexercised branches |
+| [NS-038](#ns-038-mission-blade-punts) | fixed-unverified | P3 | Mission blade punts |
 | [NS-041](#ns-041-photobooth-review-is-unread) | fixed-unverified | P3 | Photobooth review is unread |
 | [NS-043](#ns-043-avenger-hud-and-ant-farm-residual) | fixed-unverified | P3 | Avenger HUD and ant farm residual |
 | [NS-044](#ns-044-armory-and-soldier-screens-first-passes) | fixed-unverified | P3 | Armory and soldier screens first passes |
@@ -84,20 +84,20 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
+| [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
+| [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
+| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | fixed-unverified | P3 | Controller Map spells the bumpers L B and R B |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
-| [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | fixed-unverified | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
 | [NS-034](#ns-034-ufo-and-covert-action-ring-entries) | open | P3 | UFO and covert action ring entries |
-| [NS-038](#ns-038-mission-blade-punts) | fixed-unverified | P3 | Mission blade punts |
 | [NS-039](#ns-039-strategy-panels-still-unread) | open | P3 | Strategy panels still unread |
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
-| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | fixed-unverified | P3 | Controller Map spells the bumpers L B and R B |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -644,31 +644,6 @@ physical Escape does; in the report chain Continue lands on Resistance Orders; m
 `m_strShowActiveButton` are populated on the instance; `DifferenceInDays` over
 `STRATEGYRULES.GameTime` works from the companion.
 
-### NS-036 Silent story cinematics
-`open` · `P2` · `movie_subtitles.cpp` (`surfaces/strategy.md`, the movie player; `engine-notes.md`)
-
-`CIN_TP_OldGods_pt1` (2 min 13 s), `CIN_TP_ShadowChamberReveal` and `CIN_TP_BuildOutpost` played in
-silence although `movie ... opened` was logged. Again 2026-11-05: `CIN_TP_WelcomeEngineering` (first
-Engineering visit, 80 s) opened with "cue track 10 cue(s) in group 0 of 1" and closed "0 line(s) spoken". Not videoless: their `.bk2` files exist and a
-base-game video reads fine. Measured candidate: `PlayMovie` loads the cue track only while the global
-at `0x141E82224` is set, and a Kismet-started movie inherits whatever the last caller left.
-`RenderExtraSubtitles` (XComEngine vtable slot 112) body not located. The per-cutscene
-`CIN_TP_OldGods_pt1_ART.<lang>` package is a red herring (all `SpokenText` empty).
-
-Round 21 probe (2026-11-06, no `CIN_TP_*` reached in 20 minutes: Engineering was already visited in
-the save and a new game's Gatecrasher opens with `CIN_XP_PreIntro`, which is `PlayMovie`-started and
-already known good). What it did show: on the New Game screen "Show subtitles" read UNCHECKED; with it
-checked the pre-intro opened "cue track 35 cue(s)", spoke every cue, and a mid-scene `xctl shot` showed
-the same line drawn at the bottom ("...calibrated wrong. It is extremely unlikely the subject could be
-conscious after all this time."): speech equals the screen there. New lead: the silent `CIN_TP_*` runs may
-simply have had the subtitles option off (config `bSubtitlesEnabled=true` in `XComEngine.ini` is not the
-same switch as the engine bit at +0x46C), in which case silence is parity. To settle: with Show subtitles
-confirmed ON (play the pre-intro first), sit through one Kismet `CIN_TP_*` (first Labs / Power Core visit,
-an early autopsy) and `xctl shot` mid-scene: text on screen with 0 lines spoken is the real gap
-(`instance=UINarrativeMgr`, `UINarrativeCommLink`); no text is parity. Also owed: Show Subtitles OFF must be silent (the 0x80 flag keeps
-legal/attract screens readable), and commlink with subtitles off is silent, then announces the line
-in progress when turned back on.
-
 ### NS-037 Strategy chains unexercised branches
 `fixed-unverified` · `P3` · popup, report, research and mission blade recipes
 
@@ -988,33 +963,34 @@ Still owed:
 Switch the profile per the agreement and switch it back afterwards. At the main menu the pad's Menu
 layer still works in mouse mode, so the switch back needs no keyboard.
 
+### NS-121 Right stick reads the research details
+`open` · `P2` · `recipe_avenger.cpp` (commodity recipe, `BuildCommodityCard`), `menu_navigator.cpp` (claims), `input-map.md`
+
+User request 2026-11-06 (from NS-097 / audit 5.1): on the Labs research list (`UIChooseResearch`), the
+left stick / D-pad stays on the list while the RIGHT stick steps through the selected project's
+details card line by line, instead of RB moving focus into the details stop. Research only, as a
+trial; other commodity lists follow only if the user likes it. The game does nothing with the right
+stick there, so nothing of the game's is displaced (a mod extra, not parity).
+
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
 
-User request 2026-11-05: redesign how the pad drives menus so it feels like the game's own controller
-scheme, not a keyboard. Today the Menu layer translates the pad into keys (A Enter, Y Space, X
-Backspace, RB / LB Tab / Shift+Tab sections, RT / LT PageDown / PageUp) and HIDES those buttons from
-the game, so any game meaning a screen gave them is lost unless that screen forwards it (NS-096 is the
-first measured case). Keep today's mapping as the default; customise per screen where the game's own
-scheme is better.
+User request 2026-11-05: make the pad drive menus more like the game's own controller scheme. The
+audit is done (`controller-menu-audit.md`, 98 classes: lost, conflicting and hidden pad meanings per
+screen, with fix shapes in its section 4).
 
-Built and heard: issue 1 of the audit (squad select X, Y, LT, RT; round 21).
+User decision 2026-11-06: NO general rule. The Menu layer keeps translating the pad into keys (A
+Enter, Y Space, X Backspace, RB / LB Tab / Shift+Tab, triggers and right stick PageUp / PageDown) as
+the default everywhere; each screen is changed case by case, only when the user asks for that screen,
+from the audit's per-screen table. Built so far on that basis: squad select X / Y / LT / RT (NS-110),
+covert actions (NS-096), Dark Events (NS-035), photo review (NS-041), save / load delete.
 
-1. **Audit.** (Audit: docs/controller-menu-audit.md.) For every screen a menu recipe reads: which `FXS_*` pad codes its `OnUnrealCommand`
-   answers (SrcOrig, War of the Chosen SDK; 58 `UI*.uc` classes answer `FXS_BUTTON_X` alone) and what
-   its nav-help bar advertises (`AddLeftHelp` / `AddRightHelp` / `AddSelectNavHelp`: the game's own
-   promise to the player), against what our Menu layer does with that button there. Output: a table per
-   screen of lost, duplicated and conflicting meanings. X, Y, the bumpers, the triggers and the right
-   stick first.
-2. **Design.** Principles to settle with the user: a button the game advertises on a screen does what
-   the game says there; our extras go to buttons the game leaves free on that screen; dangerous
-   unclaimed presses (the settings screen's X / Y) stay hidden.
-3. **User's examples.** Research and build lists: the left stick stays on the list while the RIGHT
-   stick scrolls the selected item's details, instead of RB moving focus into a details section.
-   Options: RB / LB switch the game's tabs (Audio, Graphics, Gameplay, ...) as the game's own controller
-   scheme does, rather than moving into a tab section to cycle with the stick.
-4. Help pages, `input-map.md` and the per-screen hints follow every change (`input-map.md`, "Help
-   pages: a claim is not finished until ? says it").
+Parked by the user: the Settings screen's pad scheme (RB / LB tabs, X = Save and Exit, audit 5.2),
+the user wants to try it first. Taken up as its own item: the right stick reading the research list's
+details (NS-121); other lists only after the user has tried it there.
+
+Help pages, `input-map.md` and the per-screen hints follow every change (`input-map.md`, "Help
+pages: a claim is not finished until ? says it").
 
 ### NS-058 Context help on question mark
 `fixed-unverified` · `P2` · `help_pages.cpp` (`input-map.md`, context help)
