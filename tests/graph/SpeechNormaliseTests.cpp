@@ -41,7 +41,7 @@ Config EnglishConfig()
         // The psi class: Rk. agrees, the others are its own.
         {"Rk.", "Rookie"}, {"Int.", "Initiate"}, {"War.", "Warlock"},
     });
-    c.keepAcronyms = SplitWords("HP XP AP UFO AWC GTS PCS");
+    c.keepAcronyms = SplitWords("HP XP AP UFO AWC GTS PCS KIA MIA VIP MEC");
     c.xcomWord = "X-Com";
     c.capsEnabled = true;
     return c;
@@ -85,6 +85,13 @@ TEST(SpeechNormalise_TerminatorsSurviveRankExpansion)
     CHECK_EQ(std::string("Rookie, Fiona."), N("Rk., Fiona."));
     CHECK_EQ(std::string("Say Rookie!"), N("Say Rk.!"));
     CHECK_EQ(std::string("Done."), N("Done."));
+}
+
+TEST(SpeechNormalise_StatusAcronymsStayCaps)
+{
+    CHECK_EQ(std::string("KIA"), N("KIA"));
+    CHECK_EQ(std::string("MIA Fiona Duff"), N("MIA FIONA DUFF"));
+    CHECK_EQ(std::string("VIP Recovered"), N("VIP RECOVERED"));
 }
 
 TEST(SpeechNormalise_KeepListMatchesStemBeforeApostrophe)

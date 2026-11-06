@@ -65,6 +65,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
+| [NS-115](#ns-115-kia-is-spoken-as-kia) | fixed-unverified | P3 | KIA is spoken as "Kia" |
+| [NS-116](#ns-116-after-action-return-from-promotion-lands-on-the-first-card) | fixed-unverified | P3 | After action: return from promotion lands on the first card |
 | [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
@@ -831,6 +833,25 @@ Round 24 (offline, unrun): all-caps runs are now TITLE case ("New Mexico", "UK E
 Headquarters"), and a dotted abbreviation of single capitals followed by a space and a lower-case word gets its
 separator back in the normaliser ("Eastern U.S., button"). `AppendPhrase` is unchanged. Not covered: "Western U.S. 8 of
 10" (a digit follows, not a lower-case word). Verify the Geoscape tray and flight lines and the voice picker by ear.
+
+### NS-115 KIA is spoken as "Kia"
+`fixed-unverified` · `P3` · speech normaliser keep-list (`SpeechAcronyms`)
+
+The title-case normaliser (NS-112) turned the game's all-caps "KIA" into "Kia". Round 25 (offline, unrun): `KIA MIA
+VIP MEC DTS` join the English keep-list (the game prints KIA, VIP RECOVERED/KILLED, NEW MEC AVAILABLE in caps). The
+Russian game prints no caps status acronyms (VIP is a word, "ВИП"), so `.rus` is unchanged. Verify: after action and the
+memorial say "KIA", a VIP mission result says "VIP recovered".
+
+### NS-116 After action: return from promotion lands on the first card
+`fixed-unverified` · `P3` · `KeyGraph::Reconcile` family fallback, `BuildAfterAction`
+
+Found 2026-11-06: B from a promotion screen opened from an after-action card returned to the FIRST card. Park and
+resume already run for every recipe; the likely miss was the parked key (`afteraction/card/N/promote`) not existing on
+the first re-render after the return (the game's `UpdateData` on regaining focus), and the family fallback had no
+step for a sibling. Round 25 (offline, unrun): the fallback now tries a sibling under the same parent
+("afteraction/card/2/bond") after the ancestors, so the cursor stays on the card. If it still lands on card 0 the cause
+is elsewhere (the game's own `SelectFirstAvailable` read back as focus): check the log for "resumed parked focus on
+UIAfterAction at ...". Verify: open Promote on the third soldier, B, and hear that soldier.
 
 ### NS-113 LT chords leak their button on the Geoscape
 `fixed-unverified` · `P2` · `gamepad.cpp` (`BuildHideMasks`, `PublishSets`), `input-map.md` (the LT rule)
