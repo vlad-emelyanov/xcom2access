@@ -3875,6 +3875,44 @@ void BuildCovertActionSlots(GraphBuilder& b, const std::vector<WireRecord>& word
     }
 }
 
+// CONFIRM ACTION. `viaPadX` is the pad's X: it goes through the screen's OWN input path (the
+// screen's OnUnrealCommand answers FXS_BUTTON_X with OnLaunchClicked, UICovertActions.uc:1087), as
+// the save screen's delete does. The CONFIRM stop's Enter clicks the button, the same handler.
+// The game's X is silent when CanBeginAction refuses (a required slot empty, a cost unaffordable) or
+// the button is hidden (an action already running, influence unmet), so the refusal is SAID here
+// from what the screen exposes: the button's label and its disabled state, or the card's lock line.
+void LaunchCovertAction(bool viaPadX)
+{
+    if (viaPadX && !KeyboardGate::ControllerMode())
+        return;
+    const GameUI::CovertActionsView live = GameUI::ReadCovertActions(gScreen);
+    if (viaPadX && (!live.launch || live.launchDisabled)) {
+        const std::vector<WireRecord>& words = FetchCovertActionWords(live);
+        std::string line;
+        if (live.launch) {
+            const WireRecord* rec = FindRecord(words, "confirm");
+            line = rec ? RecField(*rec, "label") : std::string();
+            AppendPhrase(line, std::string(Vocab::Disabled));
+        } else if (const WireRecord* card = FindRecord(words, "card")) {
+            line = JoinParts(*card, {"locklabel", "lockreason"});
+        }
+        if (!line.empty())
+            Narrator::Say(Narrator::Channel::Focus, line);
+        LOG_INFO("MenuNavigator: covert launch by pad X refused (button %s)",
+            live.launch ? "disabled" : "hidden");
+        return;
+    }
+    // Remembered BEFORE the press: the alert it raises takes the current screen.
+    GameUI::CallCompanion(kCovertActionReaderClass, "RememberCovertLaunch", nullptr, nullptr);
+    if (viaPadX)
+        GameUI::SendScreenCommand(live.screen, GameUI::kCmdButtonX);
+    else
+        GameUI::ActivateCovertActionLaunch(live);
+    gPendingCovertLaunch = {true, CovertClock::now(), live.screen};
+    LOG_INFO("MenuNavigator: covert launch pressed%s, watching for the start",
+        viaPadX ? " (pad X)" : "");
+}
+
 std::unique_ptr<GraphRender> BuildCovertActions()
 {
     const GameUI::CovertActionsView view = GameUI::ReadCovertActions(gScreen);
@@ -3908,15 +3946,7 @@ std::unique_ptr<GraphRender> BuildCovertActions()
             vt.Announcements.emplace_back(NodeAnnouncement::Static(Vocab::Disabled));
             vt.Announcements.back().Kind = AnnouncementKinds::Enabled;
         } else {
-            vt.OnActivate = []() {
-                const GameUI::CovertActionsView live = GameUI::ReadCovertActions(gScreen);
-                // Remembered BEFORE the press: the alert it raises takes the current screen.
-                GameUI::CallCompanion(
-                    kCovertActionReaderClass, "RememberCovertLaunch", nullptr, nullptr);
-                GameUI::ActivateCovertActionLaunch(live);
-                gPendingCovertLaunch = {true, CovertClock::now(), live.screen};
-                LOG_INFO("MenuNavigator: covert launch pressed, watching for the start");
-            };
+            vt.OnActivate = []() { LaunchCovertAction(/*viaPadX*/ false); };
         }
         b.AddItem(ControlId::Structural("covert/confirm"), std::move(vt));
     }
@@ -3926,7 +3956,21 @@ std::unique_ptr<GraphRender> BuildCovertActions()
     AddResourceStop(b);
     if (start.IsValid())
         b.SetStart(start);
-    return b.Build();
+    std::unique_ptr<GraphRender> render = b.Build();
+
+    // NS-096: the pad's X is CONFIRM ACTION on this screen (the game's own hint), but the Menu layer
+    // sends X as Backspace and hides the real X, and Backspace is the focused node's secondary verb.
+    // So in controller mode every node that has no secondary of its own (a slot's EDIT keeps its own:
+    // the pad has no other key for it) gets the launch as its secondary, and X works wherever focus
+    // is. Keyboard and mouse mode keep none: Backspace stays the game's, and Enter on the CONFIRM
+    // stop is the keyboard's launch.
+    if (render && KeyboardGate::ControllerMode()) {
+        for (GraphNode* node : render->Order) {
+            if (node && !node->Vtable.OnSecondary)
+                node->Vtable.OnSecondary = []() { LaunchCovertAction(/*viaPadX*/ true); };
+        }
+    }
+    return render;
 }
 
 // ⚠ No second focus test here, unlike the choose-facility probe's: FindCovertActionsScreen already

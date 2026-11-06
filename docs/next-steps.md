@@ -56,14 +56,14 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-058](#ns-058-context-help-on-question-mark) | fixed-unverified | P2 | Context help on question mark |
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
+| [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
+| [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | fixed-unverified | P2 | Pad X is dead on Covert Actions |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
-| [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | open | P2 | Focus lands on the first section after a sub-screen returns |
-| [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | open | P2 | Pad X is dead on Covert Actions |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -634,29 +634,23 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 - A line break inside game text is a phrase boundary, not a bare space.
 
 ### NS-095 Focus lands on the first section after a sub-screen returns
-`open` · `P2` · `menu_navigator.cpp` (focus parking), covert actions and squad select recipes (`recipe_strategy.cpp`)
+`fixed-unverified` · `P2` · `menu_navigator.cpp` (`ParkFocus`, `Detach(covered)`), `surfaces/strategy.md`
 
-User test 2026-11-05 (physical pad, Campaign 8). Covert Actions: A on an empty slot opens the soldier
-picker; after A on a soldier ("Assigned: <name>") the recipe re-attaches on the operations list, not on
-the slot just filled, so the next A re-enters the operation and A on a filled slot CLEARS it ("Removed
-from the action: <name>"). The log shows a full detach and a fresh attach ("attached to covert actions
-(0 focus targets)"), with no parked focus. Squad select, reported the same day from earlier play: after
-replacing a soldier or swapping a weapon in the loadout, the return lands on the first section and RB is
-needed again to reach the soldier list. Wanted: coming back from a picker or loadout opened FROM a node
-restores focus to that node (the navigator already parks and resumes focus for the tactical HUD:
-"parked focus" / "resumed parked focus").
+Cause: the park was refused on the poll the picker was pushed (blank stack walk). Now parked and
+resumed. Hear, in controller mode, Save 27 (Campaign 4): Resistance Ring, Covert Actions, A on an empty
+slot, A on a soldier: "Assigned: <name>", then the slot with its soldier, no "COVERT ACTIONS" title, and
+the next A acts on that slot. Squad select: replace a soldier, then swap a weapon in the loadout; the
+return reads the card it left, not the first section. Unheard: mouse mode, and squad select at all (its
+detach was inferred from the covert log).
 
 ### NS-096 Pad X is dead on Covert Actions
-`open` · `P2` · `gamepad.cpp` (Menu layer X), covert actions recipe (`recipe_strategy.cpp`, `game_ui_strategy.h` :312)
+`fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
 
-User test 2026-11-05 (physical pad, Save 27, both slots filled): X did nothing, from the operations list
-and from the slot list. Cause, from the code: in the Menu layer X is mapped to Backspace and the real X
-is HIDDEN from the engine on purpose (an unclaimed X on the settings screen would save and exit), so
-the game's `FXS_BUTTON_X` -> `OnLaunchClicked` (`UICovertActions.uc:1087`) never runs, and nothing on
-this screen claims Backspace (log: "Gamepad: X -> vk 0x08 (no claim)"). The game's own hint advertises
-X for CONFIRM ACTION. Fix shape: a Backspace claim on the covert recipe that hands the screen
-`FXS_BUTTON_X`, as the save screen's delete and the voice preview already do. Wider: 58 vanilla
-`UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.
+Pad X is now CONFIRM ACTION from any node of the screen (controller mode only; on a slot that offers
+EDIT, X is still EDIT). Hear, Save 27: staff every required slot, press X: "Covert action started: ...".
+With a required slot empty X says the confirm label and "disabled" instead of silence; with another
+action running (button hidden) it says the card's lock line, if any. Keyboard and mouse mode unchanged.
+Wider: 58 vanilla `UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")

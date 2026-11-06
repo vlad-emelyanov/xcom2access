@@ -294,6 +294,11 @@ DirectInput path would not be hidden at all. Unproven for a physical pad; owed i
 The dev harness cannot rely on the engine's pad, so it also delivers a virtual press at the script
 level (below).
 
+**Pad X is Backspace, so a game verb on `FXS_BUTTON_X` needs a secondary.** The covert actions recipe
+gives every node without its own secondary `LaunchCovertAction`, which hands the screen
+`FXS_BUTTON_X` in controller mode only (`surfaces/strategy.md`, NS-096). No new key is claimed:
+the one Backspace claim already runs the focused node's secondary.
+
 **Virtual pad past the shell.** `/pad` queues a press that the dev build plays three ways: merged into
 `XInputGetState`, read by the mod's own layer, and, unless the mod's layer acts on that input itself,
 delivered as `XComInputBase.InputEvent(cmd, FXS_ACTION_PRESS)` then `FXS_ACTION_RELEASE` on the live
