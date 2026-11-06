@@ -1279,8 +1279,17 @@ that goes away uncommitted was cancelled.
 ## Loot receipt
 
 `UIInventoryTactical`, the `loot` recipe with `X2AccessLootReader`. Built 2026-09-03 from source
-(`../tactical-modals-recon.md` §1); **not yet run live**.
+(`../tactical-modals-recon.md` §1). Run live 2026-11-05 (controller): the companion answers, both
+item stops and OK were reached; the gap was only the opening line (NS-099).
 
+- ✅ **The opening line names the haul**: the game's title, the looter, then every item with its
+  own ` xN` suffix, in list order ("LOOT RECOVERY, Rk. Cameron Snyder, Elerium Core, Alien Alloy x3").
+  The corpse or crate is not repeated there; the first item stop carries it as its context, so
+  the first item is heard twice by design (list, then focus). The list is complete at InitScreen
+  (`UpdateData` runs before the push), so the line is composed once at attach. ⚠ The attach log's
+  `(0 focus targets)` is printed before the graph's focus is built, not an empty screen: the log
+  at 18:10:19 shows the first item spoken 1 ms after the title. Mouse mode: same screen and same
+  line; the sighted list is unchanged.
 - ⛔ **It is a receipt the game is waiting on.** The loot is already in the soldier's inventory
   when the screen opens (`LootAbility_BuildGameState`), TAKE ALL / DUMP ALL are commented out of
   the shipped source, and `X2Action_Loot` sleeps until the screen's callback fires — so OK is the

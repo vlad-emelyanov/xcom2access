@@ -32,7 +32,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | open | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
-| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
+| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
@@ -154,12 +154,16 @@ layer, but LT+L3 and LT+R3 are unused and an LT chord hides its button; the user
 click, so LT+L3 is the proposal for the objectives readout. Keyboard: a matching key beside the apostrophe; help pages follow.
 
 ### NS-099 Loot recovery screen reads only its title
-`open` · `P1` · loot recipe, `X2AccessLootReader.DescribeLoot` (`surfaces/tactical.md`, loot receipt; NS-021)
+`fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
 
-User playtest 2026-11-05 (controller): walking onto loot raises the receipt screen with a sound and
-"LOOT RECOVERY, Rk. Cameron Snyder" (log 18:10:19, again 18:21:36 for Patrice Fournier); the recipe
-attaches with 0 focus targets, so the items are found only by moving the stick. Wanted: the opening line
-names what was picked up (each item, with counts), and the items are reachable as stops.
+Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
+title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
+opening line lacked the items. Fix: it now reads title, looter, then every item with its xN suffix.
+Verifier: loot a corpse or crate on a Gatecrasher mission (kill an ADVENT Trooper or Officer, move onto
+its Loot marker) in controller AND mouse mode; hear "LOOT RECOVERY, <rank name>, <item>, <item xN>", then
+the first item stop, the next, then OK; Enter closes. No doubled title. Unproven: that the reported
+"found only by moving the stick" was the first item line being cut by the user's reader rather than a
+build-time empty list; if a haul ever speaks fewer items than shown, look there.
 
 ### NS-100 Flanked earcon
 `open` · `P1` · `X2AccessUnitReader`, `X2AccessTileReader` (move preview, cursor tile), `X2AccessObjectScanner` (ring entries, go-there labels), `mods/X2AccessCompanion/Sounds/`
