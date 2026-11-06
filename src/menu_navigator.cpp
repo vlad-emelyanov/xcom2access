@@ -1156,6 +1156,9 @@ const Recipe* const kRecipes[] = {&kDialogRecipe, &kPopupRecipe, &kReconnectReci
     // topmost-first puts it ahead of settings (the soundtrack picker on the next line never
     // shares a stack with it, so sitting ahead of that too costs nothing).
     &kModConfigRecipe,
+    // The controller map: a modal pushed over the pause menu (and over the shell's settings path), raising
+    // nothing above itself but dialogs, so it sits ahead of both screens it covers.
+    &kControllerMapRecipe,
     &kSoundtrackRecipe, &kOptionsRecipe, &kDifficultyRecipe, &kSaveLoadRecipe, &kPauseMenuRecipe,
     // The photo review: pushed over the Avenger room or the photobooth, raising only its delete
     // confirmation (a dialog, listed first); it shares a stack with none of the screens below.

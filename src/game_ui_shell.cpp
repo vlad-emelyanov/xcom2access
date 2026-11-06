@@ -83,6 +83,18 @@ constexpr int32_t kNarrDLCInfosOffset = 0x510;      // DLCInfos (TArray<X2Downlo
 constexpr int32_t kDLCNarrativeSummaryOffset = 0xB4; // X2DownloadableContentInfo::NarrativeContentSummary
 constexpr int kMaxDLCInfos = 32; // one per installed DLC — far past the shipped set
 
+// ---- View Controller Map: UIControllerMap ----
+constexpr int32_t kCmapTitleOffset = 0x740;         // m_sControllerMap (FString)
+constexpr int32_t kCmapAvengerOffset = 0x750;       // m_sAvenger (FString)
+constexpr int32_t kCmapGeoscapeOffset = 0x760;      // m_sGeoscape (FString)
+constexpr int32_t kCmapTacticalOffset = 0x770;      // m_sTactical (FString)
+constexpr int32_t kCmapLayoutOffset = 0x7C0;        // layout (byte, ELayout)
+constexpr int32_t kCmapGamePadOffset = 0x7C4;       // UIGamePad[16] (FUIGamepadLabel = one FString)
+constexpr int32_t kCmapGamePadStride = 0x10;
+constexpr int kCmapGamePadCount = 16;
+constexpr uint8_t kCmapLayoutBattlescape = 0;       // ELayout: Battlescape 0, MissionControl 1, Geoscape 2
+constexpr uint8_t kCmapLayoutGeoscape = 2;
+
 // ---- new game flow: UIShellSoundtrackPicker ----
 // No title offset here on purpose: the retail package's localized m_chooseSoundtrack (0x430)
 // does NOT exist in the Community Highlander's rebuild — the SDK's SrcOrig for this class never
@@ -501,6 +513,33 @@ IronManView ReadIronMan(void* screen)
         if (item.handle)
             v.buttons.push_back(std::move(item));
     }
+    return v;
+}
+
+// ---- View Controller Map (UIControllerMap) ----
+
+void* FindControllerMapScreen()
+{
+    // TOPMOST only: the screen is a modal over the pause menu or the shell. Derived, so a mod's
+    // subclass (the game ships _Shell and _Tactical, never spawned) reads the same way.
+    void* screen = FindStackScreenRaw("UIControllerMap", ClassMatch::Derived);
+    return (screen && IsTopStackScreenRaw(screen)) ? screen : nullptr;
+}
+
+ControllerMapView ReadControllerMap(void* screen)
+{
+    ControllerMapView v;
+    if (!screen)
+        return v;
+    v.title = ReadFStringField(screen, kCmapTitleOffset);
+    const uint8_t layout = ReadU8Raw(screen, kCmapLayoutOffset);
+    v.subtitle = ReadFStringField(screen,
+        layout == kCmapLayoutBattlescape ? kCmapTacticalOffset
+        : layout == kCmapLayoutGeoscape  ? kCmapGeoscapeOffset
+                                         : kCmapAvengerOffset);
+    v.labels.reserve(kCmapGamePadCount);
+    for (int i = 0; i < kCmapGamePadCount; i++)
+        v.labels.push_back(ReadFStringField(screen, kCmapGamePadOffset + i * kCmapGamePadStride));
     return v;
 }
 

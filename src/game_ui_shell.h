@@ -162,6 +162,20 @@ struct IronManView {
 void* FindIronManScreen();
 IronManView ReadIronMan(void* screen);
 
+/// The View Controller Map screen (UIControllerMap, spawned by the pause menu's and the shell's
+/// "View Controller Map"): an image of the pad whose 16 labels are localized TEXT the screen keeps in
+/// UIGamePad[], one per pad button in the game's fixed slot order (A, X, B, Y, left stick, right
+/// stick, D-pad sides, Back, Start, LB, RB, LT, RT, L3, R3, D-pad up and down). The labels carry
+/// icon and alignment markup, which the clean read strips.
+struct ControllerMapView {
+    std::string title;                 // m_sControllerMap
+    std::string subtitle;              // the layout's name: Tactical, Geoscape or Avenger
+    std::vector<std::string> labels;   // UIGamePad[0..15], cleaned; empty when a read failed
+};
+
+void* FindControllerMapScreen();
+ControllerMapView ReadControllerMap(void* screen);
+
 /// The optional-narrative screen: the XPack narrative checkbox (standalone, above the list),
 /// the DLC list, and the confirm button that actually starts the campaign.
 struct NarrativeView {

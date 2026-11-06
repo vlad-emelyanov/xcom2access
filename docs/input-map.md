@@ -279,7 +279,11 @@ launch. The bump costs nothing if the engine compares states instead.
 
 LT is hidden from the game in every layer but
 None; a chord's button is hidden only while LT is held. An LT tap is a press and release with no
-chord between: if a chord fired while LT was held, the release does nothing. A stick is zeroed
+chord between: if a chord fired while LT was held, the release does nothing. ⛔ **One rule, every layer
+(NS-118): ANY button pressed while LT is held as a modifier cancels the tap** — a chord, a hidden
+no-chord button (LT + B / R3 / Start on the Geoscape used to move the tray focus by PageUp on the
+release) and a button the game keeps (the Targeting bumpers) alike. `gamepad.cpp` sets `sChordFired`
+on any rising button edge while `sLtTapHeld`, after the per-entry marking. A stick is zeroed
 where the layer maps it, so the game never steers with a stick the mod also reads.
 
 **A press stops speech, because a reader cannot see one.** JAWS cuts its own speech on a key going
