@@ -1760,7 +1760,8 @@ static function string ObjectiveTargetLabel(XComGameState_InteractiveObject Obj)
 
 	Label = InteractiveLabel(Obj);
 	if (Label != class'X2AccessVocab'.default.InteractiveObject
-		&& Label != class'X2AccessVocab'.default.ExplosiveObject)
+		&& Label != class'X2AccessVocab'.default.ExplosiveObject
+		&& Label != class'X2AccessVocab'.default.ExplosiveObjectBurning)
 		return Label;
 	BattleData = XComGameState_BattleData(
 		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
@@ -2963,7 +2964,7 @@ static function string InteractiveLabel(XComGameState_InteractiveObject Obj)
 	// An interactive actor IS a destructible actor, and the unnamed ones that explode (the supply
 	// raid's fuel and the canisters beside the crates) are the ones a player most needs told apart.
 	if (VisActor != none && VisActor.HasRadialDamage())
-		return class'X2AccessVocab'.default.ExplosiveObject;
+		return class'X2AccessExplosives'.static.ExplosiveLabel(VisActor);
 	return class'X2AccessVocab'.default.InteractiveObject;
 }
 
@@ -2984,7 +2985,7 @@ static function string DestructibleLabel(XComGameState_Destructible Obj)
 
 	VisActor = XComDestructibleActor(`XCOMHISTORY.GetVisualizer(Obj.ObjectID));
 	if (VisActor != none && VisActor.HasRadialDamage())
-		return class'X2AccessVocab'.default.ExplosiveObject;
+		return class'X2AccessExplosives'.static.ExplosiveLabel(VisActor);
 	return class'X2AccessVocab'.default.InteractiveObject;
 }
 
