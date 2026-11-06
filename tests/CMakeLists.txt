@@ -19,6 +19,7 @@ add_executable(GraphTests
     graph/FlyoverMatchTests.cpp
     graph/SpeechNormaliseTests.cpp
     graph/DetailStepsTests.cpp
+    graph/AimChainTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp

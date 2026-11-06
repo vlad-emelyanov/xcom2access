@@ -182,6 +182,13 @@ std::function<void(const InputArbiter::KeyEvent&)> OnPress(std::function<void()>
 
 } // namespace
 
+void AimAtSelection()
+{
+    if (RefreshedInstead())
+        return;
+    FreeAim::AimAtMarker();
+}
+
 void Init()
 {
     using namespace InputArbiter;
@@ -329,11 +336,9 @@ void Init()
             // While free-aiming, "go there" means AIM there: the selection is what the player
             // wants to throw at, and planting a walk cursor instead would answer a question they
             // did not ask. Everything else about the scanner is unchanged between the modes.
-            if (RefreshedInstead())
-                return;
             if (FreeAim::IsActive())
-                FreeAim::AimAtMarker();
-            else
+                AimAtSelection();
+            else if (!RefreshedInstead())
                 TileReader::GoToMarker();
         }),
         "scanner: cursor to marker / aim at marker"});

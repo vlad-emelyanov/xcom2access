@@ -183,7 +183,7 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
 | LT + A / X / Y | | | Delete re-announce tile / `]` go there, ONE-MOVE set (object scanner, NS-098) / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
 | LT + L3 | Ctrl+X objectives, on the Geoscape and any Menu screen over a HUD with a list (NS-113) | same | Ctrl+X objectives (moved here from LT + X; L3 alone stays the game's Show Character Details) | hidden (NS-113) | hidden (NS-113) | hidden (NS-113) |
-| LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B, the DASH set (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
+| LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B, the DASH set (`object_scanner.cpp`) | the game's target cycle; on a free-aim ability only SELECTED ("Free aim, no target. A to aim") it raises the aim as the second A does, then aims at the scanner's selection (NS-131) | `/` aim at the scanner's selection | |
 | LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
 | LT + B | | | `'` go there, DASH set: next dash option for the scanner's selection (object scanner) | | | |
@@ -215,6 +215,13 @@ Entering free aim is still the game's (choosing a cursor-targeted ability); insi
   step continues from there.
 - **Right stick** is hidden (the game does nothing with it here) and drives the object scanner as in World.
 - **LT + RB** is `/`: aim at the scanner's selection (`FreeAim::AimAtMarker`), with its existing result.
+  In **Targeting**, on a free-aim ability the pad has only SELECTED (the first A; the poll's NativeState
+  `freeaimpending`), LT + RB does the whole thing in one press (NS-131): it sends the second A through the game's
+  input path (`FXS_BUTTON_A`, as the Enter claim does) and `FreeAim::TickAimChain` waits up to 1.5 s on the
+  game tick for the free aim to go live (`FreeAim::IsActive`), then runs the same aim-at-selection once
+  (`ObjectScanner::AimAtSelection`: a refreshed reading first if the selection died, else the aim or
+  "No marker selected"). If the aim never comes up it says the ability line again. RB still reaches the game
+  there (no target list to cycle). An ability with a real target list keeps the bumper's target cycle.
 - **LT + D-pad** is the arrows: one tile per press, each with the usual readout. Plain D-pad stays the
   game's (camera yaw, ability cycling). Floor changes stay on Ctrl+comma / Ctrl+period.
 - LT tap (Delete), LT + Y (`H`) and LT + Back (help) work as in Targeting.

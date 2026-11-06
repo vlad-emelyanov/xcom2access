@@ -64,10 +64,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-121](#ns-121-right-stick-reads-the-research-details) | fixed-unverified | P2 | Right stick reads the research details |
 | [NS-125](#ns-125-engineering-build-items-on-the-pad) | fixed-unverified | P2 | Engineering build items on the pad |
 | [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | fixed-unverified | P2 | Bleed-out countdown is not spoken |
+| [NS-131](#ns-131-lt-rb-before-the-free-aim-starts-reads-free-aim-no-target) | fixed-unverified | P2 | LT+RB before the free aim starts reads "Free aim, no target" |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-131](#ns-131-lt-rb-before-the-free-aim-starts-reads-free-aim-no-target) | open | P2 | LT+RB before the free aim starts reads "Free aim, no target" |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -118,13 +118,15 @@ differ. Doc paths below are relative to `docs/`.
 ## Tactical
 
 ### NS-131 LT+RB before the free aim starts reads "Free aim, no target"
-`open` · `P2` · `src/gamepad.cpp` (Targeting layer, `LtPassThrough`, `NoteTargetCycle`), `src/tactical_hud.cpp` (target-cycle fallback)
+`fixed-unverified` · `P2` · `src/gamepad.cpp` (LT+RB in the Targeting layer), `src/free_aim.cpp` (aim chain), `src/aim_chain.h`, `src/tactical_hud.cpp`, `X2AccessTacticalReader.uc` (`freeaimpending`), `src/tactical_hud.cpp` (target-cycle fallback)
 
 Heard 2026-11-06 (run log `X2Access.1.log`, 18:18:27-30): the player selected the Frag Grenade ("Free aim: Launch Frag Grenade ... Free aim, no target. A to aim"), then pressed LT+RB twice (virtual press cmd 331, 18:18:28 and 18:18:29) and heard "Free aim, no target. A to aim" each time. The aim itself only started at 18:18:37 (cmd 300, A): "FreeAim: active", layer `targeting -> freeaim`.
 
 Cause (clear from the log, no code fault in the aim handler): on a pad the first A only SELECTS a free-aim ability and a second A raises the cursor targeting, so until then the layer is Targeting, not FreeAim. `FreeAim::IsActive` (published from the poll once `CursorMethod` is live) is false, the LT+RB claim to `/` exists only in the FreeAim layer (`gamepad.cpp` kMap), and in Targeting `LtPassThrough` hands LT+RB to the game as a target-cycle bumper. `gamepad.cpp` ~1041 notes the cycle press, the poll has nothing to say, and after `kCycleAnswerMs` the fallback reads the target ("target cycle unanswered by the poll"), which for a free-aim ability is the selection line. `FreeAimGoToMarker` was never reached (it would have said "No marker selected" or the aim). The scanner selection was intact. Pressing A first and then LT+RB is the working order.
 
-Open decision: the answer is true but reads like a refusal of the scanner verb. Options: (a) in the Targeting layer claim LT+RB and say "Press A to aim first" (needs a vocab word in .uc + .int + .rus); (b) make the first A raise the aim at once for free-aim abilities (changes the pad flow, a user call). Not changed offline.
+Fix (lead's decision: LT+RB does what the player meant), built offline and unverified. In Targeting, on a free-aim ability the pad has only selected, LT+RB sends the second A through the game's input path (`FXS_BUTTON_A`, the same send the Enter claim makes) and `FreeAim::TickAimChain` (pure window logic in `src/aim_chain.h`, unit-tested) polls on the game tick, up to 1.5 s, for the free aim to go live (`FreeAim::IsActive`, published by the targeting poll once the cursor targeting method exists). Then it runs the same aim-at-selection as `/` once (`ObjectScanner::AimAtSelection`). The pending state is a new `NativeState` value `freeaimpending` that `X2AccessTacticalReader.PollTargeting` writes for a free-aim action in controller mode with no cursor targeting yet (uncompiled `.uc` edit, three lines). An ability with a real target list keeps the target cycle; the cycle fallback is skipped for the chained press. RB itself still reaches the game, which has no target list to cycle there. Help: `HelpPadTarget1` (.int and .rus) and `docs/input-map.md`.
+
+What to hear (pad, new game with Gatecrasher, a soldier with a grenade, an enemy in view): select the grenade with A ("Free aim: Launch Frag Grenade ... Free aim, no target. A to aim"), pick a target in the scanner with the right stick, press LT+RB once: the aim line ("Aiming ..." with the tile) for that target, and the layer log goes `targeting -> freeaim`. With nothing selected in the scanner: the aim comes up, then "No marker selected". On a shot with a target list (rifle, several enemies): LT+RB still cycles the target. If the aim never comes up inside 1.5 s the ability line is read again and the log says "aim chain gave up". Check too that the extra RB reaching the game does not do anything audible or visible on the grenade.
 
 ### NS-130 Burning explosive objects are silent
 `fixed-unverified` · `P1` · `X2AccessExplosives.uc` (new), `X2AccessObjectScanner.uc`, `X2AccessUnitReader.uc`, `X2AccessMissionPoll.uc`

@@ -1,4 +1,7 @@
 #include "free_aim.h"
+#include "aim_chain.h"
+#include "object_scanner.h"
+#include "tactical_hud.h"
 #include "script_call.h"
 #include "input_arbiter.h"
 #include "keyboard_gate.h"
@@ -25,6 +28,11 @@ namespace {
 constexpr const char* kReaderClass = "X2AccessTacticalReader";
 
 bool gActive = false;
+
+// NS-131: how long the chain waits for the free aim to come up after the second A. The aim is live
+// within a few polls of the press (150 ms each); anything past this is a refused start.
+constexpr uint64_t kAimChainWindowMs = 1500;
+AimChain::State gChain;
 
 // Armed on the first aim key of a targeting session, exactly as the tile cursor arms its own
 // gate: until the player actually aims, leaving the mouse in charge is correct (a sighted
@@ -186,6 +194,45 @@ bool Settle(bool commit)
         return false;
     Narrator::Say(Narrator::Channel::Aid, result);
     return true;
+}
+
+void BeginAimChain(uint64_t nowMs)
+{
+    if (!AimChain::Begin(gChain, nowMs, kAimChainWindowMs))
+        return;
+    constexpr int kButtonA = 300; // UIUtilities_Input.FXS_BUTTON_A, the same send as the Enter claim
+    if (!KeyboardGate::SendCommandTap(kButtonA)) {
+        LOG_WARN("FreeAim: aim chain could not send the A press");
+        gChain.running = false;
+        TacticalHUD::AnnounceCurrent();
+        return;
+    }
+    LOG_INFO("FreeAim: LT+RB raised the aim (A sent), waiting for it to come up");
+}
+
+bool AimChainRunning()
+{
+    return gChain.running;
+}
+
+void TickAimChain(uint64_t nowMs)
+{
+    if (!gChain.running)
+        return;
+    switch (AimChain::Tick(gChain, nowMs, gActive)) {
+    case AimChain::Step::Fire:
+        LOG_INFO("FreeAim: aim is live, aiming at the scanner selection");
+        ObjectScanner::AimAtSelection();
+        break;
+    case AimChain::Step::GiveUp:
+        // The aim never came up. Say the ability line again, which is the truth ("A to aim"), so the
+        // press is not silent.
+        LOG_WARN("FreeAim: aim chain gave up, the free aim never came up");
+        TacticalHUD::AnnounceCurrent();
+        break;
+    default:
+        break;
+    }
 }
 
 void AimAtMarker()

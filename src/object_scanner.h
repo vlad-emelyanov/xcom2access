@@ -19,4 +19,8 @@ namespace ObjectScanner {
 /// Register key claims. Call during init, BEFORE the game hooks go live.
 void Init();
 
+/// The free-aim half of the `/` verb: aim at the scanner's selection (a refreshed reading first when
+/// the selection died), speaking the result or "No marker selected". Game thread only.
+void AimAtSelection();
+
 } // namespace ObjectScanner

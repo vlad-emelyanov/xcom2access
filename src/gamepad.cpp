@@ -1038,9 +1038,21 @@ void OnTick()
     // The bumpers cycle targets in the game's own handler (UITacticalHUD.OnUnrealCommand), which
     // the pad never claims there; the shot HUD hears that a cycle was asked for, so the press is
     // answered even when the reticle could not move.
-    if (layer == Layer::Targeting && foreground
+    //
+    // NS-131: LT+RB on a free-aim ability that is only SELECTED (the first A; "Free aim, no target. A to
+    // aim") is the scanner's "aim at it", not a target cycle. It raises the aim as the second A does
+    // and the chain then aims at the selection once the free aim is live (FreeAim::TickAimChain). RB
+    // still reaches the game there, where it has no target list to cycle. A real target list keeps the
+    // cycle.
+    const bool rbPress = (snap.buttons & ~sPrevButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) != 0;
+    const bool aimFirst = layer == Layer::Targeting && foreground && ltDown && rbPress
+        && (TacticalHUD::IsFreeAimPending() || FreeAim::AimChainRunning());
+    if (aimFirst)
+        FreeAim::BeginAimChain(now);
+    else if (layer == Layer::Targeting && foreground
         && (snap.buttons & ~sPrevButtons & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)))
         TacticalHUD::NoteTargetCycle();
+    FreeAim::TickAimChain(now);
 
     // The bumpers are the game's own soldier cycle in the World layer. The press is only RECORDED:
     // the poll narrates a switch, and when it speaks nothing the unit reader says why (NS-087).
