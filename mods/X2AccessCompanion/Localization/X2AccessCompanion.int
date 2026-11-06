@@ -806,3 +806,5 @@ HelpSndWallEast="East wall tone. A steady tone in the right ear that swells as a
 HelpSndWallWest="West wall tone. A steady tone in the left ear that swells as a wall gets nearer to the west of the cursor."
 HelpSndFlanked="Flanked. A harsh two-note buzz that falls in pitch: the tile or soldier just read is flanked, with no cover against at least one visible enemy."
 CoverDestroyed="Cover destroyed near <XGParam:StrValue0/>."
+CoverDestroyedHere="Cover destroyed."
+CountedName="<XGParam:StrValue0/>, <XGParam:StrValue1/>"

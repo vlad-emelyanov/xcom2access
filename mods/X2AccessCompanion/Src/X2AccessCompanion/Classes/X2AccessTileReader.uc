@@ -1687,6 +1687,7 @@ private function CueSight(XComWorldData WorldData, TTile Tile)
 		if (SoundMgr != none)
 		{
 			SoundMgr.PlaySoundEvent(Here == 2 ? CUE_SIGHT_LOST : CUE_SIGHT_GAINED);
+			`log("X2Access: earcon played" @ (Here == 2 ? CUE_SIGHT_LOST : CUE_SIGHT_GAINED), , 'X2Access');
 			bSightCuedNow = true;
 		}
 		else

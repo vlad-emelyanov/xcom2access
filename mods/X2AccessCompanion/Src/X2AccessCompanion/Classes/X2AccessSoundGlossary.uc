@@ -88,6 +88,7 @@ function PlayEntry(int Entry)
 		else
 		{
 			SoundMgr.PlaySoundEvent(Key);
+			`log("X2Access: earcon played" @ Key @ "glossary entry" @ Entry, , 'X2Access');
 			Played = 1;
 		}
 	}

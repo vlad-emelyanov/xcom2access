@@ -1134,22 +1134,34 @@ static function bool FrameDamagesWorld(XComGameState GameState)
 	return false;
 }
 
-// A unit's cover as the cover flags of its own tile, 0 for none.
-static function int UnitCoverFlags(XComGameState_Unit Unit)
+// The cover flags of one tile, 0 for none.
+static function int TileCoverFlags(TTile Tile)
 {
 	local vector TilePos;
 	local int Flags;
 
-	TilePos = `XWORLD.GetPositionFromTileCoordinates(Unit.TileLocation);
+	TilePos = `XWORLD.GetPositionFromTileCoordinates(Tile);
 	class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, false, Flags);
 	return Flags;
 }
 
-// Block START: remember every standing unit's cover, only for a state that damages the world.
+// A unit's cover as the cover flags of its own tile, 0 for none.
+static function int UnitCoverFlags(XComGameState_Unit Unit)
+{
+	return TileCoverFlags(Unit.TileLocation);
+}
+
+// Block START: remember every standing unit's cover AND its tile, and the cover of every tile the
+// world damage names, only for a state that damages the world. The tile is kept because the
+// history can run ahead of the visualization: a unit that WALKED between the snapshot and the
+// check stands on other ground, and that unit's new cover is not destroyed cover (the 2026-11-06
+// sweep named an ADVENT Trooper after enemy shots, each time one that had just moved).
 static function TakeCoverSnapshot(XComGameState GameState)
 {
 	local XComGameState_Unit Unit;
+	local XComGameState_EnvironmentDamage Damage;
 	local string Entries;
+	local int i, Tiles;
 
 	if (!FrameDamagesWorld(GameState))
 		return;
@@ -1158,9 +1170,24 @@ static function TakeCoverSnapshot(XComGameState GameState)
 	{
 		if (Unit.IsDead() || Unit.bRemovedFromPlay)
 			continue;
-		Entries $= string(Unit.ObjectID) $ "=" $ string(UnitCoverFlags(Unit)) $ ";";
+		Entries $= string(Unit.ObjectID) $ "=" $ string(UnitCoverFlags(Unit)) $ "~" $ string(Unit.TileLocation.X)
+			$ "~" $ string(Unit.TileLocation.Y) $ "~" $ string(Unit.TileLocation.Z) $ ";";
+	}
+
+	// The tiles the blast or shot names (empty for a plain weapon hit, which damages by location).
+	// A dead unit's own tile is among them, which is how a grenade that kills a trooper on low cover
+	// still reports the cover it took.
+	foreach GameState.IterateByClassType(class'XComGameState_EnvironmentDamage', Damage)
+	{
+		for (i = 0; i < Damage.DamageTiles.Length && Tiles < 80; i++)
+		{
+			Entries $= "t~" $ string(Damage.DamageTiles[i].X) $ "~" $ string(Damage.DamageTiles[i].Y) $ "~"
+				$ string(Damage.DamageTiles[i].Z) $ "=" $ string(TileCoverFlags(Damage.DamageTiles[i])) $ ";";
+			Tiles++;
+		}
 	}
 	default.CoverBefore = "|" $ string(GameState.HistoryIndex) $ "|" $ Entries;
+	`log("X2Access: cover snapshot frame" @ GameState.HistoryIndex @ "damage tiles" @ Tiles, , 'X2Access');
 }
 
 // The ONE wording, for the live path and the replay: "Cover destroyed near Sgt. Hughes, ADVENT
@@ -1172,15 +1199,18 @@ static function string BuildCoverLossLine(string Names)
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.CoverDestroyed, Names);
 }
 
-// Block COMPLETE: the units whose cover lost an edge or its height since the snapshot, limited to
-// what the player can see (your own units, and the enemies the squad sees), at most one line per
-// action. The snapshot is claimed (cleared) whether or not anything changed.
+// Block COMPLETE: the standing units that stayed on their tile and whose cover lost an edge or its
+// height since the snapshot, limited to what the player can see (your own units, and the enemies
+// the squad sees), at most one line per action. When no unit qualifies but a tile the damage named
+// lost cover (the unit standing on it died, or nobody did), the line says so without a name. The
+// snapshot is claimed (cleared) whether or not anything changed.
 static function CoverCheckOnce(XComGameState GameState)
 {
 	local XComGameState_Unit Unit;
-	local array<string> Parts, Pair;
+	local array<string> Parts, Pair, Vals;
 	local string Prefix, Before, Names, Line;
-	local int i, Old, Now;
+	local int i, Old, Now, TilesLost, Skipped;
+	local TTile Tile;
 
 	if (GameState == none || default.CoverBefore == "")
 		return;
@@ -1196,17 +1226,48 @@ static function CoverCheckOnce(XComGameState GameState)
 		ParseStringIntoArray(Parts[i], Pair, "=", true);
 		if (Pair.Length != 2)
 			continue;
+
+		if (Left(Pair[0], 2) == "t~")
+		{
+			ParseStringIntoArray(Pair[0], Vals, "~", true);
+			if (Vals.Length != 4)
+				continue;
+			Tile.X = int(Vals[1]);
+			Tile.Y = int(Vals[2]);
+			Tile.Z = int(Vals[3]);
+			Old = int(Pair[1]);
+			Now = TileCoverFlags(Tile);
+			if ((Old & ~Now) != 0)
+				TilesLost++;
+			continue;
+		}
+
+		ParseStringIntoArray(Pair[1], Vals, "~", true);
+		if (Vals.Length != 4)
+			continue;
 		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(int(Pair[0])));
 		if (Unit == none || Unit.IsDead() || Unit.bRemovedFromPlay || !IsNarratable(Unit))
 			continue;
-		Old = int(Pair[1]);
+		if (Unit.TileLocation.X != int(Vals[1]) || Unit.TileLocation.Y != int(Vals[2])
+			|| Unit.TileLocation.Z != int(Vals[3]))
+		{
+			Skipped++;
+			continue;
+		}
+		Old = int(Vals[0]);
 		Now = UnitCoverFlags(Unit);
 		if ((Old & ~Now) == 0)
 			continue;
+		`log("X2Access: cover lost by unit" @ Unit.ObjectID @ "flags" @ Old @ "to" @ Now, , 'X2Access');
 		class'X2AccessHelper'.static.AppendJoined(Names, UnitName(Unit), ", ");
 	}
 
+	`log("X2Access: cover check frame" @ GameState.HistoryIndex @ "unit names" @ Len(Names)
+		@ "moved and skipped" @ Skipped @ "tiles that lost cover" @ TilesLost, , 'X2Access');
+
 	Line = BuildCoverLossLine(Names);
+	if (Line == "" && TilesLost > 0)
+		Line = class'X2AccessVocab'.default.CoverDestroyedHere;
 	if (Line != "")
 		class'X2AccessNarrator'.static.Combat(Line);
 }
@@ -1956,7 +2017,8 @@ static function CountName(string UnitLabel, out array<string> Names, out array<i
 	}
 }
 
-// "2 ADVENT Trooper, ADVENT Officer" — the count only where it says something.
+// "ADVENT Trooper, 2, ADVENT Officer" — the count only where it says something. The game has one
+// name per template and no plural form, so the count follows the name instead of pluralising it.
 static function string JoinRoster(array<string> Names, array<int> Counts)
 {
 	local string Roster, Part;
@@ -1966,7 +2028,7 @@ static function string JoinRoster(array<string> Names, array<int> Counts)
 	{
 		Part = Names[i];
 		if (Counts[i] > 1)
-			Part = string(Counts[i]) @ Part;
+			Part = class'X2AccessVocab'.static.FillS2(class'X2AccessVocab'.default.CountedName, Part, string(Counts[i]));
 
 		class'X2AccessHelper'.static.AppendComma(Roster, Part);
 	}
