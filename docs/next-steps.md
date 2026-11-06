@@ -34,7 +34,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
-| [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | open | P1 | Area attack lines never name who was hit |
+| [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | fixed-unverified | P1 | Area attack lines never name who was hit |
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | open | P1 | Fire on the ground and paths through it are silent |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -116,18 +116,33 @@ differ. Doc paths below are relative to `docs/`.
 ## Tactical
 
 ### NS-127 Area attack lines never name who was hit
-`open` · `P1` · combat log (`X2AccessTacticalEvents`, the "<unit>: <ability> at <target>" composer)
+`fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents`, `BuildAbilityLine` / `MultiTargetNames`), `X2AccessVocab`
 
 User report 2026-11-06 (Retaliation, Warlock): Matthew White died with no warning he was the target.
 Log: "Warlock: The Elders grant me their legions." (Spectral Army), "Spectral Zombie in view, 14 tiles
 north-west." then "Spectral Zombie: Spectral Rupture." with NO target, then "Corporal Matthew White, 6
-damage." and "KIA. Matthew White was killed!". Spectral Rupture is the zombie's melee weapon
-(`X2Item_XpackWeapons.CreateTemplate_SpectralZombie_MeleeAttack`, StandardMelee, iRadius 1): an area
-hit, so the line has no primary target and the composer drops "at ...". Sighted: the zombie appears
-beside White and bursts on him. Fix: an ability with no primary target names the units it hit (the
-context's multi targets: "Spectral Zombie: Spectral Rupture at Matthew White"), and the "in view"
-line says where relative to the nearest soldier when it is adjacent (check what the "14 tiles" is
-measured from). Also check that the Warlock's Spectral Army cast itself is spoken (only the taunt was).
+damage." and "KIA. Matthew White was killed!".
+
+Findings (SrcOrig `X2Ability_ChosenWarlock.uc`, loc `XComGame.int`): "Spectral Rupture" is NOT a melee hit. It
+is the loc name of `EngagePsiSelfDestruct` (line 1167), a SELF-targeted free action that only ARMS the zombie
+(a red flyover is all the game draws). The burst itself is `TriggerPsiSelfDestruct` (cursor target, radius
+multi target, "Trigger Self Destruct", `bFrameEvenWhenUnitIsHidden`) and then `PsiDeathExplosion` (line 1389,
+radius multi target, NO `LocFriendlyName`, so the old composer dropped it as an unnamed bookkeeping ability:
+White's damage line came with no cause). The combat log composer already named multi targets of a primary-less
+ability; the gaps were the unnamed explosion, the fog filter on the caster, and no list cap. The Warlock's
+Spectral Army (`CreateSpectralArmy`, PlayerInput trigger, Neutral, named) was dropped by the fog test: the
+Warlock stood out of the squad's sight, and the game frames a Chosen's cast with a cinescript camera anyway.
+
+Done: (1) `DeathExplosion` / `PsiDeathExplosion` take the vocab word "Explosion" when the game has no name;
+(2) a caster the game frames while hidden (template `bFrameEvenWhenUnitIsHidden`, or a Chosen with a
+`CinescriptCameraType` for the ability) is narratable; (3) a victim list names the first 3 then "and N more";
+(4) "X in view" says "beside <soldier>" when a living squad soldier is within 2 tiles (the "14 tiles" is
+measured from the SELECTED soldier, `ActiveUnitState`, which can be across the map).
+
+To hear: a Spectral Zombie burst reads "Spectral Zombie: Explosion at Corporal Matthew White, Sergeant Tatyana
+Smirnova." before the damage lines; the Warlock's "Warlock: Spectral Army." before the zombies appear;
+"Spectral Zombie in view, 14 tiles north-west, beside Corporal Matthew White." Uncompiled and unheard (the game
+was running when this was written); grenades and Purifier cones with a primary target are unchanged.
 
 ### NS-128 Fire on the ground and paths through it are silent
 `open` · `P1` · combat log, `X2AccessPositionAdvisor` / move and melee targeting, hazards scanner

@@ -131,6 +131,8 @@ var config int MaxSeenHistoryIndex;
 // the history keeps no copy, so the only way to know a unit LOST cover is to read it twice.
 var config string CoverBefore;
 
+const MULTI_NAMES_MAX = 3;         // victims named on an area attack line before "and N more"
+const BESIDE_TILES = 2;            // a new enemy this close to a soldier is said to be beside them
 const NOTICE_MEMO_MAX = 8;         // spoken notice texts remembered
 const NOTICE_ECHO_SECONDS = 20.0;  // how long a spoken notice still counts as said
 
@@ -710,13 +712,21 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 		MultiUnit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(AbilityContext.InputContext.MultiTargets[i].ObjectID));
 		bAnyNarratable = IsNarratable(MultiUnit);
 	}
+	// A Chosen's cast is framed by the game's own camera even when the Chosen stands in the fog, so
+	// the player is shown it; the squad-visibility test alone dropped the Warlock's Spectral Army.
+	if (!bAnyNarratable && FramesHiddenSource(SourceUnit, AbilityTemplate))
+		bAnyNarratable = true;
 	if (!bAnyNarratable)
 		return "";
 
 	// An ability with no localized name is one the game never names to anyone — the Chosen's
 	// ChosenActivation / ChosenEngaged fire as "offensive" on every reveal — so it gets no line.
 	// Its template name would be an internal identifier read aloud, in English, to every player.
+	// The two death explosions are the exception: the game draws the blast and its damage numbers
+	// over everyone it hits, so they are named by the vocab word for what is drawn.
 	AbilityName = AbilityTemplate.LocFriendlyName;
+	if (AbilityName == "" && (AbilityTemplate.DataName == 'DeathExplosion' || AbilityTemplate.DataName == 'PsiDeathExplosion'))
+		AbilityName = class'X2AccessVocab'.default.AbilityExplosion;
 	if (AbilityName == "")
 		return "";
 
@@ -746,6 +756,19 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	return Line;
 }
 
+// True when the game frames this cast with its camera although the caster is not visible to the
+// squad: the template says so (bFrameEvenWhenUnitIsHidden: the self-destruct trigger and its
+// explosion), or the caster is a Chosen with a cinescript camera for the ability (Spectral Army).
+static function bool FramesHiddenSource(XComGameState_Unit SourceUnit, X2AbilityTemplate AbilityTemplate)
+{
+	if (SourceUnit == none || AbilityTemplate == none)
+		return false;
+	if (AbilityTemplate.bFrameEvenWhenUnitIsHidden)
+		return true;
+
+	return SourceUnit.IsChosen() && AbilityTemplate.CinescriptCameraType != "";
+}
+
 // The victims of a burst, each under the name the other lines use, and each with its own result word
 // when the ability rolls. Fog parity: a unit the squad cannot see is left out, unless the squad's
 // own unit caused it, because the game shows the player what their own attack did. The source unit
@@ -756,7 +779,7 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 	local XComGameState_Unit Victim;
 	local string Result, Part;
 	local bool bOurs;
-	local int i;
+	local int i, Named, Skipped;
 
 	bOurs = SourceUnit.IsFriendlyToLocalPlayer();
 
@@ -771,6 +794,15 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 		Part = UnitName(Victim);
 		if (Part == "")
 			continue;
+
+		// A long list is cut after the first few: the damage lines after it name everyone, this one
+		// only says who the blast was meant for, and says how many more it left out.
+		Named++;
+		if (Named > MULTI_NAMES_MAX)
+		{
+			Skipped++;
+			continue;
+		}
 		// The result word is a clause of its own ("ADVENT Purifier, Hit"), and with result words the
 		// victims are separated by semicolons so a list of several still reads victim by victim.
 		if (bRolls && i < ResultOwner.ResultContext.MultiTargetHitResults.Length)
@@ -782,6 +814,11 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 		else
 			class'X2AccessHelper'.static.AppendComma(Result, Part);
 	}
+
+	if (Skipped > 0)
+		class'X2AccessHelper'.static.AppendJoined(Result,
+			class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.AndMoreTargets, Skipped),
+			bRolls ? "; " : ", ");
 
 	return Result;
 }
@@ -2696,7 +2733,44 @@ static function SpeakSighting(string Template, XComGameState_Unit Unit, bool bWi
 		class'X2AccessHelper'.static.AppendComma(Line,
 			class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, Unit.TileLocation));
 
+	// The offset is measured from the selected soldier, who can be on the far side of the map from
+	// a unit that appeared right beside someone else. The game draws that unit next to the soldier,
+	// so the soldier it stands beside is said too.
+	if (bWithPlace)
+		class'X2AccessHelper'.static.AppendComma(Line, BesideWords(Unit));
+
 	class'X2AccessNarrator'.static.Combat(Line $ ".");
+}
+
+// "beside Corporal Matthew White" when a living squad soldier stands within BESIDE_TILES of the
+// unit on the same floor level, else "". The nearest one is named.
+static function string BesideWords(XComGameState_Unit Unit)
+{
+	local XComGameState_Unit Soldier, Nearest;
+	local int Dist, Best, DX, DY, DZ;
+
+	Best = BESIDE_TILES + 1;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Soldier)
+	{
+		if (Soldier.ObjectID == Unit.ObjectID || !Soldier.IsFriendlyToLocalPlayer() || !Soldier.IsSoldier()
+			|| !Soldier.IsAlive() || Soldier.bRemovedFromPlay)
+			continue;
+		DX = Abs(Soldier.TileLocation.X - Unit.TileLocation.X);
+		DY = Abs(Soldier.TileLocation.Y - Unit.TileLocation.Y);
+		DZ = Abs(Soldier.TileLocation.Z - Unit.TileLocation.Z);
+		if (DZ > 1)
+			continue;
+		Dist = Max(DX, DY);
+		if (Dist < Best)
+		{
+			Best = Dist;
+			Nearest = Soldier;
+		}
+	}
+
+	if (Nearest == none)
+		return "";
+	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BesideUnit, UnitName(Nearest));
 }
 
 // Can any soldier see the enemy at this history frame? The game's own per-pair visibility, asked

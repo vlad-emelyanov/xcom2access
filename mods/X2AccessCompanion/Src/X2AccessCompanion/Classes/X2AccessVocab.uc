@@ -933,6 +933,12 @@ var localized string TextInputNewLine;
 var localized string OnlyOneCanAct;
 var localized string SeenByConcealed;
 
+// Round 29 (NS-127). The tail of a long victim list, and the name of the two death explosions the
+// game draws but never names.
+var localized string AndMoreTargets;
+var localized string AbilityExplosion;
+var localized string BesideUnit;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------
