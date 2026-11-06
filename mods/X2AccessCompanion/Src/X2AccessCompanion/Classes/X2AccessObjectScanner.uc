@@ -778,7 +778,7 @@ private function TTile NearestInteractSpot(XComGameState_Unit UnitState, XGUnit 
 	Best = Tile;
 	bFound = 0;
 	Radius = 3;
-	Mobility = (Unit != none) ? Unit.GetMobility() : 0.0;
+	Mobility = (Unit != none) ? float(Unit.GetMobility()) : 0.0;
 	WorldData = `XWORLD;
 	if (UnitState == none || WorldData == none)
 		return Best;
