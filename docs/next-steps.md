@@ -31,10 +31,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | open | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
+| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
-| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
+| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | open | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
@@ -142,16 +142,16 @@ Mouse mode (Enter on the same stop, same save) aims at the right head. Likely ca
 that index. The RB/LB cycle inside the shot HUD reads correctly.
 
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
-`open` · `P1` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor.uc`, `gamepad.cpp`, `object_scanner.cpp`
+`fixed-unverified` · `P1` · `X2AccessObjectScanner` (`GoThere`, `ClassifyOption`), `object_scanner.cpp`, `gamepad.cpp`
 
-User playtest 2026-11-05: going toward a target, every go-there option was a dash, but the user wanted to
-move one action and still overwatch. Wanted: LT+X steps only options reachable in ONE move (blue move,
-the soldier keeps an action), LT+B only DASH options (today LT+B steps all of them, mixed). Each set
-keeps its own order and "N of M"; an empty set says so ("No one-move spot ...") rather than falling back
-silently. Conflict: LT+X is today Ctrl+X, the objectives readout (`input-map.md`, the controller
-table), so that moves. L3 (Show Character Details) and R3 (Call Skyranger) are the game's in every
-layer, but LT+L3 and LT+R3 are unused and an LT chord hides its button; the user suggested a stick
-click, so LT+L3 is the proposal for the objectives readout. Keyboard: a matching key beside the apostrophe; help pages follow.
+Built: the go-there options are split by the game's move cost into a ONE-MOVE set and a DASH set. Pad
+LT+X and keyboard `]` / `Shift+]` step the one-move set; LT+B (alias LT+RB) and `'` / `Shift+'` the dash
+set; each has its own order, position and "N of M"; an empty set says "No one-move spot" / "No dash spot"
+(with "for <selection>"). The objectives readout moved to LT+L3 (still Ctrl+X). Verify: with a pod in
+view, select an enemy (right stick) then LT+X steps shots reachable with the blue move, LT+B only the
+dashes, and A after either previews exactly the spoken spot; a set with nothing in it says so and does
+not borrow the other's; LT+L3 reads objectives and does NOT open Show Character Details, bare L3 still
+does; keyboard `]` and `'` match; in free aim `]` does nothing and `'` is the plain Positions cycle.
 
 ### NS-099 Loot recovery screen reads only its title
 `open` · `P1` · loot recipe, `X2AccessLootReader.DescribeLoot` (`surfaces/tactical.md`, loot receipt; NS-021)
@@ -171,11 +171,12 @@ cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decided by
 REPLACES the word "flanked" ("Seen by N, flanked" keeps "Seen by N"). Add it to the tone glossary (NS-094).
 
 ### NS-101 Drop the "checked N of M reachable tiles" clause
-`open` · `P1` · `X2AccessObjectScanner` / `X2AccessPositionAdvisor.uc` (go-there first step)
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (`PosCapped` removed from vocab)
 
-User playtest 2026-11-05: the first go-there step says e.g. "Shot on ADVENT Officer, Low Cover, ...,
-checked 106 of 533 reachable tiles, 2 tiles west, 1 of 5". The clause is not useful to the player;
-remove it from speech (keep it in the log if a developer wants it). Its vocab entries go if unused.
+Built: the first go-there step no longer says "checked N of M reachable tiles"; the counts stay in the
+log ("positions target probe stopped after N of M reachable tiles"). Verify: LT+B or LT+X on an enemy
+with many reachable tiles reads "Shot on <enemy>, <cover>, ..., 2 tiles west, 1 of 5" with no checked
+clause. Note the cut is now silent to the player (the user's request overrides the loud-cap default).
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
 `open` · `P1` · speech path (`src/tts.cpp` / `src/narrator.cpp`, or the producers), `X2AccessHelper`, `X2AccessVocab`, `localization.md`

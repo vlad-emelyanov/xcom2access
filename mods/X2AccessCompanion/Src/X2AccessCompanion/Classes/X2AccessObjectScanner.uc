@@ -88,6 +88,11 @@ struct AccessMarker
 
 	// The cover ring's edge and height bits (X2AccessCoverCues.Play), 0 for every other ring.
 	var int CoverFlags;
+
+	// The go-there verb's move-cost set (GoThere), 0 on every other ring: 1 one move (the blue move,
+	// the soldier keeps an action), 2 dash, 3 both (no reach cache to tell), -1 neither (out of
+	// reach this turn), -2 the no-shot-spot refusal line.
+	var int MoveSet;
 };
 
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
@@ -179,7 +184,8 @@ var array<AccessMarker> PosCache;
 // same entry of the same category is selected, the same soldier stands on the same tile in the same
 // mission, and the history has not moved; any change rebuilds it and the next press starts at the
 // first option. Value types only, the CDO rule. bGoReady is native's cue to plant the tile cursor.
-var int GoCat, GoKey, GoIndex, GoUnitID, GoHistory, GoMissionID;
+// GoIndexOne and GoIndexDash are the two sets' own positions within the set (-1 not stepped yet).
+var int GoCat, GoKey, GoIndexOne, GoIndexDash, GoUnitID, GoHistory, GoMissionID;
 var TTile GoUnitTile;
 var array<AccessMarker> GoOptions;
 var bool bGoReady;
@@ -304,7 +310,8 @@ function SelectedCategory()
 		NativeResult = string(CurCategory);
 }
 
-// The ONE go-there verb (apostrophe, Shift+apostrophe, pad LT + B, and LT + RB as its alias). It cycles
+// The go-there verb: the dash set on apostrophe, Shift+apostrophe, pad LT + B and LT + RB; the one-move
+// set on right bracket, Shift+right bracket and pad LT + X (MoveSet 2 and 1 below). It cycles
 // the OPTIONS for the current scanner selection and leaves the selection itself where it is:
 //   an enemy the squad sees   - shooting spots, reachable tiles from which the selected soldier would
 //                               have that enemy as a target (X2AccessPositionAdvisor.BuildShootingSpots);
@@ -322,17 +329,28 @@ function SelectedCategory()
 // silently (bGoReady, GoThereReady), so the next Backspace or pad A previews and moves to exactly the
 // spot just heard. A selection that no longer exists (the enemy died or left sight) falls to the
 // Positions ring rather than guessing at a stale tile.
-function GoThere(int Delta)
+//
+// NS-098: the options are split by move cost into two sets and each call steps ONE of them. MoveSet 1
+// is the one-move set (reachable with the blue move, the soldier keeps an action); MoveSet 2 is the
+// dash set (the cache's cost above one move, the test ReachWords and the tile cursor make). Each set
+// keeps the option order the list was built in, its own position and its own "N of M"; an option out
+// of reach this turn belongs to neither. An empty set says so (EmptySetText) instead of falling back
+// to the other. A fresh list (another selection, soldier, tile or history state) resets both.
+function GoThere(int Delta, int MoveSet)
 {
 	local TTile Origin;
 	local array<AccessMarker> Entries;
 	local XComGameState_Unit UnitState;
+	local XGUnit Unit;
 	local XComGameState_BattleData BattleData;
-	local int Idx, HistoryIndex, MissionID, Count;
+	local string SelName;
+	local int Idx, HistoryIndex, MissionID, Count, Cat, Key, i, Cur, OptIdx;
 	local bool bFresh;
 
 	NativeResult = "";
 	bGoReady = false;
+	if (MoveSet != 2)
+		MoveSet = 1;
 
 	if (!ScanOrigin(Origin))
 	{
@@ -340,27 +358,32 @@ function GoThere(int Delta)
 		return;
 	}
 
-	if (!bSelValid || CurCategory < 0 || CurCategory >= CAT_COUNT || CurCategory == CAT_POSITIONS)
+	// What the options are FOR: the selected entry, or the Positions ring when nothing usable is
+	// selected (no selection, the Positions category itself, or an entry that is gone).
+	Cat = CAT_POSITIONS;
+	Key = 0;
+	SelName = "";
+	if (bSelValid && CurCategory >= 0 && CurCategory < CAT_COUNT && CurCategory != CAT_POSITIONS)
 	{
-		GoThroughPositions(Delta);
-		return;
-	}
-
-	BuildCategory(CurCategory, Origin, Entries);
-	Idx = IndexOfKey(Entries, SelKeyByCategory[CurCategory]);
-	if (Idx == INDEX_NONE)
-	{
-		GoThroughPositions(Delta);
-		return;
+		BuildCategory(CurCategory, Origin, Entries);
+		Idx = IndexOfKey(Entries, SelKeyByCategory[CurCategory]);
+		if (Idx != INDEX_NONE)
+		{
+			Cat = CurCategory;
+			Key = Entries[Idx].Key;
+			SelName = Entries[Idx].Label;
+		}
 	}
 
 	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+	if (UnitState != none)
+		Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
 	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
 	BattleData = XComGameState_BattleData(
 		`XCOMHISTORY.GetSingleGameStateObjectForClass(class'XComGameState_BattleData', true));
 	MissionID = (BattleData != none) ? BattleData.m_iMissionID : -1;
 
-	bFresh = GoOptions.Length == 0 || GoCat != CurCategory || GoKey != Entries[Idx].Key
+	bFresh = GoOptions.Length == 0 || GoCat != Cat || GoKey != Key
 		|| GoHistory != HistoryIndex || GoMissionID != MissionID;
 	if (!bFresh)
 	{
@@ -373,53 +396,145 @@ function GoThere(int Delta)
 
 	if (bFresh)
 	{
-		GoCat = CurCategory;
-		GoKey = Entries[Idx].Key;
+		GoCat = Cat;
+		GoKey = Key;
 		GoHistory = HistoryIndex;
 		GoMissionID = MissionID;
 		GoUnitID = (UnitState != none) ? UnitState.ObjectID : 0;
 		if (UnitState != none)
 			GoUnitTile = UnitState.TileLocation;
-		BuildGoOptions(Entries[Idx], CurCategory, UnitState);
-		GoIndex = (Delta < 0) ? GoOptions.Length - 1 : 0;
+		GoIndexOne = -1;
+		GoIndexDash = -1;
+		if (Cat == CAT_POSITIONS)
+		{
+			// The Positions ring in its own order (best first), as the dedicated cycle reads it.
+			Entries.Length = 0;
+			BuildCategory(CAT_POSITIONS, Origin, Entries);
+			GoOptions = Entries;
+		}
+		else
+			BuildGoOptions(Entries[Idx], Cat, UnitState);
+		for (i = 0; i < GoOptions.Length; i++)
+		{
+			if (GoOptions[i].MoveSet == 0)
+				GoOptions[i].MoveSet = ClassifyOption(GoOptions[i], UnitState, Unit);
+		}
 	}
+
+	// The ring itself is empty (no soldier, nothing to recommend): its own empty line, not a set's.
+	if (Cat == CAT_POSITIONS && GoOptions.Length == 0)
+	{
+		bSelValid = false;
+		NativeResult = EmptyText(CAT_POSITIONS);
+		return;
+	}
+
+	Count = 0;
+	for (i = 0; i < GoOptions.Length; i++)
+	{
+		if (InMoveSet(GoOptions[i], MoveSet))
+			Count++;
+	}
+	if (Count == 0)
+	{
+		NativeResult = EmptySetText(MoveSet, SelName);
+		return;
+	}
+
+	Cur = (MoveSet == 2) ? GoIndexDash : GoIndexOne;
+	if (Cur < 0 || Cur >= Count)
+		Cur = (Delta < 0) ? Count - 1 : 0;
 	else
 	{
-		Count = GoOptions.Length;
-		GoIndex = (GoIndex + Delta) % Count;
-		if (GoIndex < 0)
-			GoIndex += Count;
+		Cur = (Cur + Delta) % Count;
+		if (Cur < 0)
+			Cur += Count;
+	}
+	if (MoveSet == 2)
+		GoIndexDash = Cur;
+	else
+		GoIndexOne = Cur;
+
+	OptIdx = INDEX_NONE;
+	Count = 0;
+	for (i = 0; i < GoOptions.Length && OptIdx == INDEX_NONE; i++)
+	{
+		if (!InMoveSet(GoOptions[i], MoveSet))
+			continue;
+		if (Count == Cur)
+			OptIdx = i;
+		Count++;
+	}
+	if (OptIdx == INDEX_NONE)
+		return;
+	Count = 0;
+	for (i = 0; i < GoOptions.Length; i++)
+	{
+		if (InMoveSet(GoOptions[i], MoveSet))
+			Count++;
 	}
 
-	Count = GoOptions.Length;
-	if (Count == 0)
-		return;
-	// An option flagged Dist -1 is spoken but not planted, and the selection's own tile stays what
-	// the plant would read.
-	if (GoOptions[GoIndex].Dist >= 0)
+	// A step on the Positions ring keeps the ring's own selection in step, so Page keys and slash
+	// continue from the spot just heard.
+	if (Cat == CAT_POSITIONS)
 	{
-		SelX = GoOptions[GoIndex].Tile.X;
-		SelY = GoOptions[GoIndex].Tile.Y;
-		SelZ = GoOptions[GoIndex].Tile.Z;
-		bGoReady = true;
+		SelKeyByCategory[CAT_POSITIONS] = GoOptions[OptIdx].Key;
+		bSelValid = true;
 	}
-	NativeResult = FormatMarker(GoOptions[GoIndex], Origin, GoIndex + 1, Count, CAT_POSITIONS);
+	SelX = GoOptions[OptIdx].Tile.X;
+	SelY = GoOptions[OptIdx].Tile.Y;
+	SelZ = GoOptions[OptIdx].Tile.Z;
+	bGoReady = true;
+	NativeResult = FormatMarker(GoOptions[OptIdx], Origin, Cur + 1, Count, CAT_POSITIONS);
 }
 
-// The Positions ring as the verb's fallback: the same step the dedicated cycle gave, plus the plant cue.
-//
-// The ring cursor is the PLAYER's category, so the fallback gives it back: a soldier switch changes
-// which entries the selected category lists, the old selection can be gone, and the verb then reads
-// the Positions ring once without turning every later Page key into a Positions key.
-private function GoThroughPositions(int Delta)
+// Which set an option of the go-there list belongs to (see AccessMarker.MoveSet). The option tile's
+// path cost against the reachable-tiles cache, one move up to the unit's mobility and a dash above
+// it, the test ReachWords makes; the soldier's own tile costs nothing and counts as one move.
+private function int ClassifyOption(AccessMarker M, XComGameState_Unit UnitState, XGUnit Unit)
 {
-	local int PrevCategory;
+	local float Cost;
 
-	PrevCategory = CurCategory;
-	ScanCategory(CAT_POSITIONS, Delta);
-	bGoReady = bSelValid && CurCategory == CAT_POSITIONS;
-	if (PrevCategory != CAT_POSITIONS && PrevCategory >= 0 && PrevCategory < CAT_COUNT)
-		CurCategory = PrevCategory;
+	if (M.Dist < 0)
+		return -1;
+	if (UnitState == none || Unit == none || Unit.m_kReachableTilesCache == none)
+		return 3;
+	if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
+		return 1;
+	Cost = Unit.m_kReachableTilesCache.GetPathCostToTile(M.Tile);
+	if (Cost < 0)
+		return -1;
+	return (Cost > Unit.GetMobility()) ? 2 : 1;
+}
+
+private function bool InMoveSet(AccessMarker M, int MoveSet)
+{
+	return M.MoveSet == MoveSet || M.MoveSet == 3;
+}
+
+// The line for a move set with nothing in it. An enemy whose no-shot-spot refusal is on the list says
+// that refusal instead, since it is the more precise answer. Otherwise the set's own words, naming
+// the selection when there is one.
+private function string EmptySetText(int MoveSet, string SelName)
+{
+	local string Refusal;
+	local int i;
+
+	for (i = 0; i < GoOptions.Length; i++)
+	{
+		if (GoOptions[i].MoveSet == -2)
+		{
+			Refusal = GoOptions[i].Label;
+			AppendComma(Refusal, GoOptions[i].Detail);
+			return Refusal;
+		}
+	}
+	if (SelName == "")
+		return (MoveSet == 2) ? class'X2AccessVocab'.default.NoDashSpot
+			: class'X2AccessVocab'.default.NoOneMoveSpot;
+	return class'X2AccessVocab'.static.FillS((MoveSet == 2)
+		? class'X2AccessVocab'.default.NoDashSpotFor : class'X2AccessVocab'.default.NoOneMoveSpotFor,
+		SelName);
 }
 
 // Asked by native right after GoThere: "1" when the step landed on a tile to plant the cursor on.
@@ -436,7 +551,6 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
 	local AccessMarker M;
-	local string CapWords;
 	local int i;
 	local int bStandable;
 
@@ -451,7 +565,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		if (Target != none && IsRingEnemy(Target))
 		{
 			class'X2AccessPositionAdvisor'.static.BuildShootingSpots(UnitState, Unit, Sel.Key, Tiles,
-				Labels, Details, CapWords);
+				Labels, Details);
 			for (i = 0; i < Tiles.Length; i++)
 			{
 				M.Key = Sel.Key;
@@ -460,24 +574,24 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 				M.Detail = Details[i];
 				M.Dist = 0;
 				M.bIsDestination = false;
-				if (i == 0)
-					AppendComma(M.Detail, CapWords);
 				GoOptions.AddItem(M);
 			}
 			if (GoOptions.Length > 0)
 				return;
 
-			// No spot: say so, with the cap when it cut the search, and land beside the enemy.
+			// No spot: the refusal line (MoveSet -2), spoken by EmptySetText when a move set has
+			// nothing in it and never a step of either set, then the ground toward the enemy when
+			// the tile beside it is out of reach this turn.
 			M.Key = Sel.Key;
 			M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true, bStandable);
 			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoShotSpot,
 				Sel.Label);
-			M.Detail = CapWords;
-			// Dist is the no-plant flag here: -1 speaks the line and leaves the cursor, so a refusal
-			// with no free tile beside the enemy never plants on the enemy itself.
-			M.Dist = (bStandable != 0) ? 0 : -1;
+			M.Detail = "";
+			M.Dist = 0;
 			M.bIsDestination = false;
+			M.MoveSet = -2;
 			GoOptions.AddItem(M);
+			M.MoveSet = 0;
 			// Then the ground toward it, when the tile beside it is out of reach this turn.
 			if (bStandable == 0 || OutOfReach(Unit, M.Tile))
 				AppendObjectiveSpots(UnitState, Unit, Sel);
@@ -490,7 +604,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
 	{
 		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
-			Labels, Details, CapWords);
+			Labels, Details);
 		M.Key = Sel.Key;
 		// An interactive object has tiles the GAME lets a soldier act on it from; the nearest standable
 		// tile by distance is often not one of them (a crate offers its action on one side only).
@@ -498,8 +612,8 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		if (bStandable == 0)
 			M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
 		M.Label = Sel.Label;
-		M.Detail = CapWords;
-		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: spoken, never planted (nowhere to stand)
+		M.Detail = "";
+		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: nowhere to stand, so in neither move set
 		M.bIsDestination = true;
 		GoOptions.AddItem(M);
 		for (i = 0; i < Tiles.Length; i++)
@@ -572,13 +686,12 @@ private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit,
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
 	local AccessMarker M;
-	local string CapWords;
 	local int i;
 
 	if (GoOptions.Length == 0)
 		return;
 	class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
-		Labels, Details, CapWords);
+		Labels, Details);
 	for (i = 0; i < Tiles.Length; i++)
 	{
 		if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
