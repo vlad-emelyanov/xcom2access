@@ -1161,7 +1161,7 @@ static function TakeCoverSnapshot(XComGameState GameState)
 	local XComGameState_Unit Unit;
 	local XComGameState_EnvironmentDamage Damage;
 	local string Entries;
-	local int i, Tiles;
+	local int i, Tiles, Destroyed;
 
 	if (!FrameDamagesWorld(GameState))
 		return;
@@ -1179,6 +1179,7 @@ static function TakeCoverSnapshot(XComGameState GameState)
 	// still reports the cover it took.
 	foreach GameState.IterateByClassType(class'XComGameState_EnvironmentDamage', Damage)
 	{
+		Destroyed += Damage.DestroyedActors.Length;
 		for (i = 0; i < Damage.DamageTiles.Length && Tiles < 80; i++)
 		{
 			Entries $= "t~" $ string(Damage.DamageTiles[i].X) $ "~" $ string(Damage.DamageTiles[i].Y) $ "~"
@@ -1186,8 +1187,10 @@ static function TakeCoverSnapshot(XComGameState GameState)
 			Tiles++;
 		}
 	}
+	Entries $= "d~" $ string(Destroyed) $ "=0;";
 	default.CoverBefore = "|" $ string(GameState.HistoryIndex) $ "|" $ Entries;
-	`log("X2Access: cover snapshot frame" @ GameState.HistoryIndex @ "damage tiles" @ Tiles, , 'X2Access');
+	`log("X2Access: cover snapshot frame" @ GameState.HistoryIndex @ "damage tiles" @ Tiles
+		@ "destroyed actors" @ Destroyed, , 'X2Access');
 }
 
 // The ONE wording, for the live path and the replay: "Cover destroyed near Sgt. Hughes, ADVENT
@@ -1199,27 +1202,22 @@ static function string BuildCoverLossLine(string Names)
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.CoverDestroyed, Names);
 }
 
-// Block COMPLETE: the standing units that stayed on their tile and whose cover lost an edge or its
-// height since the snapshot, limited to what the player can see (your own units, and the enemies
-// the squad sees), at most one line per action. When no unit qualifies but a tile the damage named
-// lost cover (the unit standing on it died, or nobody did), the line says so without a name. The
-// snapshot is claimed (cleared) whether or not anything changed.
-static function CoverCheckOnce(XComGameState GameState)
+// Reads the snapshot against the world NOW: the names of the standing units that stayed on their
+// tile and lost cover (limited to what the player can see), plus the counts the callers log and
+// decide on. TilesCovered is how many damaged tiles had cover at the snapshot, StateDestroyed how
+// many destructible actors the damage state listed as destroyed. Pure read, safe to repeat.
+static function string EvaluateCover(string Before, out int TilesLost, out int TilesCovered, out int StateDestroyed, out int Skipped)
 {
 	local XComGameState_Unit Unit;
 	local array<string> Parts, Pair, Vals;
-	local string Prefix, Before, Names, Line;
-	local int i, Old, Now, TilesLost, Skipped;
+	local string Names;
+	local int i, Old, Now;
 	local TTile Tile;
 
-	if (GameState == none || default.CoverBefore == "")
-		return;
-	Prefix = "|" $ string(GameState.HistoryIndex) $ "|";
-	if (Left(default.CoverBefore, Len(Prefix)) != Prefix)
-		return;
-	Before = Mid(default.CoverBefore, Len(Prefix));
-	default.CoverBefore = "";
-
+	TilesLost = 0;
+	TilesCovered = 0;
+	StateDestroyed = 0;
+	Skipped = 0;
 	ParseStringIntoArray(Before, Parts, ";", true);
 	for (i = 0; i < Parts.Length; i++)
 	{
@@ -1227,6 +1225,11 @@ static function CoverCheckOnce(XComGameState GameState)
 		if (Pair.Length != 2)
 			continue;
 
+		if (Left(Pair[0], 2) == "d~")
+		{
+			StateDestroyed = int(Mid(Pair[0], 2));
+			continue;
+		}
 		if (Left(Pair[0], 2) == "t~")
 		{
 			ParseStringIntoArray(Pair[0], Vals, "~", true);
@@ -1236,6 +1239,8 @@ static function CoverCheckOnce(XComGameState GameState)
 			Tile.Y = int(Vals[2]);
 			Tile.Z = int(Vals[3]);
 			Old = int(Pair[1]);
+			if (Old != 0)
+				TilesCovered++;
 			Now = TileCoverFlags(Tile);
 			if ((Old & ~Now) != 0)
 				TilesLost++;
@@ -1261,15 +1266,76 @@ static function CoverCheckOnce(XComGameState GameState)
 		`log("X2Access: cover lost by unit" @ Unit.ObjectID @ "flags" @ Old @ "to" @ Now, , 'X2Access');
 		class'X2AccessHelper'.static.AppendJoined(Names, UnitName(Unit), ", ");
 	}
+	return Names;
+}
 
-	`log("X2Access: cover check frame" @ GameState.HistoryIndex @ "unit names" @ Len(Names)
-		@ "moved and skipped" @ Skipped @ "tiles that lost cover" @ TilesLost, , 'X2Access');
+// The line for an evaluation: unit names when a standing unit lost cover, else the nameless line
+// when a damaged tile did (the unit on it died, or nobody stood there), else nothing.
+static function string CoverLineFor(string Names, int TilesLost)
+{
+	local string Line;
 
 	Line = BuildCoverLossLine(Names);
 	if (Line == "" && TilesLost > 0)
 		Line = class'X2AccessVocab'.default.CoverDestroyedHere;
+	return Line;
+}
+
+// Block COMPLETE: evaluate the snapshot once, at most one line per action. The snapshot is claimed
+// (cleared) whether or not anything changed. The 2026-11-06 grenade read 0 tiles lost at this
+// moment although the damage named 36 tiles, so when the tile flags show nothing yet but the
+// damage state lists destroyed actors beside a tile that had cover, the verdict is handed to
+// X2AccessCoverWatch, which re-reads the tiles for up to 2 s and then falls back to the state.
+static function CoverCheckOnce(XComGameState GameState)
+{
+	local string Prefix, Before, Names, Line;
+	local int TilesLost, TilesCovered, StateDestroyed, Skipped;
+
+	if (GameState == none || default.CoverBefore == "")
+		return;
+	Prefix = "|" $ string(GameState.HistoryIndex) $ "|";
+	if (Left(default.CoverBefore, Len(Prefix)) != Prefix)
+		return;
+	Before = Mid(default.CoverBefore, Len(Prefix));
+	default.CoverBefore = "";
+
+	Names = EvaluateCover(Before, TilesLost, TilesCovered, StateDestroyed, Skipped);
+	`log("X2Access: cover check frame" @ GameState.HistoryIndex @ "unit names" @ Len(Names)
+		@ "moved and skipped" @ Skipped @ "tiles that lost cover" @ TilesLost
+		@ "covered tiles" @ TilesCovered @ "destroyed actors" @ StateDestroyed, , 'X2Access');
+
+	Line = CoverLineFor(Names, TilesLost);
 	if (Line != "")
+	{
 		class'X2AccessNarrator'.static.Combat(Line);
+		return;
+	}
+	if (StateDestroyed > 0 && TilesCovered > 0)
+		class'X2AccessCoverWatch'.static.Arm(Before, GameState.HistoryIndex);
+}
+
+// One poll of the watcher: 1 when it is finished (spoke, or gave up at the last poll), else 0. On
+// the last poll the state decides: destructibles were destroyed beside a tile that had cover, so
+// cover is reported destroyed even though the tile flags never changed.
+static function int CoverRecheck(string Before, int Frame, int Poll, bool bLast)
+{
+	local string Names, Line;
+	local int TilesLost, TilesCovered, StateDestroyed, Skipped;
+
+	Names = EvaluateCover(Before, TilesLost, TilesCovered, StateDestroyed, Skipped);
+	Line = CoverLineFor(Names, TilesLost);
+	`log("X2Access: cover recheck frame" @ Frame @ "poll" @ Poll @ "unit names" @ Len(Names)
+		@ "tiles that lost cover" @ TilesLost, , 'X2Access');
+	if (Line == "" && bLast)
+	{
+		Line = class'X2AccessVocab'.default.CoverDestroyedHere;
+		`log("X2Access: cover line from damage state frame" @ Frame @ "destroyed actors" @ StateDestroyed
+			@ "covered tiles" @ TilesCovered, , 'X2Access');
+	}
+	if (Line == "")
+		return 0;
+	class'X2AccessNarrator'.static.Combat(Line);
+	return 1;
 }
 
 static function EventListenerReturn OnAbilityCoverCheck(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
