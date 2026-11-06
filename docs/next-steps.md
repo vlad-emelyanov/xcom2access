@@ -36,6 +36,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | fixed-unverified | P1 | Area attack lines never name who was hit |
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
+| [NS-130](#ns-130-burning-explosive-objects-are-silent) | open | P1 | Burning explosive objects are silent |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -114,6 +115,22 @@ differ. Doc paths below are relative to `docs/`.
 <!-- index:end -->
 
 ## Tactical
+
+### NS-130 Burning explosive objects are silent
+`open` · `P1` · `X2AccessTacticalEvents.uc` (combat log), `X2AccessObjectScanner.uc` (ExplosiveObject), `X2AccessTileReader.uc`
+
+User question 2026-11-06: a damaged car catches fire and explodes. The mod labels such props "Explosive
+object" (`XComDestructibleActor.HasRadialDamage`) in the scanner and the targeting line, but nothing
+handles the burning state. Game: a destructible whose DamagedEvents carry
+`XComDestructibleActor_Action_DamageOverTime` gets an `X2Effect_DelayedDestruction` persistent effect
+with `iTurnsRemaining = NumTurns` (default 1), then is destroyed at turn begin with its radial damage
+(`XComDestructibleActor_Action_DamageOverTime.uc`). Sighted: the flames on the car. Build: when an
+explosive object starts burning in the squad's sight, "Explosive object burning, <where / beside whom>,
+explodes in N turns" (the effect's own count); the scanner and tile lines say "burning" on it; soldiers
+within its blast say so ("in blast range of a burning explosive object") at turn start and on their
+selection line; when it blows, "Explosive object exploded" naming who it hit (the environment damage
+and the unit damage lines of that frame). Measure the blast radius from the action's own
+`XComDestructibleActor_Action_RadialDamage` values, not a guess.
 
 ### NS-127 Area attack lines never name who was hit
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents`, `BuildAbilityLine` / `MultiTargetNames`), `X2AccessVocab`
