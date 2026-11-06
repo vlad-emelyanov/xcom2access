@@ -31,7 +31,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
@@ -65,6 +64,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | open | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
+| [NS-115](#ns-115-acronyms-are-sentence-cased-too-kia) | open | P3 | Acronyms are sentence-cased too: "Kia" |
+| [NS-116](#ns-116-plural-of-a-counted-enemy-name-and-small-mission-end-lines) | open | P3 | Plural of a counted enemy name, and small mission-end lines |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -106,6 +107,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
 | [NS-077](#ns-077-worktree-deploy-inputs) | open | process | Worktree deploy inputs |
+| [NS-117](#ns-117-no-log-line-proves-an-earcon-fired) | open | process | No log line proves an earcon fired |
 | [NS-066](#ns-066-tactical-regress-scenario) | blocked | process | Tactical regress scenario |
 <!-- index:end -->
 
@@ -117,33 +119,22 @@ differ. Doc paths below are relative to `docs/`.
 Heard 2026-11-04 on a normal mission (Campaign 5 Gatecrasher, controller mode): HUD entry on the first
 ability, aim start line once, bumper target cycle, shot punctuation on a one-victim kill, objective
 marker named "Plant X4". Still unheard:
-- Pod-reveal hold: heard in the round 14 journey ("Enemy sighted: ADVENT Priest, Advanced Trooper."
+- Pod-reveal hold: heard in the round 14 journey and again 2026-11-06 (two pods) ("Enemy sighted: ADVENT Priest, Advanced Trooper."
   before the arrival line). Still unheard: the 6 s fallback and the 10 s / 40 s caps.
 - Shot punctuation with several victims (semicolons). Gatecrasher's pods never stood close enough for
   one grenade; needs a bigger pod. (Frozen scanner order and "Blocked, lands" on its own line were
   heard 2026-11-05, pad and keyboard.)
 - Loot toast: "Collected automatically, nothing to pick up." (the "Loot available" line was heard
-  in journey 14, the mission-end variant 2026-11-05).
+  in journey 14, the mission-end variant 2026-11-05 and "(1) Advent Trooper Corpse dropped. Recovered at mission end,
+  nothing to pick up." four times 2026-11-06).
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
 - Mouse mode: HUD entry, aim start line and the shot readout were heard 2026-11-05; the rest is owed.
 
 
-### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
-`fixed-unverified` · `P1` · `X2AccessObjectScanner` (`GoThere`, `ClassifyOption`), `object_scanner.cpp`, `gamepad.cpp`
-
-Heard 2026-11-06 (round 16, Campaign 11 Gatecrasher Turn 2, controller mode): LT+X steps "Shot on Advent
-Trooper, High Cover, not flanked by visible enemies, 3 shots, 5 tiles north-west, 2 of 5"; LT+B says "No
-dash spot for Advent Trooper"; an empty one-move set says "No one-move spot for Hugo Torres"; LT+L3 reads
-"Objectives: ..." and leaves the stack alone, bare L3 opens Show Character Details; keyboard `]` and
-`Quote` answer as LT+X and LT+B. Heard 2026-11-06 (round 18): a dash set with spots ("High Cover, not
-flanked by visible enemies, 2 in sight, Dash, 15 tiles west, 2 of 2") and A previewing exactly that spot
-("Dash. walk 15 tiles. east side. Seen by 2. Press again to move"). Still unheard: in free aim `]` doing
-nothing.
-
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
 
-Not exercised 2026-11-06 (round 16): no loot marker appeared.
+Not exercised 2026-11-06 (round 16 and the tactical sweep): no loot marker appeared (every corpse said "Recovered at mission end").
 
 Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
 title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
@@ -157,7 +148,9 @@ build-time empty list; if a haul ever speaks fewer items than shown, look there.
 ### NS-100 Flanked earcon
 `fixed-unverified` · `P1` · `X2AccessCoverCues`, `X2AccessTileReader`, `X2AccessUnitReader`, `X2AccessObjectScanner`, `X2AccessPositionAdvisor`, `Sounds/X2Access_Flanked.wav`
 
-Not exercised 2026-11-06 (round 16): no soldier stood on a flanked cover tile in Campaign 11 Gatecrasher Turn 2 (soldier switch, cursor, Squad ring and every go-there spot read unflanked, no "flanked" word and no cue line anywhere). Needs a save with a half-cover tile an enemy sees from the side.
+Not exercised 2026-11-06 (round 16): no soldier stood on a flanked cover tile in Campaign 11 Gatecrasher Turn 2 (soldier switch, cursor, Squad ring and every go-there spot read unflanked, no "flanked" word and no cue line anywhere). Needs a save with a half-cover tile an enemy sees from the side. The tactical sweep (Campaign 11, five enemies in sight) again found no
+spoken "flanked" and no flanked tile on a soldier switch, cursor or move, and the tone cannot be proven from the harness
+(NS-117); the glossary entry resolves (NS-094).
 
 Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INSTEAD of the word
 "flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
@@ -170,17 +163,12 @@ empty-set go-there answers and rebuilds the Positions cache when the cue Mode ch
 ### NS-102 Speech normalisation: full rank names and capitalised words
 `fixed-unverified` · `P1` · `src/speech_normalise.cpp`, `src/speech_normalise_loader.cpp`, `X2AccessRanks.uc`, `X2AccessVocab`, `localization.md`
 
-Heard 2026-11-06 (round 16): startup log reads "SpeechNormalise: 28 rank pairs read, 24 short ranks
-expanded", the keep-list line and no ambiguous-rank ERROR; tactical soldier switch "Rookie Hugo Torres";
-memorial "Rookie Ursula Braun, button, ..."; View Soldiers "Katerina Thanos, 'Juggernaut', button,
-promotion available, Sergeant Grenadier"; ring audit finds no `Rk.|Sq.|Cpl.|Sgt.`, no double space, no
-`[A-Z]{3,}` run (ADVENT, LOCKED, BLACK MARKET all sentence-cased).
-Heard 2026-11-06 (round 18): load list "5/8/2035 - 3:11 AM, 11/6/2026 - 12:35 AM" and "4:56 PM" keep
-capitals; covert slot "+ Add soldier"; bonds "Emma Van Damme, button, Rookie, High (7.3)", personnel
-"Corporal Specialist"; the run's ring audit (321 lines) has no double space, no `[A-Z]{3,}` run, no short rank.
-Heard 2026-11-06 (round 23): squad select ("Corporal, Pan, Specialist", "Sergeant, Thanos, 'Juggernaut', Grenadier"), "X-Com" ("Chosen knowledge of X-Com operations", "X-Com archives"),
-the text-entry echo of a typed capital (Shift+A says "A"), the bond roster ("Corporal Specialist", "Squaddie Skirmisher").
-- Not heard: after action, Loot recovery, and the Russian pass (user 2026-11-05).
+Heard through 2026-11-06 (rounds 16, 18, 23 and the tactical sweep): startup counts, soldier switch, memorial,
+View Soldiers, load list, bonds, squad select, text-entry echo, the tactical switch ("Rookie Hugo Torres"),
+after action ("Kia, Rookie, Chepurnov, Missions, 1, Kills, 0"), the promotion alert ("Squaddie Elisabeth
+Mulder, Sharpshooter"); the sweep's ring (501 lines) has no double space, no `[A-Z]{3,}` run, no short rank.
+- Not heard: the Loot recovery receipt (NS-099), and the Russian pass (user 2026-11-05).
+- Defect: an acronym is flattened too, see NS-115.
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -251,7 +239,9 @@ east. Moving"), a dash and a no-cover tile speak first and need a second A ("Das
 south. Seen by 1. Press again to move"), no double move. Heard 2026-11-04 after the shared flank test: a flanked cover
 tile warns first and waits ("Seen by 1, flanked. 4 tiles. Low cover north. Press again to move"), its
 unflanked neighbour commits on one press ("4 tiles. Low cover south. Low cover west. Seen by 1.
-Moving"). Still unheard: a concealed path ("breaks concealment"), a path hazard. Overwatch and
+Moving"). Heard 2026-11-06 (sweep, concealed squad, pods 16 tiles off): three one-move walks ("walk 8 tiles. south side. In sight of 5. Moving")
+and two dashes ("Dash. walk 10 tiles. west side. Seen by 3. Press again to move") behaved as written. Still unheard: a concealed
+path that "breaks concealment" (none of those paths did), a path hazard. Overwatch and
 reaction-fire markers are native-only and not in the list (NS-026).
 
 ### NS-007 Compact relative positions
@@ -273,8 +263,8 @@ user's request; nothing from it was merged.
 Built (same merge): "7 tiles north-west, 2 floors down"; storeys are (|dz| + 1) / 4 in integers, so 1-2
 levels read a bare "up" / "down" and 3-5 levels "1 floor" (a two-level step used to read "1 floor up").
 Heard 2026-11-04: scanner, enemy and squad rings, the enemy-moved line, "south-east", "north-east", bare
-"up" / "down". Still unheard: the new rounding (a two-level and a three-level step), a plural "N floors"
-and "floors down", aim and sighting lines.
+"up" / "down". Heard 2026-11-06 (sweep): "9 tiles north, 2 floors up" and "1 floor up" on ladders, bare "up" on
+enemies and markers, "28 tiles west, up" on a moved officer. Still unheard: "floors down", the aim and sighting lines.
 
 ### NS-008 Hacking on the pad
 `fixed-unverified` · `P1` · `hacking_screen.cpp`, Hack pad layer (`input-map.md`), round 8 batch X
@@ -286,49 +276,37 @@ tutorial box says "Press A to close." Also unheard: the cancel line, and a hack 
 ### NS-009 Firefight speech edge cases
 `fixed-unverified` · `P2` · `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessTacticalEvents` (`surfaces/tactical.md`, last section)
 
-Lines have run during the Campaign 4 wins; these cases were never checked deliberately, in either mode.
-Heard 2026-11-05 (controller, Campaign 3 Forge and Campaign 7): "No actions left" in the Squad ring; the
-target line ending "9 tiles north, 1 floor down"; LT+LB "1 enemy in view. Ready: ...; Done: Hughes
-Unconscious" in squad order; the turn brief one line after "Your Turn". Still unheard below: the rest.
-1. Squad ring: action count matches the flag pips; "No actions left"; "overwatch". Shape-count for a
-   missing action clause (double space).
-2. Enemy ring: "hit N percent" only on a visible, targetable enemy; nothing for "spotted by squad"
-   or out of ammo. Must agree with the HUD Targets stop.
-3. Target line ends with distance and bearing from the shooter; two troopers differ.
-4. `I` (pad: LT chord): enemies in view, Ready / Done in squad order, reinforcements and timer only
-   while their panels show; silent while the shot HUD is up; still re-reads the tutorial message.
-   Unverified: `XComHQ.Squad` is populated in tactical history (else team order).
-5. Turn start brief: one line after "Your Turn"; check a stunned soldier, leftover points, turn 1,
-   a loaded save, the tutorial (silent). Unverified: the XCom side submits
-   `eGameRule_UnitGroupTurnBegin` (else the line waits 5 s).
-6. Arrival line: overwatch-interrupted move (one line), a move that kills the mover (none), panicked
+Heard 2026-11-05 and 2026-11-06 (controller, Campaigns 3, 7 and 11): "No actions left" in the Squad ring; action
+counts; the target line ending distance and bearing (two troopers differ); "Hit N percent" only on a targetable
+enemy ("spotted by the squad" has none); LT+LB "5 enemies in squad view. Ready: Mulder 2 actions; Chepurnov 2
+actions; ... Done: Chepurnov; Torres" in squad order; "Your Turn" then the brief then one soldier line, three
+turns running; "Rookie Bernhard Schulz: Overwatch." and an enemy "Advent Trooper: Overwatch." Still unheard:
+1. Squad ring "overwatch" word on a soldier standing on overwatch; the I brief silent while the shot HUD is up
+   and still re-reading the tutorial message.
+2. Turn start brief: a stunned soldier, leftover points, turn 1, a loaded save, the tutorial (silent).
+3. Arrival line: overwatch-interrupted move (one line), a move that kills the mover (none), panicked
    soldier (silent).
-7. Cover ring entries carry "Seen by N, flanked" when exposed; the tile-cursor destination too.
 
 ### NS-010 Mission narration first pass
 `fixed-unverified` · `P2` · `X2AccessMissionPoll.uc`, `X2AccessTacticalEvents` (`surfaces/tactical.md`, "HUD facts with no event")
 
-On a normal mission, then the tutorial. Heard 2026-11-05 (controller, in-game loads): a concealed load
-speaks one line with no operation name ("SHADOW", Campaign 7, whose list draws no heading row);
-ALIEN ACTIVITY once per enemy turn; Ctrl+X reads a failed timer row as "..., failed". Found: a load with
-no heading row and no concealment (Supply Raid, haven defence) speaks NO line; decide whether that is
-right (nothing drawn to report) or the line should still mark the start.
-1. Orientation: one line after the dropship intro (`OPERATION: <name>. SQUAD CONCEALED`), led by the
-   objective heading; loaded save (main menu AND in-game load): one line, no operation name,
-   `bBriefed` true afterwards, no recital of a completed objective.
-2. Concealment entered: squad once, individual `<name>: Concealed.` once; no repeat at a concealed start.
-3. Reinforcement countdown: "REINFORCEMENTS INCOMING, in 3 turns." at 3, 2, 1, nothing on landing.
-4. Objective ticks: `<label>, completed.` once; a failed timer row says failed; no recital on load.
-5. Turn banners: ALIEN ACTIVITY once per turn; THE LOST; CHOSEN ACTION. If the Lost say nothing,
-   read `LastTurnBanner` on the CDO.
-6. Enemy overwatch on markers ring and Targets stop; confirm against a screenshot that the flag
-   draws it for an enemy.
-7. Tutorial: no duplicate orientation, alien banner via the replay branch, objective ticks.
+Heard 2026-11-05 and 2026-11-06 (controller, in-game loads and a played Gatecrasher, Campaign 11): a concealed
+load speaks one line with no operation name ("Squad concealed"); "Squad concealment broken" once at the shot;
+ALIEN ACTIVITY once per enemy turn (five turns, "Alien activity"); "Neutralize all enemy targets, completed"
+once; enemy overwatch on the Enemies ring ("Overwatch, 2 tiles west"); Ctrl+X reads a failed timer row as
+"..., failed". Found: a load with no heading row and no concealment (Supply Raid, haven defence) speaks NO
+line; decide whether that is right (nothing drawn to report) or the line should still mark the start.
+Still unheard:
+1. Orientation after the dropship intro (`OPERATION: <name>. SQUAD CONCEALED`) on a fresh start.
+2. Reinforcement countdown: "REINFORCEMENTS INCOMING, in 3 turns." at 3, 2, 1, nothing on landing.
+3. Turn banners THE LOST and CHOSEN ACTION. If the Lost say nothing, read `LastTurnBanner` on the CDO.
+4. Tutorial: no duplicate orientation, alien banner via the replay branch, objective ticks.
 
 ### NS-011 Pod reveal and reinforcement drop edge cases
 `fixed-unverified` · `P2` · `X2AccessTacticalEvents.OnScamperBegin`, `OnSpawnReinforcementsComplete`, `BuildRevealLine`, `BuildReinforcementLine`
 
-The plain reveal has been heard. Still owed: a troop transport drop speaks "Reinforcements by troop
+The plain reveal has been heard (2026-11-06 sweep: two pods in a row, "Enemy sighted: 2 Advent Trooper." then "Enemy sighted: Advent Officer, 2
+Advent Trooper.", each before the cinematic ended; the count does not pluralise the noun, NS-116). Still owed: a troop transport drop speaks "Reinforcements by troop
 transport: ..." and then NO "Enemy sighted" for the same units (`NarratedSpawnUnits` on the CDO); a
 Lost swarm says nothing at spawn and "Enemy sighted: 8 Lost." at the reveal; the tutorial's first
 reveal speaks through the replay branch (else check `RevealAIEvent`); a first-of-type reveal adds
@@ -340,9 +318,9 @@ reveal speaks through the replay branch (else check `RevealAIEvent`); a first-of
 1. Move preview through fire, poison, acid; an immune unit keeps the clause silent. Unverified:
    `IsImmuneToWorldHazard` takes the effect class name; whether the game pins smoke; killzone and
    laser-scope markers are unclaimed (see NS-026).
-2. Sightings while concealed were heard 2026-11-05 ("ADVENT Trooper in view, 13 tiles south.").
-   Still owed: a patrol crossing (moved, out of view), no
-   line interleaved with a reveal. Three-line cap and "N more enemies moved in view" on a big turn.
+2. Sightings while concealed were heard 2026-11-05 ("ADVENT Trooper in view, 13 tiles south."). Heard
+   2026-11-06 (sweep): "Advent Trooper moved, 23 tiles west." per mover and "3 more enemies moved in view"
+   on a big turn. Still owed: a patrol crossing (moved, out of view), no line interleaved with a reveal.
 3. Hypothesis: in a tutorial replay `EnemyVisibleAtFrame` may return false for lack of a cached
    visibility record, keeping tutorial sightings silent. Run the tutorial to find out.
 
@@ -464,8 +442,11 @@ within a tile of damage in a frame that lists destroyed actors (world data is no
 counts were different questions (squad brief: every hostile the squad sees; readout: what this soldier sees, the strip),
 so each now says which: "3 enemies in squad view" and "2 enemies in sight of this soldier".
 Heard 2026-11-06 (round 22, pad, Campaign 11 Turn 2): the enemy-count wording. Selecting a soldier says "2 enemies in
-sight of this soldier"; I and LT+LB say "5 enemies in squad view. Ready: ...". STILL UNHEARD: the cover line (the
-enemies were 16-17 tiles away, concealed squad; Plasma Grenades exist on Márquez in Campaign 3 Mission 37's squad).
+sight of this soldier"; I and LT+LB say "5 enemies in squad view. Ready: ...". STILL UNHEARD after OUR grenade: the cover line (2026-11-06 sweep: a Frag Grenade killed a trooper on low cover with no
+line). FAILURE heard instead, three times, after ENEMY shots at our soldiers: "Advent Officer: Fire Weapon at Rookie
+Hugo Torres, Miss." then "Cover destroyed near Advent Trooper." and "Advent Trooper: Fire Weapon at Rookie Bernhard
+Schulz, Miss." preceded by the same line: the named unit is a trooper, not the soldier whose cover a miss chewed
+(or the cover really was the trooper's and the line is right but misleading); find which.
 Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
 is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
 DestroyedActors is filled in the saved frame (replay).
@@ -564,14 +545,18 @@ accepted goes straight to "Main menu" with no pause row; concealed tile cursor s
 - Mouse mode: Escape closing the pause menu re-reads the selected soldier.
 - Unconcealed units still say "Seen by".
 - Level connectors and Exits list the same ladders and ramps on purpose (`surfaces/tactical.md`,
-  world.exits); say if the second stop is still not worth its presses.
+  world.exits); say if the second stop is still not worth its presses. Heard 2026-11-06 (sweep, Campaign 11
+  Gatecrasher): the two stops read the SAME nine ladders ("Ladder, 9 tiles north-west, Dash, 1 of 9" on both) and
+  no door appeared in Exits, so on this map the second stop is nine redundant presses; the user decides.
 
 ### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
 `fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
 
 Heard 2026-11-06 (round 18, Campaign 11 Turn 2 autosave): pad grenade first A "Free aim: Throw Frag
 Grenade, 4 of 4, 1 charge. Free aim, no target. A to aim"; dash spot "2 in sight"; two enemy turns, each
-ending "Your Turn", "3 enemies in view", then exactly ONE soldier line (no double). Built, still unheard:
+ending "Your Turn", "3 enemies in view", then exactly ONE soldier line (no double). Heard 2026-11-06 (sweep): five more turns each ending "Your Turn", the brief, ONE soldier line; "Promotion Earned. Rookie Hugo
+Torres. Unlocked Rank: Squaddie" joins as sentences; the target preview on the Plant X4 button reads "Plant X4, 3 of 5,
+objective. Objective: Plant X4". Built, still unheard:
 - Banner toasts (Supply Crates, Promotion Earned, Skill Event) join title, soldier and body as
   sentences (`PollEventNotices`, `AppendPart`): "Supply Crates. ADVENT forces recovered a supply crate."
   (the run's toasts were "Alien activity" and kill lines only).
@@ -581,9 +566,32 @@ ending "Your Turn", "3 enemies in view", then exactly ONE soldier line (no doubl
 - Target preview on an objective target the game gives no name (Destroy Alien Relay) says the mission's
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
-- Turn start: every XCom `PlayerTurnBegun` now owes the selected soldier's line (`OweSelectionLine`),
-  including the paths where no brief is armed. The missing line was NOT reproduced offline (the logs
-  on disk hold no such turn); if "Your Turn" still arrives bare, the log around it is the next lead (two turns heard clean in round 18).
+
+### NS-115 Acronyms are sentence-cased too: "Kia"
+`open` · `P3` · `src/speech_normalise.cpp`, `docs/localization.md`
+
+Heard 2026-11-06 (tactical sweep, controller, English): "Kia. Mikhail Chepurnov was killed!" and the after-action row "Kia,
+Rookie, Chepurnov, Missions, 1, Kills, 0". The normaliser that sentence-cases all-caps words (NS-102, NS-112) also turns the
+game's KIA into a word a reader pronounces "kee-ah". Decide a keep-list entry (KIA stays, or speaks as letters) beside ADVENT-style
+words that do become sentence case; grep the ring for other short all-caps tokens first.
+
+### NS-116 Plural of a counted enemy name, and small mission-end lines
+`open` · `P3` · `X2AccessTacticalEvents.BuildRevealLine`, `X2AccessAfterActionReader`
+
+Heard 2026-11-06 (tactical sweep): "Enemy sighted: 2 Advent Trooper." and "Enemy sighted: Advent Officer, 2 Advent Trooper." The
+count does not pluralise the noun (the game's template name has one form); say "2 Advent Troopers" or drop the digit for "Advent
+Trooper, Advent Trooper". Also: the mission-end line "Rookie Hugo Torres. 3 of 6 health. No actions left" speaks over the
+dropship hand-off for no reason a player asked for, and after a promotion screen B returns to the first soldier on the after-action
+report, not the one just promoted (NS-095 covers the Avenger).
+
+### NS-117 No log line proves an earcon fired
+`open` · `process` · `X2AccessCoverCues`, `X2AccessSoundGlossary`, `X2AccessTileReader` (sight tones), `X2AccessWallTones`
+
+The 2026-11-06 sweep could not produce evidence for NS-094 and NS-100: `PlaySoundEvent` is called with no log line on success
+(only "skipped - no sound manager" on failure), the glossary's `PlayEntry` returns "1" silently, and `Launch.log` has no sound
+line. A verifier without ears learns only that a cue key resolves. Add one dev-build `log` per cue played (key, pan, flanked flag),
+or a counter on the CDO readable through `/props?cdo=`, so a run can show that the knock sequence and the flanked tone fired once
+per line and never for an unflanked one.
 
 ## Strategy and Geoscape
 
@@ -1046,9 +1054,9 @@ Built and heard: issue 1 of the audit (squad select X, Y, LT, RT; round 21).
 ### NS-058 Context help on question mark
 `fixed-unverified` · `P2` · `help_pages.cpp` (`input-map.md`, context help)
 
-Pad help is verified. Heard 2026-11-06 (controller mode, keyboard `?`): the Avenger page in pad words (a second `?` repeats the one page), the Geoscape
-"Globe." page (pad words, tail "Press left trigger plus Back again for more."), the menu page. Keyboard: walk every context (text entry, hacking, free aim, targeting, HUD
-layer, world, tutorial, Geoscape, Avenger grid, menus, an unread screen saying "No navigation help
+Pad help is verified. Heard 2026-11-06 (sweep, controller mode, keyboard `?`): the tactical world, HUD layer, targeting ("Targeting. L B and R B
+change target. A fires and B cancels...") and free aim ("Free aim. The left stick aims ...") pages, each in pad words. Heard 2026-11-06 (controller mode, keyboard `?`): the Avenger page in pad words (a second `?` repeats the one page), the Geoscape
+"Globe." page (pad words, tail "Press left trigger plus Back again for more."), the menu page. Keyboard: walk every context (text entry, hacking, tutorial, Geoscape, Avenger grid, menus, an unread screen saying "No navigation help
 available.") and press `?`; paging within 8 s and the "Press question mark for more." tail on the
 first page only; every key a page names works (unproven: E/Q and F1-F8 while targeting, Ctrl+X on the
 HUD layer and tutorial, E/Q dead in the tutorial, Escape/Enter in free aim, the Geoscape's R, Tab,
@@ -1081,17 +1089,15 @@ unchecked: the screen has no button, only the pad's return closes it.
 ### NS-094 Audio tone glossary
 `fixed-unverified` · `P2` · `help_pages.cpp`, `X2AccessSoundGlossary`, `X2AccessWallTones.Preview`, `X2AccessVocab`
 
-Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary".
-Pressing the help key again (`?`, LT + Back) steps 13 entries (sight gained / lost, six cover knocks,
-four wall tones, flanked), each speaking its name and meaning; Enter (pad A) plays the entry just
-named; past the last entry help restarts at page one. Heard 2026-11-06 (round 18, pad, Campaign 11 Turn 2): LT+Back
-reaches "Sound glossary. Press left trigger plus Back again...", steps "Sight gained ...", "Sight lost ...", the
-cover knocks and "North wall tone ..."; A is claimed as Backspace and calls `PlayEntry` (log: "resolved function
-PlayEntry", no "Unavailable" spoken); DDown closes it and A in the world then answers normally ("Already
-here"). Not exercised: keyboard `?`, the tones by ear, the flanked entry. Verify on a Gatecrasher mission: each entry
-sounds its own tone (wall tones hold about 1.2 s then fade, one voice only); the page is absent from
-menu, Geoscape and Avenger help; pad A plays in the world (Backspace) and HUD layers; the glossary
-ends after 8 s idle, a context change or any other keyboard key (Enter then reaches the game again). Rule: every new earcon adds its entry.
+Built: the help's last page in the tactical world, HUD layer and tutorial is "Sound glossary". Pressing the
+help key again steps 13 entries, each naming and describing its tone; Enter (pad A) plays the entry just named.
+Heard 2026-11-06 (round 18 and the tactical sweep, pad, Campaign 11): LT+Back reaches "Sound glossary", steps
+all 13 in order ending "Flanked. A harsh two-note buzz that falls in pitch ...", A is silent on each (the
+"Unavailable" word never spoke), and `/call` of `PlayEntry` 0 to 12 left `NativeResult` "1" for every entry
+including 12, so every cue resolves. NOT provable from the harness: that a tone sounds (no log line, NS-117);
+the user's ears are the evidence. Still unheard: keyboard `?` reaching the glossary, wall tones holding about
+1.2 s then fading, the page absent from menu, Geoscape and Avenger help, the glossary ending after 8 s idle.
+Rule: every new earcon adds its entry.
 
 ### NS-062 Camera bindings and the GOG tutorial
 `open` · `P3` · `mods/X2AccessCompanion/Config/XComInput.ini` (`input-map.md`, "Tutorial-completion crash")
@@ -1171,7 +1177,9 @@ result, WSAGetLastError, bytes so far`. In the next live session that sees a res
 (10038) on our send with no `closed socket` line before it (someone else closed the handle), a `socket N
 was already released before our close` warning, an accept of a handle value the previous request already
 closed (reuse), versus WSAECONNRESET (10054) / WSAECONNABORTED (10053) on a handle we still owned (the peer
-or the stack). Still next: Frida-hook `ws2_32!closesocket` logging caller module and handle.
+or the stack). Heard 2026-11-06 (tactical sweep, about 800 requests over 70 minutes): 411 `closed socket` lines in the retained log
+window, every one `closesocket 0, error 0`, no `send failed` or `recv` line, no curl failure: the reset did not
+reproduce, so the theory stands untested. Still next: Frida-hook `ws2_32!closesocket` logging caller module and handle.
 
 ### NS-070 SDK dump under the Highlander beta
 `open` · `process` · `just sdk-generate` / `sdk-adopt`, `sdk_layout_checks.cpp` (`build.md`, dependencies)

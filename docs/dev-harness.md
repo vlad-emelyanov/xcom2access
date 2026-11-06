@@ -234,6 +234,9 @@ Traps met driving a campaign through `xctl` (2026-11-04):
   `.git` pointer breaks `git status` in the worktree) and copy `mods/BuildCache/*ModShaderCache.upk` with a
   fresh timestamp; without the cache the build runs the shader precompile (an SDK `XComGame.exe`) which sat
   at 1 s of CPU for 20 minutes. Kill that process, copy the cache, rerun.
+- A silent pad A in the sound glossary means the cue resolved (a failure speaks the Unavailable word); prove every entry with `/call?fn=PlayEntry&cdo=X2AccessSoundGlossary&arg=N` then `/props?cdo=X2AccessSoundGlossary&filter=NativeResult` (`1`). Nothing logs a cue actually sounding (NS-117), so an earcon is the user's ears.
+- A load that rewrites autosaves retired Campaign 11's Turn 2 to 4 saves (Turns 5 to 7 remain): a sweep that needs a fixed turn must make a NAMED save first, in game, never overwrite one.
+- After action on the pad: the soldier cards are reached with LB or RB onto the first card, then D-pad Right; D-pad Right from the Objectives stop is silent, which reads as a dead screen.
 - A first A on an Avenger room can land on the room's shortcut bar if sent inside a few seconds of the
   arrival ("Room shortcuts, BRIDGE"), and a second A there flies the Avenger. Wait for the room's first row
   ("View Photos") before pressing A.
