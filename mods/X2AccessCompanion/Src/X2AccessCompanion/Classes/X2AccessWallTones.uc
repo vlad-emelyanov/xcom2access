@@ -56,6 +56,8 @@ var config float RangeTiles;
 var config float GlideSeconds;
 // When moving: how long after a landing the bed stays up before gliding to silence.
 var config float HoldSeconds;
+// The glossary preview of one wall tone: how long it holds before gliding out.
+var config float PreviewSeconds;
 
 var AudioComponent Voices[4];
 var bool bBuilt;
@@ -118,6 +120,35 @@ function OnCursorTile(XComWorldData WorldData, TTile Tile)
 		SetTimer(HoldSeconds, false, nameof(OnHoldExpired));
 	else
 		ClearTimer(nameof(OnHoldExpired));
+}
+
+// The sound glossary's one-shot (X2AccessSoundGlossary): raise ONE voice for PreviewSeconds, then
+// let the hold timer glide it back to idle. Returns 1 when the voice was raised, 0 when it could
+// not be built. Independent of Mode, so the glossary works with the bed switched off. The voice
+// is never stopped, only steered, like every other change here.
+static function int Preview(int Cardinal)
+{
+	local X2AccessWallTones Tones;
+
+	Tones = Get(true);
+	if (Tones == none)
+		return 0;
+	return Tones.PreviewVoice(Cardinal);
+}
+
+function int PreviewVoice(int Dir)
+{
+	if (Dir < 0 || Dir > 3)
+		return 0;
+	if (!bBuilt && !Build())
+		return 0;
+	if (Voices[Dir] == none)
+		return 0;
+	Silence();
+	Revive(Dir);
+	Voices[Dir].AdjustVolume(0.05, FMax(Volume, 0.1));
+	SetTimer(PreviewSeconds, false, nameof(OnHoldExpired));
+	return 1;
 }
 
 // Glide every voice to the idle level and drop any pending hold. The voices keep looping,
@@ -278,6 +309,7 @@ defaultproperties
 	RangeTiles=4.0
 	GlideSeconds=0.5
 	HoldSeconds=1.0
+	PreviewSeconds=1.2
 
 	bHidden=true
 	bCollideActors=false

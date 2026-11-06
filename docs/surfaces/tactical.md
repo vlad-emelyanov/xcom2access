@@ -205,6 +205,14 @@ focus.
   scale); and `Play()` on a stopped component resets its clock without touching the adjust
   state, which is why `Revive` can restart a voice the device stopped anyway (the 16×-duration
   cutoff, a flush) and glide on from where it last landed.
+- ⛔ **Every earcon has an entry in the sound glossary, added in the SAME change as the tone (NS-094).**
+  The glossary is the help's last page (`HelpSounds` / `HelpPadSounds`, then `HelpSnd*` words in
+  `X2AccessVocab`, INT and RUS): the help key steps the entries, Enter (pad A) plays one through
+  `X2AccessSoundGlossary.PlayEntry` on the game thread. A new tone adds a `HelpSnd*` word, a
+  `kSoundEntries` row in `help_pages.cpp` and an `ENTRY_*` case in `X2AccessSoundGlossary.uc` (the
+  two orders must match). Looping cues never go through `PlaySoundEvent`; the wall tones preview
+  through `X2AccessWallTones.Preview`. A cue the current sound manager does not hold answers
+  "Unavailable".
 - **Inside / outside is the game's floor-volume rule, asked synchronously
   (`X2AccessTileReader.DescribeIndoor`).** `XComPawnIndoorOutdoorInfo` defines inside as
   "in an `XComFloorVolume`" — a building volume alone is outside, a nested

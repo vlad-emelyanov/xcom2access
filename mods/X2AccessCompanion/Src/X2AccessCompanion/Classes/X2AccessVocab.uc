@@ -870,6 +870,22 @@ var localized string NoDashSpotFor;
 // for it anywhere but inside the objective SENTENCE, and a mod loc file under the map package's own
 // name does not override the key (tried 2026-09-17, heard unchanged), so the word is ours.
 var localized string ChosenADGeneratorName;
+// The sound glossary (NS-094): the help page that opens it, then one entry per tone.
+var localized string HelpSounds;
+var localized string HelpPadSounds;
+var localized string HelpSndSightGained;
+var localized string HelpSndSightLost;
+var localized string HelpSndHighWest;
+var localized string HelpSndHighMid;
+var localized string HelpSndHighEast;
+var localized string HelpSndLowWest;
+var localized string HelpSndLowMid;
+var localized string HelpSndLowEast;
+var localized string HelpSndWallNorth;
+var localized string HelpSndWallSouth;
+var localized string HelpSndWallEast;
+var localized string HelpSndWallWest;
+var localized string HelpSndFlanked;
 
 // ---------------------------------------------------------------------------
 // Expansion

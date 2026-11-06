@@ -3,10 +3,12 @@
 #include "free_aim.h"
 #include "geo_scanner.h"
 #include "hacking_screen.h"
+#include "input_arbiter.h"
 #include "keyboard_gate.h"
 #include "log.h"
 #include "menu_navigator.h"
 #include "narrator.h"
+#include "script_call.h"
 #include "tactical_hud.h"
 #include "text_input.h"
 #include "tile_reader.h"
@@ -18,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 
 namespace HelpPages {
@@ -64,16 +67,16 @@ const Vocab::Word kMultilineText[] = {Vocab::HelpText1};
 const Vocab::Word kHacking[] = {Vocab::HelpHack1};
 const Vocab::Word kFreeAim[] = {Vocab::HelpFree1, Vocab::HelpFree2};
 const Vocab::Word kTargeting[] = {Vocab::HelpTarget1};
-const Vocab::Word kTacticalHud[] = {Vocab::HelpHud1, Vocab::HelpHud2};
+const Vocab::Word kTacticalHud[] = {Vocab::HelpHud1, Vocab::HelpHud2, Vocab::HelpSounds};
 const Vocab::Word kTacticalWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Vocab::HelpWorld3,
-    Vocab::HelpWorld4, Vocab::HelpWorld5, Vocab::HelpWorld6};
+    Vocab::HelpWorld4, Vocab::HelpWorld5, Vocab::HelpWorld6, Vocab::HelpSounds};
 // The tutorial differs in one page only: I re-reads the tutorial message there, and the squad
 // brief and the soldier switch are not live.
 const Vocab::Word kTutorialWorld[] = {Vocab::HelpWorld1, Vocab::HelpWorld2, Vocab::HelpWorld3,
-    Vocab::HelpTutorial4, Vocab::HelpWorld5, Vocab::HelpWorld6};
-const Vocab::Word kGeoscape[] = {Vocab::HelpGeo1, Vocab::HelpGeo2};
+    Vocab::HelpTutorial4, Vocab::HelpWorld5, Vocab::HelpWorld6, Vocab::HelpSounds};
+const Vocab::Word kGeoscape[] = {Vocab::HelpGeo1, Vocab::HelpGeo2, Vocab::HelpSounds};
 const Vocab::Word kAvengerGrid[] = {Vocab::HelpAvenger1};
-const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2};
+const Vocab::Word kMenu[] = {Vocab::HelpMenu1, Vocab::HelpMenu2, Vocab::HelpSounds};
 // Unread has no page of its own: it speaks Vocab::NavHelpUnavailable directly.
 
 // Controller mode: the same pages, worded in pad inputs (docs/input-map.md, the controller table).
@@ -81,15 +84,17 @@ const Vocab::Word kPadMultilineText[] = {Vocab::HelpPadText1};
 const Vocab::Word kPadHacking[] = {Vocab::HelpPadHack1};
 const Vocab::Word kPadFreeAim[] = {Vocab::HelpPadFree1, Vocab::HelpPadFree2};
 const Vocab::Word kPadTargeting[] = {Vocab::HelpPadTarget1};
-const Vocab::Word kPadTacticalHud[] = {Vocab::HelpPadHud1, Vocab::HelpPadHud2};
+const Vocab::Word kPadTacticalHud[] = {Vocab::HelpPadHud1, Vocab::HelpPadHud2,
+    Vocab::HelpPadSounds};
 const Vocab::Word kPadTacticalWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
-    Vocab::HelpPadWorld3, Vocab::HelpPadWorld4, Vocab::HelpPadWorld5, Vocab::HelpPadWorld6};
+    Vocab::HelpPadWorld3, Vocab::HelpPadWorld4, Vocab::HelpPadWorld5, Vocab::HelpPadWorld6,
+    Vocab::HelpPadSounds};
 const Vocab::Word kPadTutorialWorld[] = {Vocab::HelpPadWorld1, Vocab::HelpPadWorld2,
     Vocab::HelpPadWorld3, Vocab::HelpPadTutorial4, Vocab::HelpPadWorld5,
-    Vocab::HelpPadWorld6};
-const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2};
+    Vocab::HelpPadWorld6, Vocab::HelpPadSounds};
+const Vocab::Word kPadGeoscape[] = {Vocab::HelpPadGeo1, Vocab::HelpPadGeo2, Vocab::HelpPadSounds};
 const Vocab::Word kPadAvengerGrid[] = {Vocab::HelpPadAvenger1};
-const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2};
+const Vocab::Word kPadMenu[] = {Vocab::HelpPadMenu1, Vocab::HelpPadMenu2, Vocab::HelpPadSounds};
 
 const Pages kContexts[] = {
     PAGES(kMultilineText, kPadMultilineText), PAGES(kHacking, kPadHacking),
@@ -130,29 +135,148 @@ Context ComputeContext()
     return Context::Unread;
 }
 
+// ---- the sound glossary (NS-094) ----
+//
+// The last page of the contexts that offer it is the "Sounds" page. Pressing the help key again
+// ON that page opens the glossary: each further press steps one entry (name and meaning), A / Enter
+// plays the entry just named, and after the last entry the help starts again at page one. The
+// glossary lives as long as the repeat window and ends with a context change.
+//
+// The order MUST match the ENTRY_* constants of X2AccessSoundGlossary.uc.
+const Vocab::Word kSoundEntries[] = {Vocab::HelpSndSightGained, Vocab::HelpSndSightLost,
+    Vocab::HelpSndHighWest, Vocab::HelpSndHighMid, Vocab::HelpSndHighEast, Vocab::HelpSndLowWest,
+    Vocab::HelpSndLowMid, Vocab::HelpSndLowEast, Vocab::HelpSndWallNorth, Vocab::HelpSndWallSouth,
+    Vocab::HelpSndWallEast, Vocab::HelpSndWallWest, Vocab::HelpSndFlanked};
+constexpr size_t kSoundEntryCount = sizeof(kSoundEntries) / sizeof(kSoundEntries[0]);
+
+constexpr const char* kGlossaryClass = "X2AccessSoundGlossary";
+
+// Game-thread state; the claims below only READ it from the window procedure.
+Context sContext = Context::Unread;
+size_t sPage = 0;
+uint64_t sLastMs = 0;
+bool sHave = false;
+bool sGlossary = false;
+size_t sEntry = 0;
+
+// The contexts whose last page is the Sounds page. Not the hacking overlay, text entry, targeting
+// or free aim, where Enter and A already mean something the glossary must not take, and not the
+// Avenger grid, where the pad's A is not ours to claim.
+bool OffersGlossary(Context context)
+{
+    switch (context) {
+    case Context::TacticalHud:
+    case Context::TacticalWorld:
+    case Context::TutorialWorld:
+    case Context::Geoscape:
+    case Context::Menu:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The claims' gate: a pure read of the state above and the same flags the context is built from.
+// Evaluated in the window procedure, so it records nothing and calls nothing.
+bool GlossaryOpen()
+{
+    return sGlossary && sHave && GetTickCount64() - sLastMs <= kRepeatWindowMs &&
+           ComputeContext() == sContext;
+}
+
+// The pad's A is Backspace in the tactical world layer (docs/input-map.md); everywhere else a
+// glossary context has it as Enter.
+bool GlossaryOpenInWorld()
+{
+    return KeyboardGate::ControllerMode() && GlossaryOpen() &&
+           (sContext == Context::TacticalWorld || sContext == Context::TutorialWorld);
+}
+
+// Play the entry just named, from the game tick. A tone that cannot be played here (no tactical
+// sound manager, cue not registered, companion missing) is said as the vocabulary word, never
+// silence. The sound itself is the feedback on success.
+void PlayEntry()
+{
+    sLastMs = GetTickCount64(); // playing keeps the glossary open
+
+    struct {
+        int32_t entry;
+    } params{static_cast<int32_t>(sEntry)};
+    std::string result;
+    if (GameUI::FindCompanionCDO(kGlossaryClass) &&
+        GameUI::CallCompanion(kGlossaryClass, "PlayEntry", &params, &result) && result == "1")
+        return;
+    const std::string word(Vocab::Unavailable);
+    if (!word.empty())
+        Narrator::Say(Narrator::Channel::Aid, word);
+}
+
+std::function<void(const InputArbiter::KeyEvent&)> OnPlayPress()
+{
+    return [](const InputArbiter::KeyEvent& e) {
+        if (e.down && !e.repeat && GlossaryOpen())
+            PlayEntry();
+    };
+}
+
 } // namespace
+
+void Init()
+{
+    // First in the registry (Input::Init runs before every surface), so while the glossary is open
+    // these win over the menu's and the HUD's Enter and the tile cursor's Backspace.
+    InputArbiter::RegisterClaim({VK_RETURN, InputArbiter::ModNone, [] { return GlossaryOpen(); },
+        OnPlayPress(), "sound glossary: play the entry (Enter, pad A)"});
+    InputArbiter::RegisterClaim({VK_BACK, InputArbiter::ModNone,
+        [] { return GlossaryOpenInWorld(); }, OnPlayPress(),
+        "sound glossary: play the entry (pad A in the tactical world)"});
+}
 
 void Speak()
 {
-    static Context sContext = Context::Unread;
-    static size_t sPage = 0;
-    static uint64_t sLastMs = 0;
-    static bool sHave = false;
-
     const Context context = ComputeContext();
     const uint64_t now = GetTickCount64();
 
     if (context == Context::Unread) {
         sHave = false;
+        sGlossary = false;
         Narrator::Say(Narrator::Channel::Aid, std::string(Vocab::NavHelpUnavailable));
         return;
     }
 
     const Pages& pages = kContexts[static_cast<size_t>(context)];
-    if (sHave && context == sContext && now - sLastMs <= kRepeatWindowMs)
-        sPage = (sPage + 1) % pages.count;
-    else
+    const bool repeat = sHave && context == sContext && now - sLastMs <= kRepeatWindowMs;
+    if (!repeat)
+        sGlossary = false;
+    if (repeat && sGlossary) {
+        // Stepping the glossary: the next entry, or past the last one back to page one.
+        if (++sEntry < kSoundEntryCount) {
+            sLastMs = now;
+            const std::string entry = kSoundEntries[sEntry];
+            if (entry.empty())
+                LOG_WARN("HelpPages: sound entry %zu has no text", sEntry);
+            else
+                Narrator::Say(Narrator::Channel::Aid, entry);
+            return;
+        }
+        sGlossary = false;
         sPage = 0;
+    } else if (repeat && OffersGlossary(context) && sPage + 1 == pages.count) {
+        // The Sounds page was just spoken: this press opens the glossary at its first entry.
+        sGlossary = true;
+        sEntry = 0;
+        sLastMs = now;
+        const std::string entry = kSoundEntries[0];
+        if (entry.empty())
+            LOG_WARN("HelpPages: sound entry 0 has no text");
+        else
+            Narrator::Say(Narrator::Channel::Aid, entry);
+        return;
+    } else if (repeat) {
+        sPage = (sPage + 1) % pages.count;
+    } else {
+        sPage = 0;
+    }
     sContext = context;
     sLastMs = now;
     sHave = true;

@@ -1106,6 +1106,25 @@ inline constexpr Word TutorialNoMessage{"TutorialNoMessage"};
 // pressed key — never from the poll, which must not talk about its own failures.
 inline constexpr Word TutorialReaderUnavailable{"TutorialReaderUnavailable"};
 
+// The sound glossary (NS-094): the help page that opens it, one entry per tone, and the word
+// for a tone that cannot be played here (Unavailable already exists in the loc files).
+inline constexpr Word HelpSounds{"HelpSounds"};
+inline constexpr Word HelpPadSounds{"HelpPadSounds"};
+inline constexpr Word HelpSndSightGained{"HelpSndSightGained"};
+inline constexpr Word HelpSndSightLost{"HelpSndSightLost"};
+inline constexpr Word HelpSndHighWest{"HelpSndHighWest"};
+inline constexpr Word HelpSndHighMid{"HelpSndHighMid"};
+inline constexpr Word HelpSndHighEast{"HelpSndHighEast"};
+inline constexpr Word HelpSndLowWest{"HelpSndLowWest"};
+inline constexpr Word HelpSndLowMid{"HelpSndLowMid"};
+inline constexpr Word HelpSndLowEast{"HelpSndLowEast"};
+inline constexpr Word HelpSndWallNorth{"HelpSndWallNorth"};
+inline constexpr Word HelpSndWallSouth{"HelpSndWallSouth"};
+inline constexpr Word HelpSndWallEast{"HelpSndWallEast"};
+inline constexpr Word HelpSndWallWest{"HelpSndWallWest"};
+inline constexpr Word HelpSndFlanked{"HelpSndFlanked"};
+inline constexpr Word Unavailable{"Unavailable"};
+
 // "<Surface> unavailable." — what a surface says when `FindCompanionCDO` misses, i.e. when the
 // companion `.u` did not load. That is this project's single most common deployment failure (see
 // the memory note on XCOM 2 rewriting ModRootDirs and ActiveMods), so this one sentence is the
