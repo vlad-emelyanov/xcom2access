@@ -55,6 +55,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
+| [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -63,8 +64,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
-| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | open | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
-| [NS-115](#ns-115-acronyms-are-sentence-cased-too-kia) | open | P3 | Acronyms are sentence-cased too: "Kia" |
+| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
+| [NS-115](#ns-115-acronyms-are-sentence-cased-too-kia) | fixed-unverified | P3 | Acronyms are sentence-cased too: "Kia" |
 | [NS-116](#ns-116-plural-of-a-counted-enemy-name-and-small-mission-end-lines) | open | P3 | Plural of a counted enemy name, and small mission-end lines |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
@@ -568,12 +569,16 @@ objective. Objective: Plant X4". Built, still unheard:
   clause is dropped.
 
 ### NS-115 Acronyms are sentence-cased too: "Kia"
-`open` · `P3` · `src/speech_normalise.cpp`, `docs/localization.md`
+`fixed-unverified` · `P3` · `src/speech_normalise.cpp`, `docs/localization.md`
 
 Heard 2026-11-06 (tactical sweep, controller, English): "Kia. Mikhail Chepurnov was killed!" and the after-action row "Kia,
 Rookie, Chepurnov, Missions, 1, Kills, 0". The normaliser that sentence-cases all-caps words (NS-102, NS-112) also turns the
 game's KIA into a word a reader pronounces "kee-ah". Decide a keep-list entry (KIA stays, or speaks as letters) beside ADVENT-style
 words that do become sentence case; grep the ring for other short all-caps tokens first.
+
+Round 25 (offline, unrun): `KIA MIA VIP MEC DTS` join the English keep-list (the game prints KIA, VIP RECOVERED/KILLED, NEW MEC
+AVAILABLE in caps in `XComGame.int`). The Russian game prints no caps status acronyms (VIP is the word "ВИП"), so `.rus` is
+unchanged. Verify: the after-action row and the KIA line say "KIA", a VIP result says "VIP recovered".
 
 ### NS-116 Plural of a counted enemy name, and small mission-end lines
 `open` · `P3` · `X2AccessTacticalEvents.BuildRevealLine`, `X2AccessAfterActionReader`
@@ -583,6 +588,13 @@ count does not pluralise the noun (the game's template name has one form); say "
 Trooper, Advent Trooper". Also: the mission-end line "Rookie Hugo Torres. 3 of 6 health. No actions left" speaks over the
 dropship hand-off for no reason a player asked for, and after a promotion screen B returns to the first soldier on the after-action
 report, not the one just promoted (NS-095 covers the Avenger).
+
+After-action bullet, round 25: `fixed-unverified` (offline, unrun). Park and resume already run for every recipe; the likely
+miss was the parked key (`afteraction/card/N/promote`) not existing on the first re-render after the return (the game's
+`UpdateData` on regaining focus), and `KeyGraph::Reconcile`'s family fallback had no sibling step. It now tries a sibling under
+the same parent ("afteraction/card/2/bond") after the ancestors. If it still lands on card 0 the cause is the game's own
+`SelectFirstAvailable` read back as focus: check the log for "resumed parked focus on UIAfterAction at ...". Verify: open Promote
+on the third soldier, B, and hear that soldier. The plural and mission-end bullets stay open.
 
 ### NS-117 No log line proves an earcon fired
 `open` · `process` · `X2AccessCoverCues`, `X2AccessSoundGlossary`, `X2AccessTileReader` (sight tones), `X2AccessWallTones`
@@ -616,10 +628,9 @@ controller mode then mouse mode:
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
 in a card's loadout returns to the card left; a soldier picked into an EMPTY slot returns to that slot's card (round 22).
-Round 23 (pad, Save 27, GOps "Operation Blood Shield"): A on REMOVE of the second card lands on the NEIGHBOUR card's
-control, "Rookie, Giordano, 6 of 6 health, 100% will, 2 of 5, Soldier bonds, button", never the emptied slot; the slot
-then reads "Select soldier, 3 of 5" one stop on. STILL OPEN: decide whether Remove should land on the emptied slot.
-Mouse mode unheard.
+Round 24 (offline, unrun): A on REMOVE now suggests the pressed key, so the emptied slot's own card ("Select soldier")
+takes focus through the kernel's family fallback. Verify: Remove the second card, focus lands on "Select soldier" for that
+slot, not the neighbour. Mouse mode unheard.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -662,10 +673,11 @@ category needs mod-owned nouns and a parity decision on naming a covert action t
 ### NS-035 Dark Events board residual
 `fixed-unverified` · `P2` · dark events recipe, `X2AccessDarkEventReader` (`surfaces/strategy.md`, dark events board)
 
-Card reading on the pad is verified. FAILED 2026-11-06 (round 23, controller, Save 27): on the board with a hidden
-card, pad X said nothing and revealed nothing (log "Gamepad: X -> vk 0x08 (no claim)", the board does not act on
-Backspace) and pad Y logged "Y -> vk 0x20 (claimed)" and said nothing, with the board unchanged (the game's own Y is
-`FlipScreenMode`, `Show Active Dark Events`). Both are the Menu layer hiding X and Y from the game (NS-097). Heard in the
+Card reading on the pad is verified. Pad X and Y FAILED 2026-11-06 (round 23: silent, the Menu layer hides them from the
+game). Round 24 (offline, unrun): in controller mode every node's secondary (X) sends the real X through
+`OnUnrealCommand` (reveals the first affordable hidden card, lands on its open face, or speaks "cannot reveal, not enough
+resources" / "no hidden events to reveal") and its tooltip (Y) sends the real Y (flips; "no active dark events" when none).
+Verify both on a board with a hidden card, then Y back. Heard in the
 same run: the intro text rows, "New Alien Facility Construction, Imminent, (Estimated)", "Next Retaliation Strike, 4 Weeks,
 (Estimated)", A on a card's Reveal button focus. Heard 2026-11-05 (controller, Save 27): three cards spoken against
 three drawn (screenshot); the hidden card reads "Hidden Event, 20 Intel", never its name; A on that card's
@@ -734,7 +746,7 @@ Main paths heard; these branches are not. (Heard 2026-11-05 on the pad: after ac
 - Not reached 2026-11-06 (Save 27 has one GOps, no Shadow Chamber, no sitrep, no faction met, no second Chosen): GOps with
   2+ missions, Resistance Orders, the Chosen summary outcomes. `LT+L3` on the Geoscape tray opened the Chosen database
   after speaking the last tray row ("New Arctic, contact available ... 7 of 7"); the objectives readout (World) was not
-  reached.
+  reached. Fixed as NS-113 (the raw L3 leaked under LT); recheck the readout on the Geoscape.
 
 ### NS-038 Mission blade punts
 `fixed-unverified` · `P3` · `X2AccessMissionReader`, mission blade recipe (`AddIntelOptionsStop`), `game_ui_popup.cpp`
@@ -832,9 +844,24 @@ ALL CAPS labels and sentence-case them, which lowercases every proper noun after
 New mexico", "Avenger arrived at New mexico", "Resource cache: North america", "Scan site, Reaper HQ: New mexico", while
 the mission blade says "New Mexico" in the same run. Also "Uk English 1, button, Preview: X" in the voice picker (a locale
 name the game stores as "UK English"). A trailing abbreviation point also swallows the separator: "Eastern U.S. button,
-Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10" (AppendPhrase treats the period as a
-terminator; the GOps tray row reads "Guerrilla ops: New Mexico" correctly). Decide: keep the game's mixed-case region
-names (read them from the region state, not the label) and exempt "U.S." from the terminator set.
+Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10".
+
+Round 24 (offline, unrun): all-caps runs are now TITLE case ("New Mexico", "UK English" via the keep-list, "X-Com
+Headquarters"), and a dotted abbreviation of single capitals followed by a space and a lower-case word gets its
+separator back in the normaliser ("Eastern U.S., button"). `AppendPhrase` is unchanged. Not covered: "Western U.S. 8 of
+10" (a digit follows, not a lower-case word). Verify the Geoscape tray and flight lines and the voice picker by ear.
+
+### NS-113 LT chords leak their button on the Geoscape
+`fixed-unverified` · `P2` · `gamepad.cpp` (`BuildHideMasks`, `PublishSets`), `input-map.md` (the LT rule)
+
+Found 2026-11-06 (NS-037 sweep): LT + L3 on the Geoscape opened the Chosen database. Cause: LT + L3 was mapped only
+in World, so in Menu (the Geoscape's layer) no chord took L3 and the raw L3 passed, firing
+`UIStrategyMap.OnUnrealCommand`'s `FXS_BUTTON_L3`. Fix: LT + L3 is now Ctrl+X in Menu, Hud and World (the
+objectives claim is gated on a HUD list on the stack, which the Geoscape's UIAvengerHUD has), and in every layer that
+taps LT every button with no chord is hidden while LT is held (`ltSwallow`), the press taken until its release. Only
+LT + LB / RB in Targeting and FreeAim pass through. Verify (controller): on the Geoscape LT + L3 speaks the objectives
+and opens nothing; LT + B / R3 / Start there do nothing; bare L3 still opens the Chosen database; in a mission LT + A
+in targeting no longer confirms; LT + LB still cycles targets; releasing LT before L3 does not fire L3.
 
 ## Avenger and Armory
 
@@ -859,7 +886,7 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 Heard 2026-11-04 on the pad: "Photo 7 of 7, 1 of 6", the six nodes, A on NEXT wraps ("Photo 1 of 7"),
 DELETE raises "DELETE PHOTO?" with YES first and B cancels, B leaves. The recipe's mapping matches the
 game's hints (A open, X favorite, Y delete, LB previous, RB next). Still open:
-- Pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
+- (Fixed, unverified: LB / RB now send the game's own bumper codes and speak "Photo N of M", X favorites (speaks the game's FAVORITE word; the mark itself is Flash-only), Y raises the delete confirmation; the claims are in `menu_navigator.cpp`, `PhotoReviewPadBumper`.) Was: pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
   PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims. Round 23: LB / RB (Tab, claimed) and X (Backspace, "no claim") all said nothing on "Photo 7 of 7".
 - OPEN, FAVORITE and a confirmed delete (of the last photo especially); keyboard.
 ### NS-042 Staffing built facilities and the upgrade screen

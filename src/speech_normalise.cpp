@@ -264,41 +264,25 @@ std::vector<Span> FindWords(const U32& t)
     return words;
 }
 
-bool OnlySpaces(const U32& t, size_t from, size_t to)
-{
-    if (from >= to)
-        return false;
-    for (size_t k = from; k < to; ++k)
-        if (t[k] != ' ' && t[k] != '\t')
-            return false;
-    return true;
-}
-
 U32 FixCaps(const U32& text, bool capsEnabled, const std::vector<U32>& keep, const U32& xcom)
 {
     const std::vector<Span> words = FindWords(text);
     U32 out;
     out.reserve(text.size() + 8);
     size_t cursor = 0;
-    bool inRun = false;
-    size_t prevEnd = 0;
     for (const Span& w : words) {
         out.append(text, cursor, w.begin - cursor);
         cursor = w.end;
         const U32 word = text.substr(w.begin, w.end - w.begin);
-        const bool joinsRun = inRun && OnlySpaces(text, prevEnd, w.begin);
-        prevEnd = w.end;
         const bool member = capsEnabled && w.capsEligible;
         if (w.isXcom && !xcom.empty()) {
             out += xcom; // the replacement is written as the vocabulary has it
             for (size_t k = 4; k < word.size(); ++k)
                 out.push_back(Lower(word[k])); // the possessive tail: "'s"
-            inRun = member;
             continue;
         }
         if (!member) {
             out += word;
-            inRun = false;
             continue;
         }
         size_t stemLen = word.size();
@@ -310,8 +294,6 @@ U32 FixCaps(const U32& text, bool capsEnabled, const std::vector<U32>& keep, con
         }
         const bool kept
             = std::find(keep.begin(), keep.end(), word.substr(0, stemLen)) != keep.end();
-        const bool first = !joinsRun;
-        inRun = true;
         if (kept) {
             out += word.substr(0, stemLen);
             for (size_t k = stemLen; k < word.size(); ++k)
@@ -319,9 +301,41 @@ U32 FixCaps(const U32& text, bool capsEnabled, const std::vector<U32>& keep, con
             continue;
         }
         for (size_t k = 0; k < word.size(); ++k)
-            out.push_back((first && k == 0) ? word[k] : Lower(word[k]));
+            out.push_back(k == 0 ? word[k] : Lower(word[k])); // title case: every word
     }
     out.append(text, cursor, U32::npos);
+    return out;
+}
+
+// ---- a dotted abbreviation ("U.S.", "U.K.") followed by a lower-case word ----
+// AppendPhrase saw the abbreviation's final dot as a terminator and joined the next phrase with a
+// space only, so "Eastern U.S." + "button" reads as one run-on phrase. Put the separator back.
+
+U32 FixDottedAbbreviations(const U32& t)
+{
+    U32 out;
+    out.reserve(t.size() + 4);
+    const size_t n = t.size();
+    size_t i = 0;
+    while (i < n) {
+        const bool boundary = i == 0 || !IsWordChar(t[i - 1]);
+        if (boundary && IsUpper(t[i]) && i + 3 < n && t[i + 1] == '.') {
+            // two or more single capital letters, each followed by a dot
+            size_t j = i;
+            size_t pairs = 0;
+            while (j + 1 < n && IsUpper(t[j]) && t[j + 1] == '.') {
+                j += 2;
+                ++pairs;
+            }
+            if (pairs >= 2 && j + 1 < n && t[j] == ' ' && IsLower(t[j + 1])) {
+                out.append(t, i, j - i);
+                out += U", ";
+                i = j + 1;
+                continue;
+            }
+        }
+        out.push_back(t[i++]);
+    }
     return out;
 }
 
@@ -407,6 +421,7 @@ std::string Normalise(const std::string& utf8, const Config& config)
     for (const std::string& k : config.keepAcronyms)
         keep.push_back(UpperAll(Widen(k)));
     text = FixCaps(text, config.capsEnabled, keep, Widen(config.xcomWord));
+    text = FixDottedAbbreviations(text);
     return Encode(text);
 }
 

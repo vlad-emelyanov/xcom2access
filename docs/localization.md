@@ -112,11 +112,16 @@ punctuation it removes is the dot inside an expanded short rank.
   it once on the game thread (never while a movie plays, it localizes). A short name that is two full
   ranks across classes is logged loud and not expanded; so is one without a `.` or `-` (an ordinary
   word). A full rank already said next to the expansion collapses ("Squaddie Sq." is "Squaddie").
-- **All-caps words** (two or more letters, Latin or Cyrillic, no digits) become sentence case, the first
-  letter of each run capital. The words a reader should still spell are `SpeechAcronyms` on
+- **All-caps words** (two or more letters, Latin or Cyrillic, no digits) become TITLE case: every
+  word's first letter capital, the rest lower ("NEW MEXICO" is "New Mexico", "+ ADD SOLDIER" is
+  "+ Add Soldier", "XCOM HEADQUARTERS" is "X-Com Headquarters"). The words a reader should still spell are `SpeechAcronyms` on
   `X2AccessVocab` (INT and RUS each their own list); XCOM in any case is `SpeechXcomWord` ("X-Com" in
   English; the Russian game writes XCOM in Latin, so RUS keeps it). Until the vocabulary has loaded,
   lines pass unchanged: a missing list never changes speech.
+- **A dotted abbreviation** of single capitals ("U.S.", "U.K.") followed by a space and a lower-case word
+  gets its `", "` back ("Eastern U.S., button"): `AppendPhrase` read the abbreviation's last dot as a
+  terminator and joined the next phrase with a space only. `AppendPhrase` itself is unchanged; the fix is
+  one pass in the normaliser.
 
 ## Status
 

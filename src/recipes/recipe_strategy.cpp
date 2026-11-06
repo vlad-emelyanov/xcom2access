@@ -585,10 +585,19 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
             if (!control.disabled) {
                 // Re-read the screen at activation: the handler runs from the input drain, a
                 // frame or more after this render, and the cards are rebuilt on every change.
-                vt.OnActivate = [visual, control]() {
+                const std::string pressedKey = id.StructuralKey;
+                const bool isDismiss = control.button == GameUI::SquadButton::Dismiss;
+                vt.OnActivate = [visual, control, pressedKey, isDismiss]() {
                     GameUI::SquadSelectView v = GameUI::ReadSquadSelect(gScreen);
                     if (visual < static_cast<int>(v.slots.size()))
                         GameUI::ActivateSquadControl(gScreen, v.slots[visual], control);
+                    // NS-095: Remove empties the card IN PLACE (OnClickedDismissButton rebuilds the
+                    // list item synchronously), so the pressed key vanishes from the next render and
+                    // the kernel used to park focus on the neighbour. Suggest the pressed key: a
+                    // refused Remove still finds it, a real one falls back through the key's family
+                    // (KeyGraph::Reconcile) to this slot's own "squad/card/N" node, "Select soldier".
+                    if (isDismiss)
+                        gState.NextSuggestedMove = ControlId::Structural(pressedKey);
                 };
             }
             b.AddItem(std::move(id), std::move(vt));
@@ -2828,12 +2837,19 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
     if (titled)
         b.PopContext();
 
+    // What pad X reveals: the FIRST affordable hidden card (the game's own pick, in card order),
+    // and whether any hidden card is drawn at all (to tell "none" from "cannot afford").
+    std::string firstRevealFace;
+    bool anyHidden = false;
+
     // One stop per card, in the order BuildScreen drew them.
     for (const WireRecord& rec : words) {
         if (RecField(rec, "kind") != "card")
             continue;
         const std::string index = RecField(rec, "index");
         const std::string state = RecField(rec, "state");
+        if (state == "locked")
+            anyHidden = true;
         const std::string base = "card/" + index + "/" + state + "/";
         b.BeginStop("card/" + index);
         // Empty-label context: a card is a few lines of prose and a control, and a position
@@ -2867,6 +2883,8 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
                 // the game just turned over. A refused reveal (cannot afford) changes nothing,
                 // the suggestion names a node that does not exist, and the kernel drops it.
                 const std::string openFace = key + "card/" + index + "/open/face";
+                if (firstRevealFace.empty())
+                    firstRevealFace = openFace;
                 vt.OnActivate = [idx = atoi(index.c_str()), openFace]() {
                     if (GameUI::RevealDarkEvent(gScreen, idx))
                         gState.NextSuggestedMove = ControlId::Structural(openFace);
@@ -2923,7 +2941,48 @@ std::unique_ptr<GraphRender> BuildAdventOperations(const std::vector<WireRecord>
         b.AddItem(ControlId::Structural(key + "action/" + action.id), std::move(vt));
     }
     b.EndRow();
-    return b.Build();
+    std::unique_ptr<GraphRender> render = b.Build();
+
+    // NS-035: the pad's X and Y are the game's own commands on this screen
+    // (UIAdventOperations.OnUnrealCommand: X reveals the first affordable hidden card while the
+    // pending page shows, Y flips pending and active while an active event exists), but the Menu
+    // layer sends X as Backspace (the focused node's secondary) and Y as Space (its tooltip) and
+    // hides the real buttons, so both were silent. Every node answers them by sending the REAL
+    // command through the screen's input path. No selection exists on this screen (the cards are
+    // not focusable), so there is nothing to set first. Keyboard and mouse mode keep none of it.
+    if (render && KeyboardGate::ControllerMode()) {
+        const bool pending = mode != "active";
+        const bool canFlip = advent && RecField(*advent, "canflip") == "1";
+        for (GraphNode* node : render->Order) {
+            if (!node)
+                continue;
+            node->Vtable.OnSecondary = [pending, anyHidden, firstRevealFace]() {
+                if (!pending)
+                    return; // the game's X does nothing on the active page either
+                if (firstRevealFace.empty()) {
+                    // The game answers with a sound; a sighted player sees the greyed price.
+                    Narrator::Say(Narrator::Channel::Focus,
+                        std::string(anyHidden ? Vocab::AdventRevealRefused : Vocab::AdventNoHidden));
+                    gSecondarySelfSpoke = true;
+                    return;
+                }
+                GameUI::SendScreenCommand(gScreen, GameUI::kCmdButtonX);
+                // The reveal turns the card to its open face under a NEW id: land on it, so the
+                // revealed event is what is read (the per-card Reveal button's rule, NS-107).
+                gState.NextSuggestedMove = ControlId::Structural(firstRevealFace);
+            };
+            node->Vtable.OnTooltip = [canFlip]() {
+                if (!canFlip) {
+                    Narrator::Say(Narrator::Channel::Focus, std::string(Vocab::AdventNoActive));
+                    return;
+                }
+                // The page's whole card list is replaced (the mode rides in every id), which the
+                // differ speaks, exactly as for the Show Active / Show Pending button.
+                GameUI::SendScreenCommand(gScreen, GameUI::kCmdButtonY);
+            };
+        }
+    }
+    return render;
 }
 
 std::unique_ptr<GraphRender> BuildPopup()

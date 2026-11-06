@@ -303,6 +303,14 @@ TEST(SuggestedMoveFallsBackToKeyFamily)
     s2.NextSuggestedMove = Id("card/1/0/-1");
     CHECK(g2.Rerender());
     CHECK_EQ(Id("card/1"), s2.CurKey);
+
+    // Parked on a card's "promote" that is gone: lands on the same card's other control, never
+    // card 0 (after action, B back from the promotion screen).
+    GraphState s3;
+    KeyGraph g3 = Menu(s3, {"card/0/promote", "card/2/bond", "card/3/promote"});
+    s3.NextSuggestedMove = Id("card/2/promote");
+    CHECK(g3.Rerender());
+    CHECK_EQ(Id("card/2/bond"), s3.CurKey);
 }
 
 TEST(ComputeOrderCoversAllStops)

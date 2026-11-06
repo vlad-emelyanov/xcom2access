@@ -79,6 +79,23 @@ void KeyGraph::Reconcile(GraphRender& render, GraphState& state)
             for (std::size_t cut = want.rfind('/'); !pick && cut != std::string::npos && cut > 0;
                  cut = want.rfind('/', cut - 1))
                 pick = render.NodeAt(ControlId::Structural(want.substr(0, cut)));
+            // Last resort: a SIBLING under the same parent ("afteraction/card/2/promote" gone
+            // because that soldier's promote button is not up yet or went with the promotion ->
+            // the same card's bond node), so the cursor stays on the card the player was on.
+            if (!pick)
+            {
+                const std::size_t parentCut = want.rfind('/');
+                if (parentCut != std::string::npos && parentCut > 0)
+                {
+                    const std::string sib = want.substr(0, parentCut + 1);
+                    for (const ControlId& k : ComputeOrder(render))
+                        if (k.StructuralKey.compare(0, sib.size(), sib) == 0)
+                        {
+                            pick = render.NodeAt(k);
+                            break;
+                        }
+                }
+            }
             if (pick)
                 state.CurKey = pick->Id;
         }

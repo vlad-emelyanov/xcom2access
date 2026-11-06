@@ -1556,6 +1556,20 @@ void Init()
         "menu: home"});
     RegisterClaim({VK_END, ModNone, attached, onDown([]() { OnEdgeJump(GraphDir::Down); }),
         "menu: end"});
+    // NS-041: the photo review's LB / RB are the game's own previous / next photo. The screen is one
+    // stop, so the stop keys have nothing to do there and the pad's synthetic Tab / Shift+Tab are
+    // handed to it instead (controller mode, synthetic only: the keyboard's Tab stays the stop
+    // key). Registered BEFORE the generic stop claims, since the first matching claim wins.
+    auto photoPad = []() {
+        return gAttached && gFocused && gActive == &kPhotoReviewRecipe
+            && KeyboardGate::ControllerMode() && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_TAB, ModNone, photoPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::PhotoReviewPadBumper(true); },
+        "photo review: pad RB (next photo)"});
+    RegisterClaim({VK_TAB, ModShift, photoPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::PhotoReviewPadBumper(false); },
+        "photo review: pad LB (previous photo)"});
     RegisterClaim({VK_TAB, ModNone, attached, onDown([]() { OnStop(1); }), "menu: next stop"});
     RegisterClaim({VK_TAB, ModShift, attached, onDown([]() { OnStop(-1); }), "menu: previous stop"});
     RegisterClaim({VK_RETURN, ModNone, attached,

@@ -11,7 +11,7 @@ void Shutdown();
 // own reader settings govern that, not us. The Narrator orders lines; it never cuts them.
 //
 // Every line is run through SpeechNormalise (src/speech_normalise.h) first: full rank names for
-// short ones, sentence case for ALL-CAPS words. That filter is the ONE place such rules live.
+// short ones, title case for ALL-CAPS words. That filter is the ONE place such rules live.
 void Speak(const std::string& text);
 
 // The same, minus the normaliser. For exactly one caller: the text-entry echo, whose words are
