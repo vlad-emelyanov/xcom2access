@@ -900,6 +900,8 @@ var localized string HelpSndFlanked;
 
 // Destroyed cover (NS-023)
 var localized string CoverDestroyed;
+var localized string CoverDestroyedHere;
+var localized string CountedName;
 
 // Round 18 (batch GC): build mode closed, and a line break typed into a multiline text box.
 var localized string BuildModeLeft;

@@ -251,6 +251,7 @@ function SelectPolicyCard(int Column, int Slot)
 	if (!Screen.bEnableDragging)
 	{
 		`SOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		`log("X2Access: earcon played Play_MenuClickNegative", , 'X2Access');
 		`HQPRES.UICantChangeOrders();
 		return;
 	}
@@ -294,7 +295,10 @@ function RemovePolicyCard(int Column, int Slot)
 	if (CardState != none && CardState.CanBeRemoved())
 		Screen.RemoveCardFromSlot(Card);
 	else
+	{
 		`SOUNDMGR.PlaySoundEvent("Play_MenuClickNegative");
+		`log("X2Access: earcon played Play_MenuClickNegative", , 'X2Access');
+	}
 
 	Screen.RefreshAllDecks();
 }

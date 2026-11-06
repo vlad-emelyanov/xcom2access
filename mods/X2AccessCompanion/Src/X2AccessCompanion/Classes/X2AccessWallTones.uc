@@ -148,6 +148,7 @@ function int PreviewVoice(int Dir)
 	Revive(Dir);
 	Voices[Dir].AdjustVolume(0.05, FMax(Volume, 0.1));
 	SetTimer(PreviewSeconds, false, nameof(OnHoldExpired));
+	`log("X2Access: earcon played wall tone preview" @ CueKey(Dir), , 'X2Access');
 	return 1;
 }
 

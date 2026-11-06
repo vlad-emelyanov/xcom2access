@@ -148,7 +148,10 @@ function NextKnock()
 
 	SoundMgr = `SOUNDMGR;
 	if (SoundMgr != none)
+	{
 		SoundMgr.PlaySoundEvent(CueKey(bLow, Dir));
+		`log("X2Access: earcon played" @ CueKey(bLow, Dir), , 'X2Access');
+	}
 	else
 		`log("X2Access: cover cue skipped - no sound manager", , 'X2Access');
 
@@ -179,7 +182,10 @@ function FlankedNow()
 	bFlankPending = false;
 	SoundMgr = `SOUNDMGR;
 	if (SoundMgr != none)
+	{
 		SoundMgr.PlaySoundEvent(CUE_FLANKED);
+		`log("X2Access: earcon played" @ CUE_FLANKED, , 'X2Access');
+	}
 	else
 		`log("X2Access: flanked cue skipped - no sound manager", , 'X2Access');
 }

@@ -633,10 +633,15 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	local vector TilePos;
 	local int CueFlags;
 	local bool bFlanked;
+	local X2TacticalGameRuleset Rules;
 
 	Result = class'X2AccessTacticalEvents'.static.UnitName(UnitState);
 	AppendPart(Result, class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
-	AppendPart(Result, DescribeActions(UnitState));
+	// Once the mission has ended the HUD is going away and "No actions left" is noise over the
+	// hand-off (2026-11-06: said over the dropship cinematic). The action words wait for a live turn.
+	Rules = `TACTICALRULES;
+	if (Rules == none || !Rules.HasTacticalGameEnded())
+		AppendPart(Result, DescribeActions(UnitState));
 	Enemies = class'X2AccessTacticalReader'.static.DescribeVisibleEnemies(UnitState);
 	AppendPart(Result, Enemies);
 	// The red shield on the soldier's own unit flag (UIUnitFlag.RealizeCover calls UnitState.IsFlanked),

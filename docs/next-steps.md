@@ -66,7 +66,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
 | [NS-115](#ns-115-acronyms-are-sentence-cased-too-kia) | fixed-unverified | P3 | Acronyms are sentence-cased too: "Kia" |
-| [NS-116](#ns-116-plural-of-a-counted-enemy-name-and-small-mission-end-lines) | open | P3 | Plural of a counted enemy name, and small mission-end lines |
+| [NS-116](#ns-116-plural-of-a-counted-enemy-name-and-small-mission-end-lines) | fixed-unverified | P3 | Plural of a counted enemy name, and small mission-end lines |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -108,7 +108,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
 | [NS-077](#ns-077-worktree-deploy-inputs) | open | process | Worktree deploy inputs |
-| [NS-117](#ns-117-no-log-line-proves-an-earcon-fired) | open | process | No log line proves an earcon fired |
+| [NS-117](#ns-117-no-log-line-proves-an-earcon-fired) | fixed-unverified | process | No log line proves an earcon fired |
 | [NS-066](#ns-066-tactical-regress-scenario) | blocked | process | Tactical regress scenario |
 <!-- index:end -->
 
@@ -448,6 +448,7 @@ line). FAILURE heard instead, three times, after ENEMY shots at our soldiers: "A
 Hugo Torres, Miss." then "Cover destroyed near Advent Trooper." and "Advent Trooper: Fire Weapon at Rookie Bernhard
 Schulz, Miss." preceded by the same line: the named unit is a trooper, not the soldier whose cover a miss chewed
 (or the cover really was the trooper's and the line is right but misleading); find which.
+Round 25 (offline): CAUSE of the enemy-shot lines: the snapshot and the check read each unit's CURRENT tile, and the history runs ahead of the visualization, so an ADVENT Trooper that walked between the two (Launch log: 'Advent Trooper moved' follows each line) stood on new ground with other cover. The snapshot now keeps each unit's tile and a unit that moved is skipped. The grenade silence: the dead trooper is excluded by design, so the snapshot also keeps the cover of the tiles the damage names (DamageTiles) and a tile that lost cover with no unit to name says 'Cover destroyed.'. Unproven offline: that DamageTiles is filled at block start for a grenade; the log lines 'cover snapshot frame', 'cover lost by unit' and 'cover check frame' (tiles that lost cover, moved and skipped) show it.
 Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
 is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
 DestroyedActors is filled in the saved frame (replay).
@@ -585,7 +586,7 @@ unchanged. Verify: the after-action row and the KIA line say "KIA", a VIP result
 
 Heard 2026-11-06 (tactical sweep): "Enemy sighted: 2 Advent Trooper." and "Enemy sighted: Advent Officer, 2 Advent Trooper." The
 count does not pluralise the noun (the game's template name has one form); say "2 Advent Troopers" or drop the digit for "Advent
-Trooper, Advent Trooper". Also: the mission-end line "Rookie Hugo Torres. 3 of 6 health. No actions left" speaks over the
+Trooper, Advent Trooper". Round 25: a counted name now reads 'ADVENT Trooper, 2' (CountedName; the game has no plural), and the selection readout drops the action words once HasTacticalGameEnded. Also: the mission-end line "Rookie Hugo Torres. 3 of 6 health. No actions left" speaks over the
 dropship hand-off for no reason a player asked for, and after a promotion screen B returns to the first soldier on the after-action
 report, not the one just promoted (NS-095 covers the Avenger).
 
@@ -598,6 +599,8 @@ on the third soldier, B, and hear that soldier. The plural and mission-end bulle
 
 ### NS-117 No log line proves an earcon fired
 `open` · `process` · `X2AccessCoverCues`, `X2AccessSoundGlossary`, `X2AccessTileReader` (sight tones), `X2AccessWallTones`
+
+Round 25: every cue played (cover knocks, flanked, sight tones, sound glossary, wall tone preview, policy refusal) logs 'earcon played <cue>'; the continuous wall bed does not.
 
 The 2026-11-06 sweep could not produce evidence for NS-094 and NS-100: `PlaySoundEvent` is called with no log line on success
 (only "skipped - no sound manager" on failure), the glossary's `PlayEntry` returns "1" silently, and `Launch.log` has no sound
