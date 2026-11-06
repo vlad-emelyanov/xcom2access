@@ -54,7 +54,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-090](#ns-090-the-lost-have-no-go-there-spots) | fixed-unverified | P2 | The Lost have no go-there spots |
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
-| [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
@@ -64,6 +63,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-123](#ns-123-squad-cycle-names-the-soldier-class) | open | P2 | Squad cycle names the soldier class |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -98,6 +98,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
+| [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -569,6 +570,17 @@ objective. Objective: Plant X4". Built, still unheard:
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
 
+### NS-123 Squad cycle names the soldier class
+`open` · `P2` · `X2AccessTacticalReader.uc` / `X2AccessUnitReader.uc` (the selected-unit line)
+
+User request 2026-11-06 (playing, pad): when the bumpers cycle the squad, the line is "Squaddie Matthew
+White. 6 of 6 health. 2 actions"; add the soldier's class after the rank and name ("Squaddie Matthew
+White, Ranger. ..."). Parity: the tactical HUD's soldier panel draws the class icon for the selected
+unit, so the class is on screen (check which widget and that it is the class template's display name,
+`X2SoldierClassTemplate.DisplayName`). Non-soldiers (VIPs, Faceless civilians, Chosen-free units) have
+no class: say nothing. Check whether other places that speak the same line (E / Q next unit, the
+squad stop of the scanner) should match; one composer for all.
+
 ### NS-122 Crate markers read out of range
 `fixed-unverified` · `P2` · `X2AccessObjectScanner.uc` (`MarkerReachWords`, `GoDestination`, `GoThere`), `X2AccessVocab.uc`
 
@@ -1003,11 +1015,24 @@ The ends are silent and do not wrap (the list's own edge). The pad help (LT + Ba
 Heard 2026-11-06 (pad, Labs, Save 27): the time line, description a sentence per step, cost line for
 autopsies, Up / Down ends silent without wrap, list move restarts at the first line, focus never
 moves, hold repeats without pile-up, LT + Back page, RB / LB / B, Build Items right stick silent.
+The user tried it the same day and likes it; extending it to other lists is the user's call (NS-097).
+The stop layout it leaves behind is NS-124.
 
 Still unheard (nothing on Save 27's list had them):
 - A project short of its cost: the red shortfall line ("... short") between cost and time.
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
+
+### NS-124 Research list stops after the right stick
+`open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
+
+User note 2026-11-06, decision deferred by the user: with the right stick reading the details (NS-121),
+the research list's RB / LB still step list, details stop, resources stop. The user likes reaching the
+resources (supplies, intel, ...) by bumper but finds the details stop redundant now. Two options to put
+to the user when they want it: (a) a button the screen leaves free reads the resources (Y is a
+candidate, but Y is the tooltip in the Menu layer today, check what it reads on this list first);
+(b) RB / LB go list to resources directly, skipping the details stop on the pad (the keyboard keeps it,
+it has no right stick). Do not build before the user picks.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
@@ -1053,16 +1078,6 @@ Heard 2026-11-05 on an XInput launch (engine filter calls rising, virtual 0): ev
 in the main menu moved one row, and in the World layer A gave one preview-and-move, with no camera yaw
 (screenshots before and after). A DirectInput launch has not been seen on this rig, so the leak itself is
 still unmeasured.
-
-### NS-093 Controller disconnect popup is silent
-`fixed-unverified` · `P2` · `kReconnectRecipe` (`recipe_tactical.cpp`), `game_ui_popup.cpp`, `X2AccessVocab`
-
-Cause: the popup recipe matches `UIProgressDialogue` exactly, so its subclass `UIReconnectController`
-(pushed on the stack by `UIControllerUnplugDialog`) had no recipe. Built: a recipe reading the inherited
-`m_kData.strDescription` (the game's own text, falling back to the presentation layer's localized var),
-and a close line "Controller reconnected" (ours, `.int` and `.rus`) from its probe. Verify: unplug the pad
-mid-mission (user action, no harness route): the message is spoken; replug: the close line. Mouse mode
-unchecked: the screen has no button, only the pad's return closes it.
 
 ### NS-094 Audio tone glossary
 `fixed-unverified` · `P2` · `help_pages.cpp`, `X2AccessSoundGlossary`, `X2AccessWallTones.Preview`, `X2AccessVocab`
