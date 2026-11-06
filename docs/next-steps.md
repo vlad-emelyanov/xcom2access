@@ -64,6 +64,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
+| [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -737,13 +738,28 @@ mouse-only info button has no node (low value: each sitrep is read inline).
 status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walking pawns: an aid,
 label it as one).
 
+### NS-109 Small strategy fixes from the NS-088 reports
+`fixed-unverified` · `P3` · `recipe_avenger.cpp` (room status stop), `recipe_strategy.cpp` (new-staff alerts), `X2AccessFacilityReader`
+
+Traced offline from SrcOrig; none heard yet. Both input modes (the stops and presses are shared).
+- Research lab: "Research / SCIENTISTS: 0" was the game's own crew line (`UIFacility_Powercore.BuildSkillPanel`,
+  head scientist not counted, set once at init), not a stale read; the room said nothing about the
+  project just chosen because its progress bar is Flash-only. The status stop now carries the bar:
+  "CURRENT RESEARCH, <tech>, <time left or PAUSED>" (companion `kind=research`), only while a project
+  runs. Verify: choose a research project, land in the lab, Down reads the project line.
+- New soldier or crew alerts: the game queues one eAlert_NewStaffAvailable per person
+  (`DisplayNewStaffPopupIfNeeded`), so four rookies stay four alerts (parity). Each read four lines
+  (attention banner, title, person, bonus); now one line, title and person and bonus, banner dropped,
+  for the exact four-line shape (a person with open staff slots keeps plain lines). Verify: a
+  Gatecrasher new game or any crew arrival.
+
 ### NS-088 Small strategy reports from journey 14
 `open` · `P3` · alert and research recipes
 
-- "Research / SCIENTISTS: 0" after a research choice is unexplained.
-- New-rookie alerts are listed one per soldier (four for four rookies); one line with the count and
-  names would do.
-- A on the last row of a rumor alert flies the Avenger with no line first; name the departure. (On
+- A on the last row of a rumor alert flies the Avenger with no line first; name the departure. NS-109
+  traced it offline and found no cause: the line press and the INVESTIGATE press are the same Enter to
+  the screen, and the departure line comes from the clock watch for both. Needs a live run; read the
+  `GeoScanner: clock:` log lines around it. (On
   2026-11-05 A on the INVESTIGATE button spoke "Avenger departing for LANDMARK: NORTH AMERICA"; the
   last-row path itself was not retried.)
 

@@ -76,6 +76,7 @@ const FLD_SEP = "~:~";
 //   kind=func       index=N  label=<the screen's own localized string>
 //   kind=covertops  label    title    time            (Resistance Ring only)
 //   kind=crewlabel  label                              (Engineering Bay with staff slots only)
+//   kind=research   label    title    time            (Research lab with a running project only)
 //
 // The func index is RoomFuncs' own, which is also CreateFacilityButtons' call order, and is what
 // native matches on rather than trusting array position — the same rule the save rows follow.
@@ -117,6 +118,16 @@ function DescribeFacility()
 		&& UIFacility_Storage(Screen).m_strEngineers != "")
 		Emit("kind=crewlabel" $ FLD_SEP $ "label=" $ UIFacility_Storage(Screen).m_strEngineers);
 
+	// The Research lab's progress bar (m_kResearchProgressBar): a Flash-only panel that keeps
+	// nothing, like the covert-op panel below. Without it the lab spoke only the crew count
+	// ("SCIENTISTS: 0") after a research choice and never said what the choice had started.
+	if (UIFacility_Powercore(Screen) != none)
+	{
+		Rec = ResearchRecord(UIFacility_Powercore(Screen));
+		if (Rec != "")
+			Emit(Rec);
+	}
+
 	// Only UIFacility_CovertActions ever calls CreateCovertOpsStatus, so the pointer IS the test
 	// for "is the game showing this here". ⛔ Deliberately NOT gated on the panel's bIsVisible:
 	// the game clears that in OnLoseFocus, and a screen we are attached to is by definition the
@@ -131,6 +142,44 @@ function DescribeFacility()
 	// game sets meaningfully); this only supplies the words for whatever widgets exist.
 	class'X2AccessStaffSlots'.static.AppendSlots(Screen.m_kStaffSlotContainer, false, NativeResult);
 	class'X2AccessStaffSlots'.static.AppendCandidates(Screen.m_kStaffSlotContainer, NativeResult);
+}
+
+// ---------------------------------------------------------------------------------------
+// The research progress bar
+// ---------------------------------------------------------------------------------------
+
+// UIFacility_Powercore.UpdateData's own branch: the bar shows only while a project runs, with the
+// header m_strCurrentResearch, the tech's display name and either the stalled word or the time
+// left. The colour markup the bar adds is left off and the PROGRESS percentage is not read: the
+// project and its time are what a player needs after choosing. Empty when no project runs, which
+// is when the game hides the bar.
+static function string ResearchRecord(UIFacility_Powercore Lab)
+{
+	local XComGameState_HeadquartersXCom XComHQ;
+	local XComGameState_HeadquartersProjectResearch Project;
+	local XComGameState_Tech Tech;
+	local string Rec, TimeStr;
+	local int Hours;
+
+	XComHQ = class'UIUtilities_Strategy'.static.GetXComHQ();
+	if (XComHQ == none)
+		return "";
+	Project = XComHQ.GetCurrentResearchProject();
+	Tech = XComHQ.GetCurrentResearchTech();
+	if (Project == none || Tech == none)
+		return "";
+
+	Hours = Project.GetCurrentNumHoursRemaining();
+	if (Hours < 0)
+		TimeStr = Lab.m_strStalledResearch;
+	else
+		TimeStr = class'UIUtilities_Text'.static.GetTimeRemainingString(Hours);
+
+	Rec = "kind=research";
+	Rec $= FLD_SEP $ "label=" $ Lab.m_strCurrentResearch;
+	Rec $= FLD_SEP $ "title=" $ Tech.GetDisplayName();
+	Rec $= FLD_SEP $ "time=" $ TimeStr;
+	return Rec;
 }
 
 // ---------------------------------------------------------------------------------------
