@@ -34,10 +34,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
-| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
-| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | fixed-unverified | P1 | Pad Targets stop aims at the wrong head |
-| [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -66,6 +63,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -129,45 +127,22 @@ marker named "Plant X4". Still unheard:
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
 - Mouse mode: HUD entry, aim start line and the shot readout were heard 2026-11-05; the rest is owed.
 
-### NS-105 Pad Targets stop aims at the wrong head
-`fixed-unverified` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
-
-Heard 2026-11-05 on Gatecrasher, controller mode, three heads: A on "ADVENT Officer, 3 of 3" raised
-"Fire Weapon, 1 of 5. ADVENT Trooper, 3 of 3"; A on the 46 percent trooper (1 of 3) raised the 26
-percent one. The Targets stop's position K always becomes the shot HUD's position K, but the two
-lists are in different orders. With two troopers the stop's "16 tiles" entry aimed at the 17-tile one, and the other way round.
-Mouse mode (Enter on the same stop, same save) aims at the right head. Likely cause: the game's
-`DirectTargetObject` finds the index in the ability bar's copy of the action and passes it to
-`TargetingMethod.DirectSetTarget`, whose own list the pad sorts differently. Probe first. A likely fix: after
-`SelectEnemyByIndex`, find the ObjectID in `Method.Action.AvailableTargets` and `DirectSetTarget`
-that index. The RB/LB cycle inside the shot HUD reads correctly.
-
-Probe 2026-11-05 (round 16, controller mode, pad A on the stop): NOT reproduced. `SelectEnemyHead` now
-logs `asked=<ObjectID> aimed=<GetTargetedObjectID>` after `SelectEnemyByIndex` (Launch.log, ScriptLog)
-and re-aims by ObjectID when they differ. Every press agreed: Campaign 10 Gatecrasher with 2 heads
-(Safiya, 5 abilities, before and after moving; George with 1) and a new Rookie Gatecrasher with 2
-same-name troopers and then 4 heads (Torres, entries 1 to 4), also with the grenade last selected in
-the shot HUD and after cycling soldiers. No state with 3 heads was reachable in the Campaign 10 saves.
-Source reading: `DirectTargetObject` looks the ObjectID up in `m_arrAbilities[m_iCurrentIndex]`, which
-`UpdateAbilities` sorts under `ISCONTROLLERACTIVE` ONLY for the current ability and only when it has
-more than one target; `SetAbilityByIndex` sorts its own copy. The two lists differ only when the
-ability bar's copy is stale or unsorted (default-ability path, `m_iMouseTargetedAbilityIndex` equal).
-The guard ships unverified against a real mismatch: next time it is heard, read the two log lines.
 
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
 `fixed-unverified` · `P1` · `X2AccessObjectScanner` (`GoThere`, `ClassifyOption`), `object_scanner.cpp`, `gamepad.cpp`
 
-Built: the go-there options are split by the game's move cost into a ONE-MOVE set and a DASH set. Pad
-LT+X and keyboard `]` / `Shift+]` step the one-move set; LT+B (alias LT+RB) and `'` / `Shift+'` the dash
-set; each has its own order, position and "N of M"; an empty set says "No one-move spot" / "No dash spot"
-(with "for <selection>"). The objectives readout moved to LT+L3 (still Ctrl+X). Verify: with a pod in
-view, select an enemy (right stick) then LT+X steps shots reachable with the blue move, LT+B only the
-dashes, and A after either previews exactly the spoken spot; a set with nothing in it says so and does
-not borrow the other's; LT+L3 reads objectives and does NOT open Show Character Details, bare L3 still
-does; keyboard `]` and `'` match; in free aim `]` does nothing and `'` is the plain Positions cycle.
+Heard 2026-11-06 (round 16, Campaign 11 Gatecrasher Turn 2, controller mode): LT+X steps "Shot on Advent
+Trooper, High Cover, not flanked by visible enemies, 3 shots, 5 tiles north-west, 2 of 5"; LT+B says "No
+dash spot for Advent Trooper"; an empty one-move set says "No one-move spot for Hugo Torres"; LT+L3 reads
+"Objectives: ..." and leaves the stack alone, bare L3 opens Show Character Details; keyboard `]` and
+`Quote` answer as LT+X and LT+B. Still unheard: a DASH set with spots (no one-move/dash split showed a
+non-empty dash set), A previewing exactly the spoken spot (one A walked six tiles to a spot spoken as
+"5 tiles north-west", path length not compared), and in free aim `]` doing nothing.
 
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
+
+Not exercised 2026-11-06 (round 16): no loot marker appeared.
 
 Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
 title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
@@ -181,37 +156,27 @@ build-time empty list; if a haul ever speaks fewer items than shown, look there.
 ### NS-100 Flanked earcon
 `fixed-unverified` · `P1` · `X2AccessCoverCues`, `X2AccessTileReader`, `X2AccessUnitReader`, `X2AccessObjectScanner`, `X2AccessPositionAdvisor`, `Sounds/X2Access_Flanked.wav`
 
+Not exercised 2026-11-06 (round 16): no soldier stood on a flanked cover tile in Campaign 11 Gatecrasher Turn 2 (soldier switch, cursor, Squad ring and every go-there spot read unflanked, no "flanked" word and no cue line anywhere). Needs a save with a half-cover tile an enemy sees from the side.
+
 Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INSTEAD of the word
 "flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
 (its warning keeps "Seen by N", no dangling comma), arrival line, Squad and cover ring entries, and
 Positions and go-there spots. A line with no flank stays silent, a new step cancels a pending tone.
 The tone must be in the NS-094 glossary.
 
-### NS-101 Drop the "checked N of M reachable tiles" clause
-`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (`PosCapped` removed from vocab)
-
-Built: the first go-there step no longer says "checked N of M reachable tiles"; the counts stay in the
-log ("positions target probe stopped after N of M reachable tiles"). Verify: LT+B or LT+X on an enemy
-with many reachable tiles reads "Shot on <enemy>, <cover>, ..., 2 tiles west, 1 of 5" with no checked
-clause. Note the cut is now silent to the player (the user's request overrides the loud-cap default).
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
 `fixed-unverified` · `P1` · `src/speech_normalise.cpp`, `src/speech_normalise_loader.cpp`, `X2AccessRanks.uc`, `X2AccessVocab`, `localization.md`
 
-Built: one filter in `TTS::Speak` (every line, the narrator and the legacy bridge included; only the
-text-entry echo bypasses it). Short ranks are spoken in full, from the game's own per-class loc;
-ALL-CAPS words come out in sentence case; XCOM is spoken "X-Com" (user 2026-11-05, ADVENT too gets no
-exception). A verifier must hear, and read in the speech ring (`TTS:` lines are the normalised text,
-`TTS raw before normalise:` the original):
-- Squad, bonds, memorial, after action, personnel: no "Rk.", "Sq.", "Cpl." and the rest; each rank said
-  once ("SOLDIER BONDS, Squaddie Emily Jones", memorial "Rookie, Fiona Duff", bond row "Patrice
-  Fournier, button, Rookie"). The log line "SpeechNormalise: N rank pairs read" lists what expands, and
-  any ERROR "is a different full rank in different classes" names a short rank left as printed.
-- Covert slot "+ Add soldier", "Loot recovery": no letter spelling. HP, XP, AP, UFO, AWC, GTS, PCS stay
-  in capitals. A text-entry field still reads typed capitals as typed.
-- Shape-count the ring for leftover `Rk\.|Sq\.|Cpl\.|Sgt\.|Lt\.|Cpt\.|Maj\.|Col\.` and `[A-Z]{3,}`; a
-  real acronym found there goes into `SpeechAcronyms` (INT and RUS), not into code. Not heard: the
-  Russian pass (user 2026-11-05).
+Heard 2026-11-06 (round 16): startup log reads "SpeechNormalise: 28 rank pairs read, 24 short ranks
+expanded", the keep-list line and no ambiguous-rank ERROR; tactical soldier switch "Rookie Hugo Torres";
+memorial "Rookie Ursula Braun, button, ..."; View Soldiers "Katerina Thanos, 'Juggernaut', button,
+promotion available, Sergeant Grenadier"; ring audit finds no `Rk.|Sq.|Cpl.|Sgt.`, no double space, no
+`[A-Z]{3,}` run (ADVENT, LOCKED, BLACK MARKET all sentence-cased).
+- BROKEN: "PM" / "AM" are sentence-cased: the load list reads "11/5/2026 - 11:24 Pm". Add them to
+  `SpeechAcronyms` (INT and RUS) per the rule below.
+- Not heard: soldier bonds, covert slot "+ Add soldier", squad select, personnel, after action, XCOM as
+  "X-Com", text-entry echo of typed capitals, Loot recovery, and the Russian pass (user 2026-11-05).
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -391,7 +356,7 @@ Heard 2026-11-05 with ONE head (Sectopod, controller): A on the Targets stop rai
 ("Fire Weapon, 1 of 11. Sectopod, 1 of 1, HIT 100 percent, ...") and the layer yields. Heard
 2026-11-05 with a pod of three (pad and keyboard): Left/Right walk the heads best shot first (46, 26, 25
 percent), and keyboard Enter raises the shot HUD on the chosen head. The pad's A aims at the wrong
-head (NS-105). Still owed: "not targetable" and "via squadsight" where they apply, and that hit
+head (fixed in round 16). Still owed: "not targetable" and "via squadsight" where they apply, and that hit
 chance sweeps on a twelve-head strip cost no visible frame (else key the cache on `m_arrTargets` plus
 the ability). Commands stop on a Chosen mission: six buttons before the reveal (no "Button 7"), the
 seventh with its label and key after it; if an unlabelled seventh survives, log the returned pointer

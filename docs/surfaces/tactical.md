@@ -1178,6 +1178,8 @@ panels do.
   extension, the select sound — and answers the game's silent false by asking whether
   `m_isMenuRaised` actually rose. ⚠ Uncached like the Soldier stop: the hit chances and the
   flanked marks change under a held pointer set, so nothing about the strip is a safe cache key.
+  ⚠ **`DirectTargetObject` can aim the wrong head on the pad** (heard 2026-11-06, three heads: asked 903, aimed 905),
+  so `SelectEnemyHead` logs `asked=` / `aimed=` and re-aims by ObjectID when they differ (`re-aimed index=`).
 - While unfocused the navigator runs NO rebuilds and no differ — the graph is dormant, and every
   pointer in its stale render is refreshed by the `Rerender()` that focus entry starts with. A
   mid-mission cinematic detaches and silently re-attaches the recipe; stop positions reset there
