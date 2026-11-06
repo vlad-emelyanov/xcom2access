@@ -11,6 +11,7 @@
 #include "tactical_hud.h"
 #include "tile_reader.h"
 #include "tts.h"
+#include "unit_info.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -1002,6 +1003,12 @@ void OnTick()
     if (layer == Layer::Targeting && foreground
         && (snap.buttons & ~sPrevButtons & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)))
         TacticalHUD::NoteTargetCycle();
+
+    // The bumpers are the game's own soldier cycle in the World layer. The press is only RECORDED:
+    // the poll narrates a switch, and when it speaks nothing the unit reader says why (NS-087).
+    if (layer == Layer::World && foreground && !ltDown
+        && (snap.buttons & ~sPrevButtons & (XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)))
+        UnitInfo::NoteSwitchPress();
 
     sLtTapHeld = false;
     for (int i = 0; i < kMapCount; i++) {

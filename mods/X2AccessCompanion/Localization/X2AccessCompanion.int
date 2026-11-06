@@ -624,6 +624,10 @@ PressAToAim="A to aim"
 ; ("Destroy the Mobile Power Generator").
 ChosenADGeneratorName="Mobile Power Generator"
 
+; Round 19 (batch HA).
+OnlyOneCanAct="Only <XGParam:StrValue0/> can act"
+SeenByConcealed="In sight of <XGParam:IntValue0/>"
+
 LadderRowFormat="Operation {0}"
 BondLevelFormat="bond level {0}"
 MeterLevelFormat="level {0} of {1}"

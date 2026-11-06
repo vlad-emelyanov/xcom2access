@@ -6,11 +6,14 @@
 #include "tutorial_reader.h"
 #include "ue3_reflection.h"
 #include "vocab.h"
+#include "keyboard_gate.h"
 #include "log.h"
+#include "menu_navigator.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
@@ -58,7 +61,23 @@ void Announce(const char* funcName)
         Narrator::Say(Narrator::Channel::Aid, line);
 }
 
+// A soldier-cycle press (pad bumper in the World layer, or E / Q): when it was seen, 0 when answered
+// or none. RECORDED by an observer inside the window procedure and by the gamepad tick; acted on only
+// from OnTick. The cycle itself stays the game's (never claimed): the poll narrates a switch, and
+// this only answers the press the poll had nothing to say about (NS-087).
+std::atomic<uint64_t> gSwitchPressMs{0};
+
+// Past this with no selection line spoken since the press, the companion is asked whether the game
+// had nobody else to switch to. Longer than the poll interval plus the visualizer's own settle.
+constexpr uint64_t kNoSwitchWindowMs = 600;
+constexpr uint64_t kSwitchGiveUpMs = 3000;
+
 } // namespace
+
+void NoteSwitchPress()
+{
+    gSwitchPressMs.store(GetTickCount64(), std::memory_order_relaxed);
+}
 
 void Init()
 {
@@ -106,6 +125,18 @@ void Init()
         },
         "unit info: squad brief"});
 
+    // E and Q are the game's own next and previous soldier here (the companion's config moved the
+    // commands onto them), so they are OBSERVED, never claimed: the observer records the press and
+    // changes nothing, and the tick decides whether it needs an answer. Same gate as the claims
+    // above, minus targeting, where the same keys cycle targets and the shot HUD answers them.
+    RegisterObserver(Observer{
+        [](const KeyEvent& e) {
+            if (e.down && !e.repeat && e.mods == ModNone && (e.vk == 'E' || e.vk == 'Q')
+                && TacticalHUD::IsUsable() && !TacticalHUD::IsTargeting())
+                NoteSwitchPress();
+        },
+        nullptr, "unit info: soldier cycle press"});
+
     LOG_INFO("UnitInfo: claims registered");
 }
 
@@ -128,19 +159,55 @@ void OnTick()
             Call("ResetSelection", nullptr);
     }
 
-    if (!TacticalHUD::IsUsable())
+    // The pause menu closing over a running mission: the HUD comes back and a sighted player sees the
+    // soldier panel again. The controller path has its own answer for that return, so this is mouse
+    // mode's. Forgetting the selection makes the poll below read the soldier out once (NS-104).
+    static bool sWasUsable = false;
+    const bool usable = TacticalHUD::IsUsable();
+    if (usable && !sWasUsable && inMission && !KeyboardGate::ControllerMode()) {
+        const uint64_t paused = MenuNavigator::PauseDetachedMs();
+        if (paused && GetTickCount64() - paused < 3000) {
+            LOG_INFO("UnitInfo: mission HUD back after the pause menu - re-reading the selection");
+            Call("ResetSelection", nullptr);
+        }
+    }
+    sWasUsable = usable;
+
+    if (!usable) {
+        gSwitchPressMs.store(0, std::memory_order_relaxed);
         return;
+    }
 
     uint64_t now = GetTickCount64();
     if (now - sLastMs < kPollIntervalMs)
         return;
     sLastMs = now;
 
-    // Focus, not Combat: the player pressed Tab, and the scrollback ring should show this as a
-    // selection change rather than an event. Routing is the same either way.
+    // The press a poll line answered, or one that is stale, is dropped; one with no line after the
+    // window is asked about (the companion says it only when no other soldier could act).
+    static uint64_t sLastLineMs = 0;
     std::string line;
-    if (Call("PollSelection", &line) && !line.empty())
+    if (Call("PollSelection", &line) && !line.empty()) {
+        // Focus, not Combat: the player pressed Tab, and the scrollback ring should show this as a
+        // selection change rather than an event. Routing is the same either way.
         Narrator::Say(Narrator::Channel::Focus, line);
+        sLastLineMs = now;
+    }
+
+    uint64_t pressed = gSwitchPressMs.load(std::memory_order_relaxed);
+    if (pressed) {
+        // The press may have been recorded after this tick read `now`: never let the difference wrap.
+        const uint64_t age = pressed > now ? 0 : now - pressed;
+        if (sLastLineMs >= pressed || age > kSwitchGiveUpMs) {
+            gSwitchPressMs.compare_exchange_strong(pressed, 0);
+        } else if (age >= kNoSwitchWindowMs) {
+            if (gSwitchPressMs.compare_exchange_strong(pressed, 0)) {
+                std::string reply;
+                if (Call("AnnounceNoSwitch", &reply) && !reply.empty())
+                    Narrator::Say(Narrator::Channel::Focus, reply);
+            }
+        }
+    }
 }
 
 } // namespace UnitInfo

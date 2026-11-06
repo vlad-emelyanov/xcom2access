@@ -898,6 +898,11 @@ var localized string HelpSndFlanked;
 var localized string BuildModeLeft;
 var localized string TextInputNewLine;
 
+// Round 19 (batch HA). A soldier-cycle key when no other soldier can act, and the tile sight clause
+// said while the squad is concealed (an enemy with line of sight to the tile has not spotted anyone).
+var localized string OnlyOneCanAct;
+var localized string SeenByConcealed;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

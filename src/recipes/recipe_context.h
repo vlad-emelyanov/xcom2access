@@ -152,6 +152,10 @@ void RequestAmbientExit();
 // itself again) ends the window.
 void NoteLoadStarted();
 
+// Called from a dialog's ACCEPT activation: the pause menu a dialog pop uncovers inside the next few
+// seconds is the game leaving (Exit to Main Menu), so its resumed attach is silent.
+void NoteDialogAccepted();
+
 // The Space action for a control backed by a game panel: speak its hover tooltip.
 std::function<void()> PanelTooltipAction(void* handle);
 std::function<void()> ListItemTooltipAction(void* handle);

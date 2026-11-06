@@ -6,6 +6,8 @@
 // adjust and a live value watch, bottom buttons) — probing for the topmost ready screen and
 // attaching one recipe at a time.
 
+#include <cstdint>
+
 namespace MenuNavigator {
 
 /// Register key claims and install the announcer's host hooks. Call during init, BEFORE the
@@ -40,6 +42,10 @@ void NoteLoadCompleting();
 /// free aim) gate on this rather than IsAttached(), because the ambient tactical recipe being
 /// attached is their NORMAL state, not a takeover.
 bool MenuAttached();
+
+/// GetTickCount64 of the last time the pause menu recipe detached, 0 when it never has. Lets the
+/// tactical layer tell that its HUD came back because the pause menu closed.
+uint64_t PauseDetachedMs();
 
 /// The attached recipe's log name ("main menu", "settings", …), or null when detached.
 /// Diagnostics: IsAttached() alone cannot tell "the right recipe took the screen" from "a recipe

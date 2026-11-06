@@ -177,6 +177,63 @@ private function bool HoldForNarration()
 	return true;
 }
 
+// A soldier-cycle key (the pad bumper, E or Q) was pressed and the poll saw no switch. The game
+// does nothing when no OTHER soldier can act (Visualizer_CycleToNextAvailableUnit finds nobody and
+// returns false), and a sighted player sees nothing change, so this says why. Called by native a
+// short while after the press, only when the poll spoke no selection line meanwhile.
+//
+// Says it only when it is TRUE: the selection has settled on the soldier the poll last announced,
+// that soldier has actions, and no other living soldier does (the game's own UnitHasActionsAvailable,
+// the test the cycle itself applies). The tutorial turns cycling off and a reflex action locks the
+// selection, so in those cases the press did nothing for another reason and stays silent.
+function AnnounceNoSwitch()
+{
+	local XComGameStateHistory History;
+	local XComGameState_Unit UnitState, Other;
+	local X2TacticalGameRuleset Rules;
+	local X2CharacterTemplate Template;
+	local XComGameState_Player ActionPlayer;
+	local int Others;
+
+	NativeResult = "";
+
+	if (`TUTORIAL != none)
+		return;
+	UnitState = class'X2AccessTileReader'.static.ActiveUnitState();
+	if (UnitState == none || UnitState.GetTeam() != eTeam_XCom
+		|| UnitState.ObjectID != LastSelectedID
+		|| UnitState.ReflexActionState == eReflexActionState_SelectAction)
+		return;
+	Rules = `TACTICALRULES;
+	if (Rules == none || Rules.GetStateName() != 'TurnPhase_UnitActions')
+		return;
+	// Only on XCom's own turn: the same test the tile reader's PlayerControl makes. During the
+	// enemy turn the cycle does nothing for a different reason and must not be explained as this.
+	ActionPlayer = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(
+		Rules.GetCachedUnitActionPlayerRef().ObjectID));
+	if (ActionPlayer == none || ActionPlayer.GetTeam() != eTeam_XCom
+		|| !Rules.AllowVisualizerSelection() || !Rules.UnitHasActionsAvailable(UnitState))
+		return;
+
+	History = `XCOMHISTORY;
+	foreach History.IterateByClassType(class'XComGameState_Unit', Other)
+	{
+		if (Other.ObjectID == UnitState.ObjectID || Other.GetTeam() != eTeam_XCom
+			|| Other.IsDead() || Other.bRemovedFromPlay)
+			continue;
+		Template = Other.GetMyTemplate();
+		if (Template != none && Template.bIsCosmetic)
+			continue;
+		if (Rules.UnitHasActionsAvailable(Other))
+			Others++;
+	}
+	if (Others > 0)
+		return;
+
+	NativeResult = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.OnlyOneCanAct,
+		class'X2AccessHelper'.static.ShortName(UnitState));
+}
+
 // The on-demand half (semicolon): the selected unit's whole stat block. Unlike the poll this
 // ALWAYS says something — a pressed key must never be silent.
 function AnnounceUnit()

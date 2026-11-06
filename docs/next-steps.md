@@ -85,6 +85,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-055](#ns-055-tactical-legacy-pack-shell-half) | fixed-unverified | P3 | Tactical Legacy Pack shell half |
 | [NS-083](#ns-083-gops-warning-row-launches-with-no-line) | fixed-unverified | P3 | GOps WARNING row launches with no line |
 | [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
+| [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
@@ -96,10 +97,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-087](#ns-087-small-tactical-reports-from-journey-14) | open | P3 | Small tactical reports from journey 14 |
 | [NS-088](#ns-088-small-strategy-reports-from-journey-14) | open | P3 | Small strategy reports from journey 14 |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
-| [NS-104](#ns-104-small-tactical-reports-from-the-2026-11-05-verification) | open | P3 | Small tactical reports from the 2026-11-05 verification |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -522,13 +521,6 @@ after the mission the upgrade pick, squad review, medal and end screen attach in
 loss header and the offline-hidden leaderboard button. Left out on purpose: the leaderboards, the
 online daily squad select, the timer colours, the never-pushed medal descriptions.
 
-### NS-087 Small tactical reports from journey 14
-`open` · `P3` · `X2AccessUnitReader`, `gamepad.cpp` (World layer RB)
-
-RB soldier cycle is silent when there is only one soldier who can act. RB is the game's own key
-(unclaimed in the world layer), so saying so needs a claim or observer on RB. The rest of the item was
-heard (Ready uses "; " like Done, heard 2026-11-05).
-
 ### NS-090 The Lost have no go-there spots
 `fixed-unverified` · `P2` · `X2AccessObjectScanner` (`IsRingEnemy`, `AddEnemies`, `BuildGoOptions`)
 
@@ -549,19 +541,23 @@ in range: LT+B planted on its tile, which cannot be stood on). Heard 2026-11-05:
 sorts first ("Squad. Lisa Hughes, 2 actions, Unconscious, ..., 1 of 7"); "2 actions" on an unconscious
 soldier is fixed in NS-106.
 
-### NS-104 Small tactical reports from the 2026-11-05 verification
-`open` · `P3` · `X2AccessObjectScanner`, `X2AccessTacticalReader` (free aim), `X2AccessTileReader`
+### NS-108 Round 19 batch HA small tactical fixes
+`fixed-unverified` · `P3` · `unit_info.cpp`, `X2AccessUnitReader.AnnounceNoSwitch`, `X2AccessTacticalReader.FreeAimStep`, `menu_navigator.cpp`, `X2AccessTileReader.DescribeSight`
 
-Found by the lead driving the pad (controller mode) and in the Gatecrasher pod run (pad and keyboard).
-The other reports of that pass are built, in NS-106.
-- Level connectors and Exits list the same entries (both "Ladder, ..., 1 of 12" on two maps); check
-  that two categories are worth two stops.
-- Keyboard free aim: the first arrow after picking the grenade speaks "Aiming. On your own tile" and
-  does not step. The second arrow steps.
-- Concealed moves end "Seen by 2" while the squad is still concealed. Check that the clause means
-  what a player would take it to mean.
-- Accepting "Exit to Main Menu?" re-speaks the pause menu row "Exit to Main Menu, button, 8 of 9"
-  before the main menu. In mouse mode, Escape closing the pause menu is silent.
+Built 2026-11-06, none of it heard:
+- A soldier-cycle press that changes nothing (RB or LB in the World layer, E or Q on the keyboard) says
+  "Only <name> can act" when no other soldier has actions. Hear it with one soldier left; with two it
+  must stay silent, and a real switch speaks the soldier as before.
+- Keyboard free aim: the first arrow after picking the grenade steps one tile and speaks the new tile;
+  there is no separate "Aiming. On your own tile" press any more.
+- Accepting "Exit to Main Menu?" no longer re-speaks the pause menu row; the main menu's own line comes
+  next. In mouse mode, Escape closing the pause menu re-reads the selected soldier (controller mode is
+  unchanged).
+- A concealed unit's tile sight clause says "In sight of 2" (enemies with line of sight to the tile, the
+  game's eye icon on their flags) instead of "Seen by 2"; unconcealed units still say "Seen by".
+- Level connectors and Exits list the same ladders and ramps on purpose (two questions, one shared
+  contributor; `surfaces/tactical.md`, world.exits). Nothing changed; say if the second stop is still
+  not worth its presses.
 
 ### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
 `fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
@@ -994,7 +990,7 @@ Still owed:
 - `Shift+B/./,/J/V` walk back without cycling. Ctrl+Tab does nothing.
 - E/Q on the Armory, Customize and Bonds re-read the name. Check what Q does in Squad Select.
 - Controls shows E/Q and Ctrl+Q/E.
-- The keyboard's first aim arrow says "On your own tile" instead of stepping (see NS-104).
+- The keyboard's first aim arrow says "On your own tile" instead of stepping (fixed, see NS-108).
 
 Switch the profile per the agreement and switch it back afterwards. At the main menu the pad's Menu
 layer still works in mouse mode, so the switch back needs no keyboard.
