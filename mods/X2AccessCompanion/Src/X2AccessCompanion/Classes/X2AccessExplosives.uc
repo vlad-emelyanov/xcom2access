@@ -139,7 +139,8 @@ static function Poll()
 			continue;
 		// Left the burning state: blown up when the destruction has begun, otherwise gone quiet
 		// without a blast (it forgets, silently).
-		if (Prop.IsInState('_DestructionStarted') || Prop.IsInState('_Destroyed'))
+		// Dead too: a short TimeBeforeDeath can pass both destruction states between two polls.
+		if (Prop.IsInState('_DestructionStarted') || Prop.IsInState('_Destroyed') || Prop.IsInState('Dead'))
 			SpeakExploded(Prop, History);
 		Forget(Key);
 	}
@@ -235,7 +236,7 @@ static function SpeakExploded(XComDestructibleActor Prop, XComGameStateHistory H
 	class'X2AccessNarrator'.static.Combat(Line);
 }
 
-// Every tile inside the blast of every burning explosive object, once each per object.
+// Every tile inside the blast of every burning explosive object (overlapping blasts may repeat a tile).
 static function GetBlastTiles(out array<TTile> Tiles)
 {
 	local XComGameState_Effect Effect;
