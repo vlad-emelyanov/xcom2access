@@ -1,5 +1,5 @@
 // The speech normaliser (src/speech_normalise.h): short ranks to full ranks, ALL-CAPS words to
-// sentence case. Pure string logic, no engine. The target is built with /utf-8 for the Cyrillic literals.
+// title case. Pure string logic, no engine. The target is built with /utf-8 for the Cyrillic literals.
 
 #include "TestHarness.hpp"
 #include "speech_normalise.h"
@@ -71,7 +71,7 @@ TEST(SpeechNormalise_AdjacentDuplicateRankCollapses)
     CHECK_EQ(std::string("Squaddie Emily Jones"), N("Squaddie Sq. Emily Jones"));
     CHECK_EQ(std::string("Squaddie Emily"), N("Sq. Squaddie Emily"));
     CHECK_EQ(std::string("Rookie, Fiona Duff"), N("Rookie, Rk. Fiona Duff"));
-    CHECK_EQ(std::string("Soldier bonds, Squaddie Emily Jones"),
+    CHECK_EQ(std::string("Soldier Bonds, Squaddie Emily Jones"),
         N("SOLDIER BONDS, Squaddie Sq. Emily Jones"));
     // A trailing duplicate leaves no dangling separator behind.
     CHECK_EQ(std::string("Patrice Fournier, button, Rookie"), N("Patrice Fournier, button, Rookie, Rk."));
@@ -90,7 +90,7 @@ TEST(SpeechNormalise_TerminatorsSurviveRankExpansion)
 TEST(SpeechNormalise_KeepListMatchesStemBeforeApostrophe)
 {
     CHECK_EQ(std::string("HP's"), N("HP'S"));
-    CHECK_EQ(std::string("Heal HP's now"), N("HEAL HP'S NOW"));
+    CHECK_EQ(std::string("Heal HP's Now"), N("HEAL HP'S NOW"));
 }
 
 TEST(SpeechNormalise_RankAtEndKeepsATerminator)
@@ -120,30 +120,48 @@ TEST(SpeechNormalise_BareWordShortIsNeverExpanded)
     CHECK_EQ(size_t(1), t.skipped.size());
 }
 
-TEST(SpeechNormalise_AllCapsRunBecomesSentenceCase)
+TEST(SpeechNormalise_AllCapsRunBecomesTitleCase)
 {
-    CHECK_EQ(std::string("+ Add soldier"), N("+ ADD SOLDIER"));
-    CHECK_EQ(std::string("Loot recovery"), N("LOOT RECOVERY"));
+    CHECK_EQ(std::string("+ Add Soldier"), N("+ ADD SOLDIER"));
+    CHECK_EQ(std::string("Loot Recovery"), N("LOOT RECOVERY"));
     CHECK_EQ(std::string("Send the Advent Trooper home"), N("Send the ADVENT Trooper home"));
-    CHECK_EQ(std::string("Mission: Loot recovery, Go"), N("Mission: LOOT RECOVERY, Go"));
-    // A run is broken by punctuation: each run starts with a capital.
-    CHECK_EQ(std::string("Soldier bonds, Tech tree"), N("SOLDIER BONDS, TECH TREE"));
+    CHECK_EQ(std::string("Mission: Loot Recovery, Go"), N("Mission: LOOT RECOVERY, Go"));
+    // A run is broken by punctuation: every word starts with a capital.
+    CHECK_EQ(std::string("Soldier Bonds, Tech Tree"), N("SOLDIER BONDS, TECH TREE"));
     CHECK_EQ(std::string("Advent's base"), N("ADVENT'S base"));
+}
+
+TEST(SpeechNormalise_TitleCaseExamples)
+{
+    CHECK_EQ(std::string("New Mexico"), N("NEW MEXICO"));
+    Config c = EnglishConfig();
+    c.keepAcronyms = SplitWords("UK");
+    CHECK_EQ(std::string("UK English"), Normalise("UK ENGLISH", c));
+}
+
+TEST(SpeechNormalise_DottedAbbreviationKeepsItsSeparator)
+{
+    CHECK_EQ(std::string("Eastern U.S., button"), N("Eastern U.S. button"));
+    CHECK_EQ(std::string("U.K., list"), N("U.K. list"));
+    CHECK_EQ(std::string("Eastern U.S., button"), N("Eastern U.S., button")); // already separated
+    CHECK_EQ(std::string("Eastern U.S. Button"), N("Eastern U.S. Button"));   // not lower-case
+    CHECK_EQ(std::string("Rookie button"), N("Rk. button"));                  // a rank is not this
+    CHECK_EQ(std::string("Take A. b"), N("Take A. b"));                       // one letter only
 }
 
 TEST(SpeechNormalise_KeepListNumbersAndLettersStay)
 {
     CHECK_EQ(std::string("HP 5 of 7"), N("HP 5 of 7"));
-    CHECK_EQ(std::string("Heal HP now"), N("HEAL HP NOW")); // inside a run the keep-list word stays caps
+    CHECK_EQ(std::string("Heal HP Now"), N("HEAL HP NOW")); // inside a run the keep-list word stays caps
     CHECK_EQ(std::string("Ufo defense"), N("Ufo defense"));
-    CHECK_EQ(std::string("UFO defense"), N("UFO DEFENSE"));
+    CHECK_EQ(std::string("UFO Defense"), N("UFO DEFENSE"));
     CHECK_EQ(std::string("MK2 and A and 3D"), N("MK2 and A and 3D"));
     CHECK_EQ(std::string("Take A B"), N("Take A B"));
 }
 
 TEST(SpeechNormalise_XcomIsSpokenAsAWord)
 {
-    CHECK_EQ(std::string("X-Com headquarters"), N("XCOM HEADQUARTERS"));
+    CHECK_EQ(std::string("X-Com Headquarters"), N("XCOM HEADQUARTERS"));
     CHECK_EQ(std::string("Welcome to X-Com"), N("Welcome to Xcom"));
     CHECK_EQ(std::string("X-Com's best"), N("XCOM's best"));
 }
@@ -157,7 +175,7 @@ TEST(SpeechNormalise_CyrillicCaseFolds)
     const std::string soldierSentence = Utf8(U"Солдат");
     const std::string add = Utf8(U"ДОБАВИТЬ");
     const std::string addSentence = Utf8(U"Добавить");
-    CHECK_EQ(addSentence + " " + soldierSentence.substr(0, 0) + Utf8(U"солдата"),
+    CHECK_EQ(addSentence + " " + soldierSentence.substr(0, 0) + Utf8(U"Солдата"),
         Normalise(add + " " + Utf8(U"СОЛДАТА"), c));
     // The keep-list is localized and case-folded the same way.
     const std::string hp = Utf8(U"ОЗ");
@@ -190,5 +208,5 @@ TEST(SpeechNormalise_GlobalStateFeedsTheFilter)
     CHECK_EQ(std::string("ADD SOLDIER"), Normalise(std::string("ADD SOLDIER")));
     SetRanks(BuildRankTable({{"Rk.", "Rookie"}}));
     SetWords(SplitWords("HP, XP"), "X-Com");
-    CHECK_EQ(std::string("Rookie Add soldier"), Normalise(std::string("Rk. ADD SOLDIER")));
+    CHECK_EQ(std::string("Rookie Add Soldier"), Normalise(std::string("Rk. ADD SOLDIER")));
 }
