@@ -2860,18 +2860,27 @@ static function SpeakSighting(string Template, XComGameState_Unit Unit, bool bWi
 // unit on the same floor level, else "". The nearest one is named.
 static function string BesideWords(XComGameState_Unit Unit)
 {
+	if (Unit == none)
+		return "";
+	return BesideTileWords(Unit.TileLocation, Unit.ObjectID);
+}
+
+// The same words for a bare tile (a burning prop has no unit): the nearest living squad soldier
+// within BESIDE_TILES of the tile on the same floor level, never the unit whose id is passed.
+static function string BesideTileWords(TTile Tile, int ExcludeID)
+{
 	local XComGameState_Unit Soldier, Nearest;
 	local int Dist, Best, DX, DY, DZ;
 
 	Best = BESIDE_TILES + 1;
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Soldier)
 	{
-		if (Soldier.ObjectID == Unit.ObjectID || !Soldier.IsFriendlyToLocalPlayer() || !Soldier.IsSoldier()
+		if (Soldier.ObjectID == ExcludeID || !Soldier.IsFriendlyToLocalPlayer() || !Soldier.IsSoldier()
 			|| !Soldier.IsAlive() || Soldier.bRemovedFromPlay)
 			continue;
-		DX = Abs(Soldier.TileLocation.X - Unit.TileLocation.X);
-		DY = Abs(Soldier.TileLocation.Y - Unit.TileLocation.Y);
-		DZ = Abs(Soldier.TileLocation.Z - Unit.TileLocation.Z);
+		DX = Abs(Soldier.TileLocation.X - Tile.X);
+		DY = Abs(Soldier.TileLocation.Y - Tile.Y);
+		DZ = Abs(Soldier.TileLocation.Z - Tile.Z);
 		if (DZ > 1)
 			continue;
 		Dist = Max(DX, DY);

@@ -389,6 +389,10 @@ static function string BuildSquadBrief(bool bTurnStart)
 			bTurnStart ? class'X2AccessVocab'.default.BriefUnable : class'X2AccessVocab'.default.BriefDone,
 			Done));
 
+	// A soldier standing in the blast of a burning explosive object (NS-130), at turn start only.
+	if (bTurnStart)
+		class'X2AccessHelper'.static.AppendPart(Result, class'X2AccessExplosives'.static.BlastRangeLine());
+
 	Stack = `SCREENSTACK;
 	if (Stack != none)
 	{
@@ -656,6 +660,9 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	// after the knocks (the word only in Mode 0).
 	bFlanked = class'X2AccessTileReader'.static.IsUnitFlanked(UnitState);
 	AppendPart(Result, bFlanked ? class'X2AccessCoverCues'.static.FlankedWord() : "");
+	// Standing inside the blast of a burning explosive object (NS-130): the area the game paints
+	// when that object is aimed at. Soldiers in range only, one phrase.
+	AppendPart(Result, class'X2AccessExplosives'.static.BlastWords(UnitState));
 
 	WorldData = `XWORLD;
 	TilePos = WorldData.GetPositionFromTileCoordinates(UnitState.TileLocation);

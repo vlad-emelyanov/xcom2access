@@ -949,6 +949,13 @@ var localized string FireTiles_Many;
 var localized string FireAround;
 var localized string PathEndsIn;
 
+// Round 30 (NS-130). A damaged explosive prop that burns until a turn begins, then blows up.
+var localized string ExplosiveObjectBurning;
+var localized string ExplosiveBurning;
+var localized string ExplosiveExploded;
+var localized string InBlastRange;
+var localized string BlastRangeNamed;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

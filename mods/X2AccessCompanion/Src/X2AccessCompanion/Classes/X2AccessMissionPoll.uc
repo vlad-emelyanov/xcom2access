@@ -158,6 +158,7 @@ static function Poll()
 	PollTurnBrief(GRI);
 	class'X2AccessTacticalEvents'.static.PollHeldArrival();
 	class'X2AccessTacticalEvents'.static.PollNoiseIndicator();
+	class'X2AccessExplosives'.static.Poll();
 	// Until the list is visible with rows the baseline is retaken silently every poll.
 	if (!default.bObjBaselined)
 		default.bObjBaselined = PollObjectives(HUD, true);
@@ -188,6 +189,7 @@ static function EndSession()
 	class'X2AccessTacticalEvents'.static.ResetTurnBanner();
 	class'X2AccessTacticalEvents'.static.ResetSpawnNarration();
 	class'X2AccessTacticalEvents'.static.ResetSightings();
+	class'X2AccessExplosives'.static.Reset();
 }
 
 // True once the orientation line has been given. The concealment-ENTERED events stand down until
