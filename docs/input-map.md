@@ -226,6 +226,13 @@ LT + RT chord, so RT is hidden only while LT is held as a modifier (raw trigger 
 to the game and stays the game's until released (`sPassedRightTrigger`), so it is no chord. In Menu and
 Hud RT is PageDown in both states and is hidden always.
 
+⛔ **Squad select is the game's own on X, Y, LT and RT in controller mode (NS-110).** The Menu layer
+hides them and sends Backspace / Space / PageUp / PageDown; on this one recipe every node's Backspace
+and Space, and claims on the synthetic PageUp / PageDown, hand the screen `FXS_BUTTON_X`, `_Y`,
+`_LTRIGGER`, `_RTRIGGER` through `OnUnrealCommand`: launch or next squad, Build Items, Manage Equipment,
+Boost Soldier (`UISquadSelect.uc:1700-1754`; `docs/surfaces/strategy.md`). The triggers stay hidden
+elsewhere.
+
 ⛔ **Y is not Dark Events on the Geoscape, and does nothing there.** The game's own
 `UIStrategyMap.OnUnrealCommand` opens the board on `FXS_BUTTON_Y`, but the Menu layer hides Y from
 the game and maps it to Space, a key the tray does not claim (a synthetic key reaches mod claims

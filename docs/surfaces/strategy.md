@@ -1087,5 +1087,19 @@ Built offline from `SrcOrig`, unverified live.
   title, reward and faction in the SAME stop.
 - Squad select: a short key hint (`SquadCardHint` / `SquadCardHintPad`) rides on the screen
   name, so it is said once per attach and not on a resumed return; it was first put on every
-  card's top control, about 20 words per lateral step. Space / Y on any card control re-reads the
-  soldier.
+  card's top control, about 20 words per lateral step. Space on any card control re-reads the
+  soldier (keyboard, and mouse mode); on a pad Y is not that any more (NS-110, below).
+- ⛔ **Squad select, controller mode: X, Y, LT and RT are the GAME's buttons on every node
+  (NS-110).** `UISquadSelect.OnUnrealCommand` (`UISquadSelect.uc:1700-1754`): X = launch the mission,
+  or the next squad while `AllSquads.Length < SquadCount - 1`; Y = Build Items (only after
+  `T0_M5_WelcomeToEngineering`); LT = Manage Equipment (`OnManageEquipmentPressed`, controller mode
+  only); RT = Boost Soldier (`OnBoostSoldier`, a no-op without the Recovery Chamber). The recipe hands
+  the screen the game's own `FXS_BUTTON_X / Y / LTRIGGER / RTRIGGER` through `OnUnrealCommand`
+  (`SquadSelectPadButton`): X and Y ride every node's `OnSecondary` (Backspace) and `OnTooltip` (Space)
+  as in NS-096; LT and RT arrive as the synthetic PageUp / PageDown, which the claims in
+  `menu_navigator.cpp` (`squadPad`: this recipe, controller mode, synthetic key only) forward, so the
+  triggers stay hidden from the game everywhere else. None of the four handlers reads the focused
+  slot. A launch refused by the game (`LaunchButton` disabled) is also SPOKEN: the button's label,
+  "disabled", and its tooltip reason; the game itself only plays a sound. The `actions` stop still
+  carries launch, Build Items, Boost and Manage Equipment as nodes. Moved: the card's Y re-read of the
+  soldier is keyboard-only; stepping onto the card names it. Keyboard and mouse mode unchanged.

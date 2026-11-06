@@ -203,6 +203,11 @@ inline constexpr int kCmdButtonB = 301;
 // arg 32 returned false and left the soldier, arg 1 returned true and switched it).
 inline constexpr int kCmdBumperLeft = 330;
 inline constexpr int kCmdBumperRight = 331;
+// The triggers (FXS_BUTTON_LTRIGGER / RTRIGGER). Squad select answers them in controller mode with
+// Manage Equipment and Boost Soldier (UISquadSelect.uc:1702-1710). Sent on the release phase like
+// A, B, X and Y: SendRowCommand lists only the directions and bumpers as press-phase.
+inline constexpr int kCmdTriggerLeft = 332;
+inline constexpr int kCmdTriggerRight = 333;
 
 /// Feed one input command to a row (UIMechaListItem.OnUnrealCommand with the release action —
 /// the phase the game's own handlers act on). Game thread only. The return is whether the CALL
