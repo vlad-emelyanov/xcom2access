@@ -847,10 +847,15 @@ var localized string PosShots_Few;
 var localized string PosShots_Many;
 var localized string PosFlankShots;
 var localized string PosHighGround;
-var localized string PosCapped;
 // The go-there verb on an enemy: the label of a shooting spot, and the refusal when none exists.
 var localized string PosShotOn;
 var localized string NoShotSpot;
+// The go-there verb's two move sets (NS-098): the line for a set with nothing in it, bare and
+// naming the selection.
+var localized string NoOneMoveSpot;
+var localized string NoDashSpot;
+var localized string NoOneMoveSpotFor;
+var localized string NoDashSpotFor;
 
 // The Chosen Avenger Defense's Mobile Power Generator, an XComInteractiveLevelActor whose
 // FriendlyDisplayName Firaxis copy-pasted from the stronghold's sarcophagus. The game owns no noun

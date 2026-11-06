@@ -575,29 +575,27 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	local XComWorldData WorldData;
 	local vector TilePos;
 	local int CueFlags;
+	local bool bFlanked;
 
 	Result = class'X2AccessTacticalEvents'.static.UnitName(UnitState);
 	AppendPart(Result, class'X2AccessTacticalReader'.static.DescribeTargetHealth(UnitState));
 	AppendPart(Result, DescribeActions(UnitState));
 	Enemies = class'X2AccessTacticalReader'.static.DescribeVisibleEnemies(UnitState);
 	AppendPart(Result, Enemies);
-	AppendPart(Result, DescribeFlankedNow(UnitState));
+	// The red shield on the soldier's own unit flag (UIUnitFlag.RealizeCover calls UnitState.IsFlanked),
+	// through the ONE shared flank test (X2AccessTileReader.FlankersAtTile): visible enemies only, per
+	// enemy direction, and a soldier on open ground is "No cover", never flanked. The flag counts
+	// every flanker, hidden ones included; the fog rule outranks it here. Said by the flanked tone,
+	// after the knocks (the word only in Mode 0).
+	bFlanked = class'X2AccessTileReader'.static.IsUnitFlanked(UnitState);
+	AppendPart(Result, bFlanked ? class'X2AccessCoverCues'.static.FlankedWord() : "");
 
 	WorldData = `XWORLD;
 	TilePos = WorldData.GetPositionFromTileCoordinates(UnitState.TileLocation);
 	class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, false, CueFlags);
 	class'X2AccessCoverCues'.static.Play(CueFlags,
-		Enemies != "" ? class'X2AccessCoverCues'.default.SelectDelay : 0.0);
+		Enemies != "" ? class'X2AccessCoverCues'.default.SelectDelay : 0.0, bFlanked);
 	return Result;
-}
-
-// The red shield on the soldier's own unit flag (UIUnitFlag.RealizeCover calls UnitState.IsFlanked),
-// through the ONE shared flank test (X2AccessTileReader.FlankersAtTile): visible enemies only, per
-// enemy direction, and a soldier on open ground is "No cover", never "flanked". The flag itself
-// counts every flanker, hidden ones included; the fog rule outranks it here.
-private function string DescribeFlankedNow(XComGameState_Unit UnitState)
-{
-	return class'X2AccessTileReader'.static.DescribeUnitFlanked(UnitState);
 }
 
 // Everything the soldier panel and the unit flag show about this unit, in one line.

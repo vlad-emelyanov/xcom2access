@@ -179,25 +179,30 @@ const Mapping kMap[] = {
     {"RLeft", Source::RStickLeft, 0, kLbWorld, kAny, kPress, VK_PRIOR, kNone, false},
     {"RRight", Source::RStickRight, 0, kLbWorld, kAny, kPress, VK_NEXT, kNone, false},
     {"A", kBtn, XINPUT_GAMEPAD_A, kLbWorld, kFree, kPress, VK_BACK, kNone, false},
-    // LT chords: floor up / down, recenter, re-announce selection, re-announce tile, objectives,
-    // target preview (Left Alt's claim is a pass-through, and Y is hidden, so only the claim runs).
+    // LT chords: floor up / down, recenter, re-announce selection, re-announce tile, one-move spots,
+    // objectives (L3), target preview (Left Alt's claim is a pass-through, and Y is hidden, so only the claim runs).
     {"LT+DUp", kBtn, XINPUT_GAMEPAD_DPAD_UP, kLbWorld, kHeld, kPress, VK_OEM_PERIOD, kCtrl, false},
     {"LT+DDown", kBtn, XINPUT_GAMEPAD_DPAD_DOWN, kLbWorld, kHeld, kPress, VK_OEM_COMMA, kCtrl, false},
     {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbWorld, kHeld, kPress, 'C', kNone, false},
     {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbWorld, kHeld, kPress, 'O', kNone, false},
     {"LT+A", kBtn, XINPUT_GAMEPAD_A, kLbWorld, kHeld, kPress, VK_DELETE, kNone, false},
-    {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbWorld, kHeld, kPress, 'X', kCtrl, false},
+    // LT+X: the go-there verb's ONE-MOVE set (right bracket, object_scanner.cpp; NS-098). The
+    // objectives readout it used to send (Ctrl+X) moved to LT+L3 below. LT+B is the DASH set.
+    {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbWorld, kHeld, kPress, VK_OEM_6, kNone, false},
+    // LT+L3: the objectives readout (Ctrl+X). Hidden from the game only while LT is held (the
+    // buttonsLt mask), so a bare L3 stays the game's Show Character Details.
+    {"LT+L3", kBtn, XINPUT_GAMEPAD_LEFT_THUMB, kLbWorld, kHeld, kPress, 'X', kCtrl, false},
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbWorld, kHeld, kPress, VK_LMENU, kNone, false},
     // The rest of the keyboard's World claims: the scanner's "cursor to selection" slash, the squad
     // brief / tutorial re-read I, the selected-unit readout semicolon. RT is a trigger, so its hide
     // mask is chord-aware (rtLt): RT alone in World stays the game's ability menu.
-    // LT+RB is the ALIAS of LT+B below: the scanner's one go-there verb (apostrophe), so the two
+    // LT+RB is the ALIAS of LT+B below: the scanner's DASH go-there set (apostrophe), so the two
     // chords behave identically. It used to be `/`, plant on the selection; that key stays the
     // keyboard's bare "cursor to the selection", and free aim keeps LT+RB as `/` (aim at it).
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbWorld, kHeld, kPress, VK_OEM_7, kNone, false},
     {"LT+LB", kBtn, XINPUT_GAMEPAD_LEFT_SHOULDER, kLbWorld, kHeld, kPress, 'I', kNone, false},
     {"LT+RT", Source::RightTrigger, 0, kLbWorld, kHeld, kPress, VK_OEM_1, kNone, false},
-    // The scanner's go-there key (apostrophe, object_scanner.cpp). B alone stays the game's.
+    // The scanner's go-there DASH key (apostrophe, object_scanner.cpp). B alone stays the game's.
     {"LT+B", kBtn, XINPUT_GAMEPAD_B, kLbWorld, kHeld, kPress, VK_OEM_7, kNone, false},
     // Context help (? the global claim) on LT+Back in every layer; Back is the game's without LT.
     {"LT+Back", kBtn, XINPUT_GAMEPAD_BACK,

@@ -181,11 +181,12 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | B | the game's | Escape (leave the HUD layer) | the game's | the game's (cancel) | the game's (cancel) | the game's |
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
-| LT + A / X / Y | | | Delete re-announce tile / Ctrl+X objectives / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
-| LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
+| LT + A / X / Y | | | Delete re-announce tile / `]` go there, ONE-MOVE set (object scanner, NS-098) / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
+| LT + L3 | | | Ctrl+X objectives (moved here from LT + X; L3 alone stays the game's Show Character Details) | | | |
+| LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B, the DASH set (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
 | LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
-| LT + B | | | `'` go there: next option for the scanner's selection (object scanner) | | | |
+| LT + B | | | `'` go there, DASH set: next dash option for the scanner's selection (object scanner) | | | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **The pad's soldier switch is LT + RB / LT + LB in the Menu layer**, because the game's own
@@ -238,6 +239,9 @@ game's, the stop is what makes it discoverable, and A on it runs the same `Stick
 companion.
 
 Start, L3 and R3 are the game's in every layer, and so is Back unless LT is held (LT + Back is help).
+The one exception is LT + L3 in World (the objectives readout): the filter hides a chord's button from the
+engine while the raw LT is held (`buttonsLt`, `FilteredGetState`), and a bare L3 is in no layer's
+`buttonsNoLt`, so L3 alone still raises Show Character Details and LT + L3 does not.
 ⚠ The filter judges "LT held" on the raw trigger at the engine's poll, the tick on its own read, so a
 Back pressed while LT is still travelling up is hidden for a poll or two and then shown. That changes
 what the engine sees under an UNCHANGED `dwPacketNumber`, and a reader that skips unchanged packets
@@ -459,18 +463,30 @@ targeting, where the game owns the arrows, Tab and F1-F8. That is the whole supp
 `Bindings=` entry in any input section, so they displace nothing and need no leniency argument (the
 only two lines in `DefaultInput.ini` mentioning `Semicolon` are `WidgetInputAliases` character lists
 for the editor's edit boxes, which bind no command). `;` is the selected-unit readout; `'` (and
-`Shift+'`) is the object scanner's one **go-there** verb (`object_scanner.cpp`, `GoThere`; NS-003):
-it cycles the options for the CURRENT scanner selection (shooting spots for an enemy, the marker and
-objective-ward spots for a marker or object, the entry's own tile for anything else) and, with no
-selection or the Positions category selected, the recommended places to stand, best first. Gated like
-every scanner key on world mode or free aim; in free aim it stays the plain Positions cycle with no
-plant. It was earmarked for the vantage read, which is still unbuilt and would now go on the ring.
-The pad reaches it as `LT + B` in World (B alone stays the game's), and **`LT + RB` is its alias** in
-World (it was `/`, plant on the selection; the keyboard `/` is unchanged, and free aim keeps LT + RB as
-`/`, aim at the selection). No new key, so nothing to check for a conflict: both chords were already
-claimed, the apostrophe has no bare binding, and LT + RB in Menu (F14) is another layer. Each step
-plants the tile cursor silently on the option just spoken, so the next Backspace (pad A) previews
-that move. Stepping the Positions ring (its own key, PageUp/PageDown or the right stick while it is the
+`Shift+'`) is the object scanner's **go-there** verb (`object_scanner.cpp`, `GoThere`; NS-003), and
+since NS-098 the verb is TWO keys split by move cost. Both cycle the options for the CURRENT scanner
+selection (shooting spots for an enemy, the marker and objective-ward spots for a marker or object,
+the entry's own tile for anything else) and, with no selection or the Positions category selected,
+the recommended places to stand, best first; the options are then divided by the game's own move-cost
+test (the reachable-tiles cache's cost against the unit's mobility, the dash flag `ReachWords` and the
+tile cursor use): the ONE-MOVE set (the blue move, the soldier keeps an action) and the DASH set (the
+yellow move). `'` / `Shift+'` and pad `LT + B` (alias `LT + RB`) step the DASH set; `]` / `Shift+]`
+and pad `LT + X` step the ONE-MOVE set. Each set has its own order (the list's), its own position and
+its own "N of M"; an option out of reach this turn is in neither; an empty set says so ("No one-move
+spot", "No dash spot", naming the selection) and never falls back to the other; a changed selection,
+soldier tile or history state resets both. Modes: world mode (the tile cursor, mouse or keyboard
+mode alike, since the keys read the scanner and not the pointer) has both keys; **free aim keeps
+`'` as the plain Positions cycle with no plant and leaves `]` unclaimed (the scanner aims there, and
+the pad's LT + X and LT + B are unmapped in free aim too)**. `]` (VK_OEM_6, `RightBracket`) is
+free: no `Bindings=` entry names it in any section of the game's `DefaultInput.ini` (its only
+mentions are the commented `XboxTypeS_RightShoulder=RightBracket` line and the
+`[Engine.UIInputConfiguration]` key-list the controls screen draws, which bind nothing) or in the
+companion's `XComInput.ini`; the Shift chord therefore has no bare binding to double-fire. The pad
+reaches the DASH set as `LT + B` in World (B alone stays the game's), and **`LT + RB` is its alias**
+in World (it was `/`, plant on the selection; the keyboard `/` is unchanged, and free aim keeps
+LT + RB as `/`, aim at the selection). LT + X used to send Ctrl+X (the objectives readout), which
+moved to **LT + L3** (still Ctrl+X). Each step plants the tile cursor silently on the option just
+spoken, so the next Backspace (pad A) previews that move. Stepping the Positions ring (its own key, PageUp/PageDown or the right stick while it is the
 current ring) also plants the tile cursor on the spot, so the next Backspace (pad A) previews that
 move (a spot with no warning now moves on that one press, a warned one needs a second); no `/` in between (live 2026-11-03: without the plant, the move
 press acted on the old cursor tile).

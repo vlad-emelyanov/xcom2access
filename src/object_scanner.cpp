@@ -109,20 +109,33 @@ void ScanAndFollow(int32_t category, int32_t delta)
     FollowPosition();
 }
 
-// The ONE go-there verb (apostrophe, Shift+apostrophe, pad LT + B and its alias LT + RB): the
-// companion cycles the options for the current scanner selection (shooting spots for an enemy, the
-// marker and objective-ward spots for a marker, the entry's own tile otherwise, the Positions ring
-// with no selection), speaks the option, and answers whether the step landed on a tile. When it did
-// the tile cursor is planted there SILENTLY, since the step just spoke the spot itself, so the next
-// Backspace or pad A previews and moves to exactly it. In free aim the scanner aims instead of
-// walking, so there the key stays the plain Positions cycle with no plant.
-void GoThere(int32_t delta)
+// The go-there verb, in two halves split by move cost (NS-098): the DASH set (apostrophe,
+// Shift+apostrophe, pad LT + B and its alias LT + RB) and the ONE-MOVE set (right bracket,
+// Shift+right bracket, pad LT + X). The companion cycles the options of the chosen set for the
+// current scanner selection (shooting spots for an enemy, the marker and objective-ward spots for a
+// marker, the entry's own tile otherwise, the Positions ring with no selection), speaks the option,
+// and answers whether the step landed on a tile. When it did the tile cursor is planted there
+// SILENTLY, since the step just spoke the spot itself, so the next Backspace or pad A previews and
+// moves to exactly it. In free aim the scanner aims instead of walking, so there the dash key stays
+// the plain Positions cycle with no plant and the one-move key does nothing (it is not even
+// claimed there, see Init).
+constexpr int32_t kSetOneMove = 1;
+constexpr int32_t kSetDash = 2;
+
+void GoThere(int32_t delta, int32_t moveSet)
 {
     if (FreeAim::IsActive()) {
-        ScanAndFollow(kCatPositions, delta);
+        if (moveSet == kSetDash)
+            ScanAndFollow(kCatPositions, delta);
         return;
     }
-    StepCall("GoThere", delta);
+    {
+        struct {
+            int32_t delta;
+            int32_t moveSet;
+        } params{delta, moveSet};
+        Call("GoThere", &params);
+    }
     if (!GameUI::FindCompanionCDO(kScannerClass))
         return;
     int64_t zeros[2] = {};
@@ -268,10 +281,21 @@ void Init()
     // reaches it as LT + B, and LT + RB is its alias (gamepad.cpp). The scoring runs on the game
     // thread inside this call and is cached companion-side until the history or the soldier's tile
     // changes.
-    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { GoThere(1); }),
-        "scanner: go there, next option"});
-    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { GoThere(-1); }),
-        "scanner: go there, previous option"});
+    RegisterClaim({VK_OEM_7, ModNone, active, OnPress([] { GoThere(1, kSetDash); }),
+        "scanner: go there, next dash spot"});
+    RegisterClaim({VK_OEM_7, ModShift, active, OnPress([] { GoThere(-1, kSetDash); }),
+        "scanner: go there, previous dash spot"});
+
+    // ] / Shift+] — the same verb for the ONE-MOVE set (NS-098), the pad's LT + X. Right bracket has
+    // no Bindings= entry in any input section (DefaultInput.ini, the companion's XComInput.ini), so
+    // it displaces nothing and its Shift chord has no bare binding to double-fire. World mode only:
+    // in free aim the scanner aims and nothing of the verb applies, exactly as the pad's LT + X is
+    // not mapped there, so the key is left alone to the game.
+    auto worldOnly = [] { return TileReader::IsActive(); };
+    RegisterClaim({VK_OEM_6, ModNone, worldOnly, OnPress([] { GoThere(1, kSetOneMove); }),
+        "scanner: go there, next one-move spot"});
+    RegisterClaim({VK_OEM_6, ModShift, worldOnly, OnPress([] { GoThere(-1, kSetOneMove); }),
+        "scanner: go there, previous one-move spot"});
 
     // Everything else is reached through the RING rather than through a key of its own. The
     // recon doc budgets THREE dedicated keys — markers, enemies, squad — and cover is the one

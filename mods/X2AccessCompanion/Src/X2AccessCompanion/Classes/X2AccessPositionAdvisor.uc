@@ -23,8 +23,8 @@
 //
 // COST. Two stages, both bounded. Stage one prices every reachable tile cheaply (no traces) and
 // keeps the best SCORE_MAX (80). Stage two runs the visibility queries and the concealment test on
-// those alone. A reach list longer than REACH_MAX is cut and the cut is SPOKEN on the first entry
-// and logged (the loud-cap rule).
+// those alone. A reach list longer than REACH_MAX is cut and the cut is logged with its counts
+// (NS-101 took the spoken clause out at the user's request).
 //
 // TARGET MODE (BuildShootingSpots, the go-there verb on an enemy selection). The same pipeline with
 // ONE more hard filter: the tile must give the selected soldier the chosen enemy as a target. The
@@ -34,7 +34,7 @@
 // hovering the tile. The enemy must be one the squad sees now (the fog rule), so the mode can never
 // name a unit the enemy ring would not. Its cost cap is SHOT_PROBE_MAX: only that many tiles get the
 // per-tile has-a-shot query, chosen by the trace-free stage-one score plus a pull toward tiles within
-// the soldier's sight radius of the enemy, and a cap that drops tiles is SPOKEN (PosCapped).
+// the soldier's sight radius of the enemy, and a cap that drops tiles goes to the log (NS-101).
 //
 // OBJECTIVE MODE (BuildObjectiveSpots, the go-there verb on a marker). The progress term applies
 // with enemies in view as well, so the spots are the ones that gain ground toward that marker.
@@ -55,7 +55,8 @@ struct PosCandidate
 	var bool bOwnTile;
 	var bool bLoot;
 	var bool bHasCover;
-	var int Edge;        // best cover on any edge: 0 none, 1 half, 2 full
+	var bool bFlanked;   // a visible enemy goes around the cover: spoken as the flanked tone
+	var int Edge;       // best cover on any edge: 0 none, 1 half, 2 full
 	var string Label;
 	var string Detail;
 };
@@ -76,49 +77,39 @@ const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-sh
 // scanner's markers ring names, used only while no enemy is visible.
 static function BuildPositions(XComGameState_Unit UnitState, XGUnit Unit, bool bHaveObjective,
 	TTile ObjectiveTile, out array<TTile> OutTiles, out array<string> OutLabels,
-	out array<string> OutDetails)
+	out array<string> OutDetails, out array<int> OutFlanked)
 {
-	local string CapWords, FirstDetail;
-
 	BuildCore(UnitState, Unit, bHaveObjective, ObjectiveTile, false, 0, OutTiles, OutLabels,
-		OutDetails, CapWords);
-
-	// The loud cap: a cut list must say it was cut, on the entry the player hears first.
-	if (CapWords != "" && OutDetails.Length > 0)
-	{
-		FirstDetail = OutDetails[0];
-		class'X2AccessHelper'.static.AppendComma(FirstDetail, CapWords);
-		OutDetails[0] = FirstDetail;
-	}
+		OutDetails, OutFlanked);
 }
 
 // Target mode: spots from which UnitState would have the enemy TargetID as a visible target, best
 // first. Empty when there is none, the enemy is not visible to the squad, or there is no cache; the
-// caller then speaks its refusal. CapWords is empty, or says how many of the reachable tiles were
-// checked when the cost cap dropped some: the caller owes it to the player, with or without spots.
+// caller then speaks its refusal. When the probe cap dropped tiles the counts go to the log only
+// (NS-101: the player does not hear them).
 static function BuildShootingSpots(XComGameState_Unit UnitState, XGUnit Unit, int TargetID,
 	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
-	out string CapWords)
+	out array<int> OutFlanked)
 {
 	local TTile NoTile;
 
 	BuildCore(UnitState, Unit, false, NoTile, false, TargetID, OutTiles, OutLabels, OutDetails,
-		CapWords);
+		OutFlanked);
 }
 
 // Objective mode: the spots ranked with the progress term toward ObjectiveTile on, enemies in view
-// or not. CapWords as above.
+// or not.
 static function BuildObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit, TTile ObjectiveTile,
 	out array<TTile> OutTiles, out array<string> OutLabels, out array<string> OutDetails,
-	out string CapWords)
+	out array<int> OutFlanked)
 {
 	BuildCore(UnitState, Unit, true, ObjectiveTile, true, 0, OutTiles, OutLabels, OutDetails,
-		CapWords);
+		OutFlanked);
 }
 
 private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, bool bHaveObjective,
 	TTile ObjectiveTile, bool bForceObjective, int TargetID, out array<TTile> OutTiles,
-	out array<string> OutLabels, out array<string> OutDetails, out string CapWords)
+	out array<string> OutLabels, out array<string> OutDetails, out array<int> OutFlanked)
 {
 	local XComGameStateHistory History;
 	local XComWorldData WorldData;
@@ -143,7 +134,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
 	OutDetails.Length = 0;
-	CapWords = "";
+	OutFlanked.Length = 0;
 
 	if (UnitState == none || Unit == none || Unit.m_kReachableTilesCache == none)
 		return;
@@ -318,6 +309,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		OutTiles.AddItem(Ranked[i].Tile);
 		OutLabels.AddItem(Ranked[i].Label);
 		OutDetails.AddItem(Ranked[i].Detail);
+		OutFlanked.AddItem(Ranked[i].bFlanked ? 1 : 0);
 	}
 
 	`log("X2Access: positions reach" @ string(Total) @ "priced" @ string(Considered)
@@ -325,22 +317,19 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		@ "target" @ string(TargetID) @ "noshot" @ string(Dropped)
 		@ "spoken" @ string(OutTiles.Length), , 'X2Access');
 
-	// The loud cap, as words for the caller to put on the entry the player hears first (or on its
-	// refusal). The reach list cut at REACH_MAX always counts. In target mode the probe cap counts
-	// too, because it drops tiles that might have had the shot; in positions mode the score cut is a
-	// ranking cut and stays as it was.
+	// The cap is reported in the log only (NS-101: the spoken "checked N of M reachable tiles" clause
+	// was removed at the user's request). The reach list cut at REACH_MAX always counts. In target
+	// mode the probe cap counts too, because it drops tiles that might have had the shot; in
+	// positions mode the score cut is a ranking cut and stays as it was.
 	if (TargetID != 0 && (bTruncated || bEvicted || bStopped))
 	{
 		`log("X2Access: positions target probe stopped after" @ string(Probed) @ "of"
-			@ string(Total), , 'X2Access');
-		CapWords = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.PosCapped,
-			Probed, Total);
+			@ string(Total) @ "reachable tiles", , 'X2Access');
 	}
 	else if (bTruncated)
 	{
-		`log("X2Access: positions reach list cut at" @ string(REACH_MAX), , 'X2Access');
-		CapWords = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.PosCapped,
-			REACH_MAX, Total);
+		`log("X2Access: positions reach list cut at" @ string(REACH_MAX) @ "of" @ string(Total)
+			@ "reachable tiles", , 'X2Access');
 	}
 }
 
@@ -637,7 +626,13 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 		if (Flankers == 0 && C.bHasCover)
 			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosNotFlanked);
 		else if (C.bHasCover)
-			class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.Flanked);
+		{
+			// The flanked TONE says it, played when the spot is announced (the scanner reads
+			// OutFlanked); the word only in Mode 0.
+			C.bFlanked = true;
+			class'X2AccessHelper'.static.AppendComma(Detail,
+				class'X2AccessCoverCues'.static.FlankedWord());
+		}
 		// (no cover: the label already says "No cover", and that is the whole word for it)
 	}
 	else if (bEnemies)

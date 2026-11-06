@@ -164,6 +164,17 @@ focus.
   south centred, followed by a short compass word ("north side"). `Mode` 0 is today's speech, 2 keeps
   the full words. "No cover" stays text where it gates a second press. The soldier-switch line gains
   sound only. Design, timing and the live checklist: `cover-earcons-design.md`.
+- **Flanked is an earcon too (`X2Access_Flanked`, NS-100).** A short harsh DESCENDING two-note buzz
+  (740 Hz then 494 Hz square waves, 200 ms, centred; `tools/make_flanked_earcon.py` writes
+  `Sounds/X2Access_Flanked.wav`), unlike the soft sine knocks and line-of-sight tones. It REPLACES the
+  word wherever the shared flank test reports a flanked state, so "Seen by 2, flanked" is "Seen by 2"
+  plus the tone: the soldier switch, the move preview and its warning, the cursor tile, the arrival
+  line, Squad and cover ring entries, Positions and go-there spots. It is queued by
+  `X2AccessCoverCues.Play(..., bFlanked)` (or `FLANKED_FLAG` in the flags int, for held lines) and
+  sounds once per line, after that landing's knocks. Mouse and keyboard mode alike: it is a tactical
+  readout. `Mode` 0 keeps the spoken word (`FlankedWord`). The words "flanked" that remain are the
+  ones about an ENEMY being flanked by our shot (target preview, shot readout) and "not flanked by
+  visible enemies".
 - **Wall tones are a looping BED on a spawned actor (`X2AccessWallTones`), re-aimed on every
   landing.** WH40KRTAccess's WallTones (WrathAccess's WallToneSystem) on this engine's grid: four
   looping voices, one per compass cardinal, whose volumes rise on the quadratic proximity curve
@@ -309,7 +320,7 @@ The ring is what makes a further category cost one `case` label instead of a key
 
 Keys, all gated on `TileReader::IsActive()` (shared, not recomputed — both surfaces
 must stand down at the same instants): `B` next marker, `.` next enemy, `,` next
-squad member, `J` next cover position, `V` next exit, `'` go there (options for the selection, or the recommended positions),
+squad member, `J` next cover position, `V` next exit, `'` go there, dash set, and `]` go there, one-move set (options for the selection, or the recommended positions; the `]` pair is claimed in world mode only),
 **`Shift`+those six for the PREVIOUS one**,
 `PageDown`/`PageUp` within the category, `Ctrl+PageDown`/`Ctrl+PageUp` next/previous
 NON-EMPTY category (announcing its name), `O` re-announce, `/` plant the tile cursor
@@ -360,8 +371,8 @@ sits.
     integer weights, in the advisor's file.
   - **Cost and caps.** Stage one prices every reachable tile with no traces (best edge,
     `DoesFlankCover` proxy, the player terms) and keeps the best 80; stage two runs the
-    visibility and concealment queries on those. More than 4000 reachable tiles is cut, logged
-    and SPOKEN on the first entry ("checked 4000 of N reachable tiles"). Five entries at most,
+    visibility and concealment queries on those. More than 4000 reachable tiles is cut and logged
+    with its counts (NS-101: the spoken "checked N of M reachable tiles" clause is gone). Five entries at most,
     at least 3 tiles apart. All on the game thread inside the keypress's outbound call; the
     result is cached on the scanner CDO (value types) until the history index, the soldier or
     their tile or the mission (`BattleData.m_iMissionID`) changes, and the remembered selection
@@ -1841,11 +1852,25 @@ built warning first (`BuildMovePreview`) and the press commits at once when noth
 
 ## One go-there verb (NS-003, round 13)
 
-`'` / `Shift+'`, pad `LT + B`, alias `LT + RB` (World only; free aim keeps `/` aim-at-selection) is
-`X2AccessObjectScanner.GoThere`. It cycles the OPTIONS for the current scanner selection, leaves the
-selection alone, and after each step native plants the tile cursor on the option silently
-(`GoThereReady`, then `TileReader::PlantOnMarkerSilently`: the step spoke the spot, the plant must
-not read the tile again). Backspace / pad A then previews or moves per NS-006.
+`X2AccessObjectScanner.GoThere(Delta, MoveSet)`. It cycles the OPTIONS for the current scanner
+selection, leaves the selection alone, and after each step native plants the tile cursor on the option
+silently (`GoThereReady`, then `TileReader::PlantOnMarkerSilently`: the step spoke the spot, the plant
+must not read the tile again). Backspace / pad A then previews or moves per NS-006.
+
+**Two move sets (NS-098).** The options are classified once per list by the game's own move cost
+(`ClassifyOption`: the reachable-tiles cache's path cost against `GetMobility()`, the dash test
+`ReachWords` makes; the soldier's own tile is one move; no cost, so out of reach, is in neither set) and
+each key steps ONE set. **ONE-MOVE** (the blue move, the soldier keeps an action): `]` / `Shift+]`, pad
+`LT + X`. **DASH** (the yellow move): `'` / `Shift+'`, pad `LT + B`, alias `LT + RB`. Each set keeps the
+list's order, has its own position (`GoIndexOne`, `GoIndexDash`) and its own "N of M"; a new list (other
+selection, soldier, soldier tile, history index, mission) resets both. An empty set speaks "No one-move
+spot" / "No dash spot" ("... for <selection>" when one is selected) and never steps the other set;
+an enemy with no shooting spot at all speaks its own refusal instead (the refusal option is flagged and
+is in neither set). With the Positions ring (nothing selected) the same split applies to its five
+entries. Modes: world mode has both keys (keyboard and pad alike; the mouse-mode keyboard behaves as
+keyboard mode, the keys read the scanner, not the pointer). **Free aim** keeps `'` as the plain
+Positions cycle with no plant and does not claim `]` (the scanner aims there; the pad's LT + X and
+LT + B are unmapped in free aim as before).
 
 - **Enemy the squad sees**: shooting spots, `X2AccessPositionAdvisor.BuildShootingSpots`. The same
   pipeline as Positions with one hard filter, `HasShotFrom`: the tile reader's
@@ -1856,8 +1881,9 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
   for a sighted player hovering the tile. Ranking is the Positions score (cover against visible
   enemies, flanked, dash, squad spread, other shots); the label is "Shot on <enemy>, <cover>", the
   line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
-  shot on <enemy> this turn" and the cursor goes to the tile beside the enemy, then (when that tile is out
-  of reach this turn) `BuildObjectiveSpots` toward the enemy. The Lost are enemies and get the same spots.
+  shot on <enemy> this turn" (spoken when the key's set is empty, no plant), and the options that follow
+  it are the ground toward the enemy (`BuildObjectiveSpots`) when the tile beside the enemy is out of
+  reach this turn. The Lost are enemies and get the same spots.
 - **Marker or object** (markers and objects rings): option 1 is the destination, then
   `BuildObjectiveSpots`: the Positions score with the progress term forced on even with enemies in
   view. ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact
@@ -1890,8 +1916,10 @@ not read the tile again). Backspace / pad A then previews or moves per NS-006.
 - **Costs and caps**: Positions keeps REACH_MAX 4000 and SCORE_MAX 80. Target mode probes only the
   best `SHOT_PROBE_MAX` (240) tiles by the stage-one score (plus 20 for tiles within the soldier's
   sight radius of the enemy); the per-tile visibility queries run on those alone. Any cut that can drop
-  a shooting spot (reach list or probe cap) is spoken on the first option or the refusal: "checked 240
-  of 612 reachable tiles".
+  a shooting spot (reach list or probe cap) goes to the log with its counts ("positions target probe
+  stopped after 240 of 612 reachable tiles"). NS-101: the user asked for the spoken "checked N of M
+  reachable tiles" clause to go (2026-11-05), overriding the loud-cap default for this readout; the
+  cut is therefore silent to the player and visible in the log only.
 - **Fog**: only enemies `IsRingEnemy` (the squad sees them now); an enemy that is not visible gives no
   spots and falls to the Positions ring.
 

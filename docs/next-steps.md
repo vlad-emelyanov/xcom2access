@@ -31,12 +31,12 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-008](#ns-008-hacking-on-the-pad) | fixed-unverified | P1 | Hacking on the pad |
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
-| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | open | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
+| [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
-| [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
-| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
+| [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
+| [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
-| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | open | P1 | Pad Targets stop aims at the wrong head |
+| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | fixed-unverified | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -129,7 +129,7 @@ marker named "Plant X4". Still unheard:
 - Mouse mode: HUD entry, aim start line and the shot readout were heard 2026-11-05; the rest is owed.
 
 ### NS-105 Pad Targets stop aims at the wrong head
-`open` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
+`fixed-unverified` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
 
 Heard 2026-11-05 on Gatecrasher, controller mode, three heads: A on "ADVENT Officer, 3 of 3" raised
 "Fire Weapon, 1 of 5. ADVENT Trooper, 3 of 3"; A on the 46 percent trooper (1 of 3) raised the 26
@@ -154,16 +154,16 @@ ability bar's copy is stale or unsorted (default-ability path, `m_iMouseTargeted
 The guard ships unverified against a real mismatch: next time it is heard, read the two log lines.
 
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
-`open` · `P1` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor.uc`, `gamepad.cpp`, `object_scanner.cpp`
+`fixed-unverified` · `P1` · `X2AccessObjectScanner` (`GoThere`, `ClassifyOption`), `object_scanner.cpp`, `gamepad.cpp`
 
-User playtest 2026-11-05: going toward a target, every go-there option was a dash, but the user wanted to
-move one action and still overwatch. Wanted: LT+X steps only options reachable in ONE move (blue move,
-the soldier keeps an action), LT+B only DASH options (today LT+B steps all of them, mixed). Each set
-keeps its own order and "N of M"; an empty set says so ("No one-move spot ...") rather than falling back
-silently. Conflict: LT+X is today Ctrl+X, the objectives readout (`input-map.md`, the controller
-table), so that moves. L3 (Show Character Details) and R3 (Call Skyranger) are the game's in every
-layer, but LT+L3 and LT+R3 are unused and an LT chord hides its button; the user suggested a stick
-click, so LT+L3 is the proposal for the objectives readout. Keyboard: a matching key beside the apostrophe; help pages follow.
+Built: the go-there options are split by the game's move cost into a ONE-MOVE set and a DASH set. Pad
+LT+X and keyboard `]` / `Shift+]` step the one-move set; LT+B (alias LT+RB) and `'` / `Shift+'` the dash
+set; each has its own order, position and "N of M"; an empty set says "No one-move spot" / "No dash spot"
+(with "for <selection>"). The objectives readout moved to LT+L3 (still Ctrl+X). Verify: with a pod in
+view, select an enemy (right stick) then LT+X steps shots reachable with the blue move, LT+B only the
+dashes, and A after either previews exactly the spoken spot; a set with nothing in it says so and does
+not borrow the other's; LT+L3 reads objectives and does NOT open Show Character Details, bare L3 still
+does; keyboard `]` and `'` match; in free aim `]` does nothing and `'` is the plain Positions cycle.
 
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
@@ -178,20 +178,21 @@ the first item stop, the next, then OK; Enter closes. No doubled title. Unproven
 build-time empty list; if a haul ever speaks fewer items than shown, look there.
 
 ### NS-100 Flanked earcon
-`open` · `P1` · `X2AccessUnitReader`, `X2AccessTileReader` (move preview, cursor tile), `X2AccessObjectScanner` (ring entries, go-there labels), `mods/X2AccessCompanion/Sounds/`
+`fixed-unverified` · `P1` · `X2AccessCoverCues`, `X2AccessTileReader`, `X2AccessUnitReader`, `X2AccessObjectScanner`, `X2AccessPositionAdvisor`, `Sounds/X2Access_Flanked.wav`
 
-User playtest 2026-11-05: "flanked" is crucial and gets buried in the middle of long lines. Wanted: a
-distinct sound cue whenever a line reports a flanked state, from the one shared flank test
-(`surfaces/tactical.md`, "One flank test"): the soldier switch, the move preview and its warning, the
-cursor tile, Squad ring and cover-ring entries, go-there spot labels. Decided by the user 2026-11-05: the tone
-REPLACES the word "flanked" ("Seen by N, flanked" keeps "Seen by N"). Add it to the tone glossary (NS-094).
+Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INSTEAD of the word
+"flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
+(its warning keeps "Seen by N", no dangling comma), arrival line, Squad and cover ring entries, and
+Positions and go-there spots. A line with no flank stays silent, a new step cancels a pending tone.
+The tone must be in the NS-094 glossary.
 
 ### NS-101 Drop the "checked N of M reachable tiles" clause
-`open` · `P1` · `X2AccessObjectScanner` / `X2AccessPositionAdvisor.uc` (go-there first step)
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner` (`PosCapped` removed from vocab)
 
-User playtest 2026-11-05: the first go-there step says e.g. "Shot on ADVENT Officer, Low Cover, ...,
-checked 106 of 533 reachable tiles, 2 tiles west, 1 of 5". The clause is not useful to the player;
-remove it from speech (keep it in the log if a developer wants it). Its vocab entries go if unused.
+Built: the first go-there step no longer says "checked N of M reachable tiles"; the counts stay in the
+log ("positions target probe stopped after N of M reachable tiles"). Verify: LT+B or LT+X on an enemy
+with many reachable tiles reads "Shot on <enemy>, <cover>, ..., 2 tiles west, 1 of 5" with no checked
+clause. Note the cut is now silent to the player (the user's request overrides the loud-cap default).
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
 `open` · `P1` · speech path (`src/tts.cpp` / `src/narrator.cpp`, or the producers), `X2AccessHelper`, `X2AccessVocab`, `localization.md`
@@ -1064,7 +1065,8 @@ when it closes.
 User test 2026-11-05: a line-of-sight cue (`X2Access_LOS_Lost`, the cursor crossing into fog) surprised
 the user, because no help page names any of our sounds. Wanted, as in The Last of Us Part II: a
 glossary reachable from the help that names each tone, says what it means, and PLAYS it on demand
-(sight gained / lost, the six cover knocks, the four wall tones). Every new earcon (NS-028) adds its
+(sight gained / lost, the six cover knocks, the four wall tones, and the flanked tone `X2Access_Flanked`,
+NS-100: a descending harsh two-note buzz meaning a line's tile or soldier is flanked). Every new earcon (NS-028) adds its
 entry in the same change, so the glossary grows with the tones.
 
 ### NS-062 Camera bindings and the GOG tutorial
