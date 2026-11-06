@@ -36,6 +36,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-100](#ns-100-flanked-earcon) | open | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | open | P1 | Drop the "checked N of M reachable tiles" clause |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
+| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | open | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -119,12 +120,26 @@ ability, aim start line once, bumper target cycle, shot punctuation on a one-vic
 marker named "Plant X4". Still unheard:
 - Pod-reveal hold: heard in the round 14 journey ("Enemy sighted: ADVENT Priest, Advanced Trooper."
   before the arrival line). Still unheard: the 6 s fallback and the 10 s / 40 s caps.
-- Frozen scanner order: a cycle keeps its starting order, so free aim reaches every enemy.
-- Shot punctuation with several victims (semicolons) and "Blocked, lands" on its own line.
+- Shot punctuation with several victims (semicolons). Gatecrasher's pods never stood close enough for
+  one grenade; needs a bigger pod. (Frozen scanner order and "Blocked, lands" on its own line were
+  heard 2026-11-05, pad and keyboard.)
 - Loot toast: "Collected automatically, nothing to pick up." (the "Loot available" line was heard
   in journey 14, the mission-end variant 2026-11-05).
 - Noise indicator: "Noise heard, <direction>" plus rough distance, at the arrow.
-- All of it in mouse mode.
+- Mouse mode: HUD entry, aim start line and the shot readout were heard 2026-11-05; the rest is owed.
+
+### NS-105 Pad Targets stop aims at the wrong head
+`open` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
+
+Heard 2026-11-05 on Gatecrasher, controller mode, three heads: A on "ADVENT Officer, 3 of 3" raised
+"Fire Weapon, 1 of 5. ADVENT Trooper, 3 of 3"; A on the 46 percent trooper (1 of 3) raised the 26
+percent one. The Targets stop's position K always becomes the shot HUD's position K, but the two
+lists are in different orders. With two troopers the stop's "16 tiles" entry aimed at the 17-tile one, and the other way round.
+Mouse mode (Enter on the same stop, same save) aims at the right head. Likely cause: the game's
+`DirectTargetObject` finds the index in the ability bar's copy of the action and passes it to
+`TargetingMethod.DirectSetTarget`, whose own list the pad sorts differently. Probe first. A likely fix: after
+`SelectEnemyByIndex`, find the ObjectID in `Method.Action.AvailableTargets` and `DirectSetTarget`
+that index. The RB/LB cycle inside the shot HUD reads correctly.
 
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
 `open` · `P1` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor.uc`, `gamepad.cpp`, `object_scanner.cpp`
@@ -344,7 +359,8 @@ reveal speaks through the replay branch (else check `RevealAIEvent`); a first-of
 1. Move preview through fire, poison, acid; an immune unit keeps the clause silent. Unverified:
    `IsImmuneToWorldHazard` takes the effect class name; whether the game pins smoke; killzone and
    laser-scope markers are unclaimed (see NS-026).
-2. Sightings while concealed ("X in view", no reveal), a patrol crossing (moved, out of view), no
+2. Sightings while concealed were heard 2026-11-05 ("ADVENT Trooper in view, 13 tiles south.").
+   Still owed: a patrol crossing (moved, out of view), no
    line interleaved with a reveal. Three-line cap and "N more enemies moved in view" on a big turn.
 3. Hypothesis: in a tutorial replay `EnemyVisibleAtFrame` may return false for lack of a cached
    visibility record, keeping tutorial sightings silent. Run the tutorial to find out.
@@ -360,10 +376,10 @@ raises free aim; keyboard Enter on a blocked tile is still silent, the refusal c
 `fixed-unverified` · `P2` · `X2AccessTacticalReader.BuildEnemyRecords` / `SelectEnemyHead`, `ChosenActivatedRawCall` in `game_ui_tactical.cpp`
 
 Heard 2026-11-05 with ONE head (Sectopod, controller): A on the Targets stop raises the shot HUD on it
-("Fire Weapon, 1 of 11. Sectopod, 1 of 1, HIT 100 percent, ...") and the layer yields. Targets stop, with
-a pod up: Left/Right walk several heads, best shot first; "not targetable" and
-"via squadsight" where they apply; Enter raises the shot HUD on that target and the layer yields
-silently. Check the stop lands on the targeted head without stranding earlier heads, and that hit
+("Fire Weapon, 1 of 11. Sectopod, 1 of 1, HIT 100 percent, ...") and the layer yields. Heard
+2026-11-05 with a pod of three (pad and keyboard): Left/Right walk the heads best shot first (46, 26, 25
+percent), and keyboard Enter raises the shot HUD on the chosen head. The pad's A aims at the wrong
+head (NS-105). Still owed: "not targetable" and "via squadsight" where they apply, and that hit
 chance sweeps on a twelve-head strip cost no visible frame (else key the cache on `m_arrTargets` plus
 the ability). Commands stop on a Chosen mission: six buttons before the reveal (no "Button 7"), the
 seventh with its label and key after it; if an unlabelled seventh survives, log the returned pointer
@@ -563,6 +579,24 @@ Found by the lead driving the pad (controller mode), none traced yet:
 - Level connectors and Exits list the same entries (both "Ladder, ..., 1 of 12" on two maps); check
   that two categories are worth two stops.
 
+Added from the Gatecrasher pod run (same day, pad and keyboard):
+- Banner toasts join title, soldier and body with no separator: "Promotion Earned Rk. Safiya Ghaffar
+  Unlocked Rank: Squaddie", "Skill Event Rk. Safiya Ghaffar XCOM gained 1 Ability Point from a
+  Flanking Shot." Same shape as the Supply Crates toast above.
+- Pad grenade: the first A on THROW FRAG GRENADE says "Free aim, no target" and nothing about the
+  second A that starts the aim (the game creates the grenade targeting method only then). The keyboard
+  says "Arrows to aim". Say the press still owed.
+- Keyboard free aim: the first arrow after picking the grenade speaks "Aiming. On your own tile" and
+  does not step. The second arrow steps.
+- Concealed moves end "Seen by 2" while the squad is still concealed. Check that the clause means
+  what a player would take it to mean.
+- Go-there labels say "Dash" and "2 shots" together, but a dash leaves no action to shoot. If
+  "shots" means visible targets, say so.
+- Turn start sometimes speaks "Your Turn" with no soldier line: twice on Gatecrasher after an enemy
+  turn. Other turns had it ("Rk. Renée Simon. 6 of 6 health. 2 actions").
+- Accepting "Exit to Main Menu?" re-speaks the pause menu row "Exit to Main Menu, button, 8 of 9"
+  before the main menu. In mouse mode, Escape closing the pause menu is silent.
+
 ## Strategy and Geoscape
 
 ### NS-083 GOps WARNING row launches with no line
@@ -636,11 +670,14 @@ mode: all of these but the pad wording.
 ### NS-033 Geoscape clock, kinds and locks in mouse mode
 `fixed-unverified` · `P2` · `X2AccessGeoScanner.DescribeClock`, tray recipe (`surfaces/strategy.md`, the geoscape tray and "The clock")
 
-Pad scan on the parked site is verified. Still owed, mouse mode first:
-1. Tray and ring lead with the kind (scan site noun, `m_strMission`, `MISSION LOCKED!`); check the
-   game words are populated (`just dev-props "cdo=UIStrategyMap"`, double-space tell).
-2. Parked site adds "Avenger here" and "scanning"; a locked site the game's locked word.
-3. Space starts ("Scanning at <site>") and stops ("Scan stopped"); picking another site while
+Pad scan on the parked site is verified. Heard in mouse mode 2026-11-05: the tray leads with the
+kind ("Scan site, Avenger here, LANDMARK: NORTH AMERICA, button, Engineer: 5 Days Remaining, 4 of
+4"), Tab reaches "SCAN SITE, button", Space speaks "Scanning at LANDMARK: NORTH AMERICA" (log
+"clock: scanning 1"). The run stopped there: the game window kept minimizing itself, so keys stopped
+landing. Still owed, mouse mode first:
+1. `m_strMission` and `MISSION LOCKED!` kinds in the tray and ring.
+2. "scanning" on the parked site while it scans; a locked site the game's locked word.
+3. Space stops ("Scan stopped"); picking another site while
    scanning gives one line "Avenger departing for <dest>"; the log's clock baseline reads 60 at rest
    and 43200 scanning; a refused Space speaks NO SCAN AVAILABLE once.
 4. Tab to the actions stop: "Scan Site" / "Stop Time", Enter starts and stops, `m_strScanDisabled`
@@ -755,6 +792,10 @@ Found by the lead driving the pad (controller mode), none traced yet:
   Bare Enter in the multiline epitaph box speaks an empty line; say the line break.
 - Engineer staff slot: A opens the game's in-place dropdown and only its first row is spoken
   ("EMPTY, button"); a player is not told a list opened or that A on EMPTY unstaffs.
+- Geoscape tray (mouse mode, early campaign): three rows read identically, "RESISTANCE HQ, button,
+  Faction not yet met, 1 of 4" to "3 of 4". Name the region or the faction so they differ.
+- Avenger grid: "Alien Machinery. row 2, column 3. [LOCKED]" speaks the game's brackets; the
+  ordinary all-caps rule (NS-102) should cover the word, and the brackets should go.
 
 ## Avenger and Armory
 
@@ -918,14 +959,30 @@ dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns a
 ### NS-057 Mouse-mode run past the shell
 `open` · `P2` · whole mod (`input-map.md`, `dev-harness.md`)
 
-Mouse mode has passed the shell only (load rows, Enter loads the right row). Owed: a mouse-click load must not speak the main menu during the load (the quiet window on UILoadGame.ReadSaveGameComplete); Avenger
-Tab/arrows/Escape/rooms; the HUD (Commands stop, ability names, E/Q, shot and Escape, grenade Enter);
-end turn and enemy-turn narration; no pad layer and `/pad` says none past the shell; `KeyboardGate`
-never logs `controller mode`. Keys: E/Q switch soldiers in world mode, Tab enters the HUD layer once,
-`Shift+B/./,/J/V` walk back without cycling, E/Q are next/previous target in the shot HUD, Ctrl+Tab
-nothing; E/Q on the Armory, Customize and Bonds re-read the name; check what Q does in Squad Select;
-Controls shows E/Q and Ctrl+Q/E. Earlier attempts died at the no-mouse crash (fixed) and in a
-memory-starved session; switch the profile per the agreement and back afterwards.
+Heard in mouse mode 2026-11-05 (keyboard via the harness, Gatecrasher and the "verify a" Avenger):
+- Enter on a load row stays quiet about the main menu during the load.
+- No pad layer past the shell ("layer none"), and `KeyboardGate` logged no `controller mode` after
+  the switch.
+- Tab enters the HUD once ("HUD", "ABILITIES, FIRE WEAPON, key 1, 1 of 5"). The Commands stop reads
+  "END TURN, button, key End, 1 of 6".
+- Enter on a Targets head raises the right shot. E/Q cycle targets in the shot HUD, and Delete re-reads.
+- Enter fires and the shot narration follows. A number key picks the grenade ("Arrows to aim"), the
+  scanner and `/` work in free aim, one Escape speaks "Map", and End ends the turn. Enemy-turn
+  narration plays.
+- E/Q switch soldiers in world mode, and `'` with Backspace moves.
+- Avenger arrows, Tab to the Avenger HUD, Escape back to "Rooms", Enter on a room, and the key-1
+  Bridge shortcut to the Geoscape.
+
+Still owed:
+- A mouse-click load (the quiet window on UILoadGame.ReadSaveGameComplete).
+- Grenade Enter (the throw).
+- `Shift+B/./,/J/V` walk back without cycling. Ctrl+Tab does nothing.
+- E/Q on the Armory, Customize and Bonds re-read the name. Check what Q does in Squad Select.
+- Controls shows E/Q and Ctrl+Q/E.
+- The keyboard's first aim arrow says "On your own tile" instead of stepping (see NS-104).
+
+Switch the profile per the agreement and switch it back afterwards. At the main menu the pad's Menu
+layer still works in mouse mode, so the switch back needs no keyboard.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
