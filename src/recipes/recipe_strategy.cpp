@@ -3079,15 +3079,34 @@ std::unique_ptr<GraphRender> BuildPopup()
         }
     }
 
+    // NS-111: a popup with real buttons opens ON its default button (the first one drawn: the
+    // confirm of a pair, the lone OK), and its title and message are said ONCE, as the buttons'
+    // context, the way the dialog recipe says its question. Arrowing never leaves the message
+    // stop, and the covert confirm's "Begin action" sat on a stop only LB/RB reached. Not for the
+    // generic Continue/Dismiss pair (a guess about an unknown screen) nor UIProgressDialogue
+    // (nothing there answers A or Enter), and not when no text came back, where the no-text line
+    // is the landing so the player hears that the popup is empty.
+    const std::string title = header ? RecField(*header, "title") : std::string();
+    const bool landOnButton = !fallbackChoices && !lines.empty() && screenClass != "UIProgressDialogue";
+    std::string spoken;
+    if (landOnButton)
+        for (const std::string& line : lines)
+            AppendPhrase(spoken, line, ". ");
+
     GraphBuilder b;
     b.BeginStop("message");
 
     // The screen's own title as a context rather than a node: a REPLACED popup gets no fresh
     // attach to speak a screen name with, so the heading has to ride in the node path to be
     // heard at all.
-    const std::string title = header ? RecField(*header, "title") : std::string();
     if (!title.empty())
         b.PushContext(title, "", /*positions*/ false);
+    // The message as a second context over BOTH stops, so the kernel's common-prefix rule says it
+    // on the landing and stays silent on every move between the lines and the buttons after it;
+    // an Up to a line reads that line alone. positions false keeps the lines unstamped, and the
+    // buttons row stamps "1 of 2" regardless (a multi-item row always does).
+    if (!spoken.empty())
+        b.PushContext(spoken, "", /*positions*/ false);
 
     // ⛔ NO StartRow here, and that is the point: a control added outside an open row becomes its
     // OWN single-item row, so the message reads DOWN with Up/Down instead of across with
@@ -3136,6 +3155,9 @@ std::unique_ptr<GraphRender> BuildPopup()
     // spend. Every other popup falls to UpdateResources' `default:` and hides it, so this adds
     // nothing there without the recipe needing to know the switch.
     AddResourceStop(b);
+    // After the trailing stop, as the covert screen does, so the start never points across one.
+    if (landOnButton && !choices.empty())
+        b.SetStart(ControlId::Structural(key + "button/0"));
     return b.Build();
 }
 
@@ -3392,6 +3414,7 @@ std::unique_ptr<GraphRender> BuildSkyrangerArrives()
     const std::vector<WireRecord>& words = FetchSkyrangerArrivesWords();
 
     GraphBuilder b;
+    bool landOnButton = false;
     std::string op, body;
     if (const WireRecord* mission = FindRecord(words, "mission")) {
         op = RecField(*mission, "op");
@@ -3403,13 +3426,28 @@ std::unique_ptr<GraphRender> BuildSkyrangerArrives()
         LOG_WARN("Skyranger arrives: the companion returned no mission words (screen not the current"
                  " one yet, or the reader is missing); the prompt reads its buttons only");
     } else {
+        // NS-111: with the screen's own buttons on the wire the prompt opens ON the first one
+        // (begin the mission), and the operation and its body are said once as the context of
+        // both stops, as the popup recipe does. Without them (the generic pair is a guess) the
+        // stop keeps its empty context and the landing stays on the text.
+        bool realButtons = false;
+        for (const WireRecord& rec : words)
+            if (RecField(rec, "kind") == "button" && !RecField(rec, "label").empty())
+                realButtons = true;
+        landOnButton = realButtons;
+        std::string spoken;
+        if (landOnButton) {
+            AppendPhrase(spoken, op, ". ");
+            AppendPhrase(spoken, body, ". ");
+        }
         b.BeginStop("mission");
-        b.PushContext("", "", /*positions*/ false);
+        b.PushContext(spoken, "", /*positions*/ false);
         if (!op.empty())
             b.AddLabel(ControlId::Structural("skyranger/op"), [op]() { return op; });
         if (!body.empty())
             b.AddLabel(ControlId::Structural("skyranger/body"), [body]() { return body; });
-        b.PopContext();
+        if (!landOnButton)
+            b.PopContext();
     }
 
     // The buttons: begin the mission on Enter, return to the Avenger on Escape — both through
@@ -3445,6 +3483,8 @@ std::unique_ptr<GraphRender> BuildSkyrangerArrives()
         b.AddItem(ControlId::Structural("skyranger/button/" + std::to_string(i)), std::move(vt));
     }
     b.EndRow();
+    if (landOnButton)
+        b.SetStart(ControlId::Structural("skyranger/button/0"));
     return b.Build();
 }
 

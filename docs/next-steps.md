@@ -56,6 +56,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-096](#ns-096-pad-x-is-dead-on-covert-actions) | fixed-unverified | P2 | Pad X is dead on Covert Actions |
+| [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -620,11 +621,9 @@ offers EDIT edits the loadout. Heard on the virtual pad 2026-11-06 (rounds 18-19
 list and from a slot with a required slot empty says "Confirm action, unavailable" and nothing after (the
 stray "selected" is fixed, `gSecondarySelfSpoke`); X with the required slots filled opens the popup
 "Confirm covert action", A, "Covert action started: ..."; Y on a filled slot opens the loadout, B returns to
-it. Open: the confirm popup (UIAlert) opens on its first TEXT row ("Reapers, 2 of 8" ... "Jia Li Pan, 8 of 8")
-and its buttons are a SEPARATE stop reached with LB/RB ("Begin action, button, 1 of 2"), the same shape as
-every UIAlert recipe; a player who only arrows down never hears them. Say if the buttons should be the
-landing, or if the lines should say "LB for buttons". Wider: 58 vanilla `UI*.uc` classes answer
-`FXS_BUTTON_X`; the audit is NS-097.
+it. The confirm popup used to open on its first TEXT row with the buttons on a stop only LB/RB reached; the
+lead chose the buttons as the landing for every such popup (NS-111). Wider: 58 vanilla `UI*.uc` classes
+answer `FXS_BUTTON_X`; the audit is NS-097.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -738,12 +737,40 @@ checkboxes; the toggle path and the purchased-state read are owed together). The
 mouse-only info button has no node (low value: each sitrep is read inline).
 
 ### NS-039 Strategy panels still unread
-`open` · `P3` · `UIFacility`, `UIAvengerHUD` (`surfaces/avenger.md`)
+`open` · `P3` · `UIAvengerHUD` (`surfaces/avenger.md`)
 
-`UIFacility.m_kResearchProgressBar` (the last Flash-only room status panel); `UIAvengerHUD.StaffIcons`
-(unstaffed engineers; probably duplicates the to-do strip's Staffing category, check first); the crew
-status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`, icons on walking pawns: an aid,
-label it as one).
+Left: the crew status indicators (`UIAvengerHUD_SoldierStatusIndicatorContainer`: a bond icon over a soldier
+pawn when two soldiers may bond, a trait icon when `AlertTraits` is set; shown only on top-level facility
+screens and the ant farm). Judged offline 2026-11-06 (batch JA) and NOT built: the container holds only
+pawn pointers and icon panels, never the unit, so the fact (`XComHQ.Crew`, `HasSoldierBondAvailable`,
+`AlertTraits`, `HasBondSoldiersProjectForUnit`) would be a history query, which the read-from-the-screen
+rule ranks last, and it needs a new companion function the offline agent cannot compile, a per-soldier
+status vocabulary and a room-readout hook. The bond half is already the bonds screen's
+"Create bond" cell; the trait half has no other surface. A verifier with the game could build it as a
+labelled aid ("Soldiers present: <name>, bond available / has a trait"); an aid may state only what the
+icons draw, so it must not list soldiers with no icon.
+
+Done in batch JA (NS-039, fixed-unverified, hear it): `UIAvengerHUD.StaffIcons` is NOT a duplicate of the
+to-do strip. The Staffing category says one line, "engineer available", only while an empty engineer slot
+exists, and never counts; the icons are one per unstaffed engineer regardless. So the resource stop now
+ends with "Unstaffed engineers, N" (and the R hotkey line ends with it), read from `CurrentEngineers` while
+the icon list is drawn (`ReadResourceStrip`). The research progress bar is done (NS-109,
+`X2AccessFacilityReader` kind=research). Hear: any room with a free engineer, Tab or R to the resources.
+
+### NS-111 Confirmation popups land on their buttons
+`fixed-unverified` · `P2` · popup recipe (`BuildPopup`), `skyranger arrives` recipe (`recipe_strategy.cpp`), `surfaces/strategy.md`
+
+Lead decision 2026-11-06 (NS-096 note): a popup with text rows and a button stop opens ON its default
+button, the first one drawn, with its title and text said once as the buttons' context. Covers every
+`BuildPopup` screen (UIAlert's 118 variants including the covert "Confirm covert action", the faction,
+bond, Chosen, UFO and sitrep popups) and the Skyranger-arrived prompt. Not landed: the generic
+Continue/Dismiss fallback pair, `UIProgressDialogue`, a popup whose text came back empty (the no-text
+line stays the landing), the dark events board, the bond confirm screen (a structured screen of soldiers
+and benefits, still reading first) and the mission blade (a briefing; Enter on a label already points at
+its buttons). `UIDialogueBox` already landed on its buttons with the question as context. Hear it:
+covert confirm ("Confirm covert action, <text>, Begin action, button, 1 of 2", then A starts it); a
+research report or other one-button alert (text then the button, once); Up and LB/RB still reach the lines
+(a line reads alone, no repeat of the text); the Skyranger arrival; mouse mode.
 
 ### NS-109 Small strategy fixes from the NS-088 reports
 `fixed-unverified` · `P3` · `recipe_avenger.cpp` (room status stop), `recipe_strategy.cpp` (new-staff alerts), `X2AccessFacilityReader`

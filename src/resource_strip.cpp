@@ -59,6 +59,13 @@ std::string BuildLine(const GameUI::ResourceStripView& strip)
             X2Access::Graph::AppendPhrase(pair, Vocab::ResourceLow);
         X2Access::Graph::AppendPhrase(out, pair);
     }
+    // NS-039: the engineer icons the HUD draws beside the strip, said with the same
+    // label-then-number shape as the pairs above.
+    if (strip.unstaffedEngineers > 0) {
+        std::string pair = Vocab::UnstaffedEngineers;
+        X2Access::Graph::AppendPhrase(pair, std::to_string(strip.unstaffedEngineers), " ");
+        X2Access::Graph::AppendPhrase(out, pair);
+    }
     return out;
 }
 
