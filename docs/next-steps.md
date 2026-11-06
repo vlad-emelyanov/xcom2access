@@ -542,22 +542,18 @@ sorts first ("Squad. Lisa Hughes, 2 actions, Unconscious, ..., 1 of 7"); "2 acti
 soldier is fixed in NS-106.
 
 ### NS-108 Round 19 batch HA small tactical fixes
-`fixed-unverified` · `P3` · `unit_info.cpp`, `X2AccessUnitReader.AnnounceNoSwitch`, `X2AccessTacticalReader.FreeAimStep`, `menu_navigator.cpp`, `X2AccessTileReader.DescribeSight`
+`fixed-unverified` · `P3` · `X2AccessTacticalReader.FreeAimStep`, `X2AccessTileReader.DescribeSight`
 
-Built 2026-11-06, none of it heard:
-- A soldier-cycle press that changes nothing (RB or LB in the World layer, E or Q on the keyboard) says
-  "Only <name> can act" when no other soldier has actions. Hear it with one soldier left; with two it
-  must stay silent, and a real switch speaks the soldier as before.
-- Keyboard free aim: the first arrow after picking the grenade steps one tile and speaks the new tile;
-  there is no separate "Aiming. On your own tile" press any more.
-- Accepting "Exit to Main Menu?" no longer re-speaks the pause menu row; the main menu's own line comes
-  next. In mouse mode, Escape closing the pause menu re-reads the selected soldier (controller mode is
-  unchanged).
-- A concealed unit's tile sight clause says "In sight of 2" (enemies with line of sight to the tile, the
-  game's eye icon on their flags) instead of "Seen by 2"; unconcealed units still say "Seen by".
-- Level connectors and Exits list the same ladders and ramps on purpose (two questions, one shared
-  contributor; `surfaces/tactical.md`, world.exits). Nothing changed; say if the second stop is still
-  not worth its presses.
+Heard 2026-11-06 (round 19, controller, Campaign 11 Turn 2): RB/LB with one soldier able to act say "Only
+Mulder can act", with four it switches with no extra line, silent in the enemy turn; Exit to Main Menu
+accepted goes straight to "Main menu" with no pause row; concealed tile cursor says "In sight of 2" /
+"In sight of 1". Still unheard:
+- Keyboard free aim: the first arrow after picking the grenade steps one tile and speaks the new tile
+  (no separate "Aiming. On your own tile" press).
+- Mouse mode: Escape closing the pause menu re-reads the selected soldier.
+- Unconcealed units still say "Seen by".
+- Level connectors and Exits list the same ladders and ramps on purpose (`surfaces/tactical.md`,
+  world.exits); say if the second stop is still not worth its presses.
 
 ### NS-106 Small tactical fixes from the 2026-11-05 reports (batch GB)
 `fixed-unverified` · `P3` · `X2AccessTransientReader`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `X2AccessPositionAdvisor`, `X2AccessMissionPoll`
@@ -604,33 +600,31 @@ staffed ("selected, Staff and cost slots cleared"). Still unheard, controller mo
 - A line break inside game text is a phrase boundary, not a bare space.
 
 ### NS-095 Focus lands on the first section after a sub-screen returns
-`fixed-unverified` · `P2` · `menu_navigator.cpp` (`ParkFocus`, `Detach(covered)`), `surfaces/strategy.md`
+`fixed-unverified` · `P2` · `menu_navigator.cpp` (`SpeakStateAfterChange`, `ParkFocus`), `surfaces/strategy.md`
 
-Cause: the park was refused on the poll the picker was pushed (blank stack walk). Now parked and
-resumed. Hear, in controller mode, Save 27 (Campaign 4): Resistance Ring, Covert Actions, A on an empty
-slot, A on a soldier: "Assigned: <name>", then the slot with its soldier, no "COVERT ACTIONS" title, and
-the next A acts on that slot. Squad select: replace a soldier, then swap a weapon in the loadout; the
-return reads the card it left, not the first section. BROKEN 2026-11-06 (round 18, Save 27, controller): A on an empty
-slot, pick a soldier: SR> "Assigned: Sergeant Katerina Thanos", then SR> "Covert actions", SR> "Available
-operations: Reapers, Hunt the Chosen Warlock: Part I, button, Reward: ..., 1 of 4" (the title and the ops
-list re-read, focus on the ops list, not the slot; the next A then opened slot 1). Same for slot 2
-("Assigned: Corporal Jia Li Pan"). Unheard: mouse mode, and squad select at all (its detach was inferred
-from the covert log).
+Cause found live 2026-11-06 (round 19): batch FA's park was right but never reached. A slot press goes
+through `SpeakStateAfterChange`, whose probe check called the STRICT `Detach()` the moment the picker
+covered the screen; the stack walk is blank then, so `ParkFocus` refused and the log held no "parked focus"
+line. It now detaches as covered. Heard after the fix (Save 27, controller, covert slots 1 and 2): "Assigned:
+<name>" then the slot with its soldier ("Sergeant Katerina Thanos, button, Clear, Edit, 2 of 3" shape), no
+title, log "parked focus ... covert/slot/0" then "resumed parked focus". Unheard: squad select (replace a
+soldier, swap a weapon in the loadout; the same `SpeakStateAfterChange` path) and mouse mode. A park refusal
+now logs its reasons ("park refused on <recipe> (covered, stack readable)"); the personnel picker's own
+"park refused ... covered 1, stack readable 1" on close is expected (the screen is leaving).
 
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
 
-Pad X is now CONFIRM ACTION from any node of the screen (controller mode only), and pad Y on a slot
-that offers EDIT edits the loadout. Hear, Save 27: staff every required slot, press X: "Covert action started: ...".
-With a required slot empty X says the confirm label and "disabled" instead of silence; with another
-action running (button hidden) it says the card's lock line, if any. Keyboard and mouse mode unchanged.
-Heard 2026-11-06 (round 18, Save 27, virtual pad): X from the ops list with slots empty: "Confirm action,
-unavailable" (then a stray "selected"); with the required slots filled: popup "Confirm covert action",
-A, "Covert action started: Behind Enemy Lines, Time remaining: 5 Days"; Y on a filled slot opens the
-soldier's loadout and B returns to that slot. Not exercised: X from a slot node. Open: the confirm popup
-reads its text rows ("Reapers, 2 of 8" ... "Jia Li Pan, 8 of 8") but never names its confirm and cancel
-buttons.
-Wider: 58 vanilla `UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.
+Pad X is CONFIRM ACTION from any node of the screen (controller mode only), and pad Y on a slot that
+offers EDIT edits the loadout. Heard on the virtual pad 2026-11-06 (rounds 18-19, Save 27): X from the ops
+list and from a slot with a required slot empty says "Confirm action, unavailable" and nothing after (the
+stray "selected" is fixed, `gSecondarySelfSpoke`); X with the required slots filled opens the popup
+"Confirm covert action", A, "Covert action started: ..."; Y on a filled slot opens the loadout, B returns to
+it. Open: the confirm popup (UIAlert) opens on its first TEXT row ("Reapers, 2 of 8" ... "Jia Li Pan, 8 of 8")
+and its buttons are a SEPARATE stop reached with LB/RB ("Begin action, button, 1 of 2"), the same shape as
+every UIAlert recipe; a player who only arrows down never hears them. Say if the buttons should be the
+landing, or if the lines should say "LB for buttons". Wider: 58 vanilla `UI*.uc` classes answer
+`FXS_BUTTON_X`; the audit is NS-097.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -754,17 +748,9 @@ label it as one).
 ### NS-109 Small strategy fixes from the NS-088 reports
 `fixed-unverified` · `P3` · `recipe_avenger.cpp` (room status stop), `recipe_strategy.cpp` (new-staff alerts), `X2AccessFacilityReader`
 
-Traced offline from SrcOrig; none heard yet. Both input modes (the stops and presses are shared).
-- Research lab: "Research / SCIENTISTS: 0" was the game's own crew line (`UIFacility_Powercore.BuildSkillPanel`,
-  head scientist not counted, set once at init), not a stale read; the room said nothing about the
-  project just chosen because its progress bar is Flash-only. The status stop now carries the bar:
-  "CURRENT RESEARCH, <tech>, <time left or PAUSED>" (companion `kind=research`), only while a project
-  runs. Verify: choose a research project, land in the lab, Down reads the project line.
-- New soldier or crew alerts: the game queues one eAlert_NewStaffAvailable per person
-  (`DisplayNewStaffPopupIfNeeded`), so four rookies stay four alerts (parity). Each read four lines
-  (attention banner, title, person, bonus); now one line, title and person and bonus, banner dropped,
-  for the exact four-line shape (a person with open staff slots keeps plain lines). Verify: a
-  Gatecrasher new game or any crew arrival.
+Heard 2026-11-06 (round 19, controller): after choosing The Lost Autopsy the lab room reads "Current
+research, The Lost Autopsy, 2 Days, 2 of 5" (and "No active research" before). Unheard: the new-staff alert
+as one line (no crew arrival appeared; a Gatecrasher new game or any recruit hits it). Mouse mode.
 
 ### NS-088 Small strategy reports from journey 14
 `open` · `P3` · alert and research recipes
@@ -800,7 +786,7 @@ weapon upgrade A "Select upgrade, Advanced Stock, button, Missed Shots Do Damage
 bonds: a soldier switch (LT+RB) speaks "Rookie Mathis Jacobs" and the first row once, ranks once and in
 full; a locked room reads "Alien Machinery. row 3, column 1. Locked" with no brackets. Still unheard:
 - Pad X on Dark Events (reveal first affordable): check where it lands.
-- Memorial: the epitaph action reads "ADD EPITAPH" while there is none (the card shows it as X; the
+- Memorial: heard 2026-11-06 (round 19, controller): the epitaph action reads "Add epitaph, button, 1 of 3" (RB from the stats). Still unheard: it saving through X. The action used to read "ADD EPITAPH" while there is none (the card shows it as X; the
   virtual pad X and Backspace reached nothing, so it needs the physical pad), and bare Enter in a
   multiline box echoes "New line" (`TextInputNewLine`, `text_input.cpp`; do not save an epitaph). RUS
   line unverified by rule.

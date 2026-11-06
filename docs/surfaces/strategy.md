@@ -821,6 +821,12 @@ different ways at once, and each half of the mod owns one.
   the picker was pushed: the stack walk goes blank until the pushed screen is inited, and `ParkFocus`
   read "not on the stack". A probe-failed detach now parks through a blank walk
   (`Detach(covered)`); the prune drops it if the screen really left.
+  ⛔ That was not the whole fix: a slot press runs `SpeakStateAfterChange`, which found the probe
+  failing the instant the picker covered the screen and called the STRICT `Detach()`, so the park was
+  refused anyway (log: no "parked focus" line, "attached to covert actions" with no "resumed"). Every
+  detach that follows an activation whose probe fails is a COVERED detach. A secondary verb that speaks
+  its own answer sets `gSecondarySelfSpoke`, or the navigator follows it with the focused row's state text
+  (the ops row's stray "selected" after a refused pad X).
 - ⛔ **Selecting a row is DESTRUCTIVE, so once a slot is filled the list stops selecting.**
   `SelectedItemChanged` (`:883`) calls `ClearSlots()` BEFORE switching `ActionRef`, submitting a
   game state that empties the OUTGOING action's staff and cost slots. For a sighted player that
