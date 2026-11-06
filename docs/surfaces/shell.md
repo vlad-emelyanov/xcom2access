@@ -115,6 +115,13 @@ read by the shell recipe, with `UIScreenListener_Difficulty` fixing the rows up.
 named call activated every vanilla row and silently skipped every mod-added one. The game's path
 means the INPUT path, not the handler at its end.
 
+- ⛔ **Accepting a dialog uncovers the pause menu a moment before the game leaves** ("Exit to Main
+  Menu?": the callback hides the pause menu and disconnects 0.15 s later). The pause menu's resumed
+  attach inside 5 s of a dialog ACCEPT is silent (`NoteDialogAccepted`, `menu_navigator.cpp`); a
+  cancel still reads the restored row. In mouse mode, the mission HUD returning within 3 s of the
+  pause menu detaching makes `unit_info.cpp` re-read the selected soldier, so Escape closing the
+  menu is not silent (controller mode is left as it was).
+
 ## My2K legal documents and account login
 
 `UIFiraxisLiveLogin` — the whole Firaxis Live / My2K flow in one screen, switched by UnrealScript

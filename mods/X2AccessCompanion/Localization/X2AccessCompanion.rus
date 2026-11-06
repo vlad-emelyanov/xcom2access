@@ -616,6 +616,10 @@ NoDashSpotFor="Нет клетки для рывка: <XGParam:StrValue0/>"
 ; текста задания («Уничтожьте мобильную электростанцию»).
 ChosenADGeneratorName="Мобильная электростанция"
 
+; Раунд 19 (пакет HA).
+OnlyOneCanAct="Действовать может только <XGParam:StrValue0/>"
+SeenByConcealed="В поле зрения: <XGParam:IntValue0/>"
+
 LadderRowFormat="Операция {0}"
 BondLevelFormat="уровень связи {0}"
 MeterLevelFormat="уровень {0} из {1}"

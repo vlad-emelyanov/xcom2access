@@ -871,6 +871,11 @@ var localized string NoDashSpotFor;
 // name does not override the key (tried 2026-09-17, heard unchanged), so the word is ours.
 var localized string ChosenADGeneratorName;
 
+// Round 19 (batch HA). A soldier-cycle key when no other soldier can act, and the tile sight clause
+// said while the squad is concealed (an enemy with line of sight to the tile has not spotted anyone).
+var localized string OnlyOneCanAct;
+var localized string SeenByConcealed;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

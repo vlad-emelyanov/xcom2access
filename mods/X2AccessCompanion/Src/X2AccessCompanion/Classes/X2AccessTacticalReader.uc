@@ -1606,8 +1606,10 @@ function FreeAimStep(int Cardinal)
 	NativeResult = "";
 	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
 		return;
-	if (EnsureAimPlanted(AbilityState, Shooter, Method, Cursor, WorldData))
-		return;
+	// The first key of an activation plants the aim point on the shooter's tile and then STEPS from
+	// it in the same press (NS-104: the planting used to consume the press, so the first arrow only
+	// said where the aim was and the second one moved it).
+	EnsureAimPlanted(AbilityState, Shooter, Method, Cursor, WorldData);
 
 	if (!class'X2AccessTileReader'.static.CardinalDelta(Cardinal, DX, DY))
 	{
@@ -1654,8 +1656,10 @@ function FreeAimFloor(int Delta)
 	NativeResult = "";
 	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
 		return;
-	if (EnsureAimPlanted(AbilityState, Shooter, Method, Cursor, WorldData))
-		return;
+	// The first key of an activation plants the aim point on the shooter's tile and then STEPS from
+	// it in the same press (NS-104: the planting used to consume the press, so the first arrow only
+	// said where the aim was and the second one moved it).
+	EnsureAimPlanted(AbilityState, Shooter, Method, Cursor, WorldData);
 
 	Probe.X = AimX;
 	Probe.Y = AimY;
@@ -2053,9 +2057,9 @@ private function bool GetAimContext(out UITacticalHUD HUD, out X2TargetingMethod
 	return true;
 }
 
-// Plant the aim point on the SHOOTER'S OWN TILE on the first aim key of each activation, read it
-// out, and consume the press (RT/tile-cursor parity: a cold key must never act blind). Returns
-// true when this call did the planting.
+// Plant the aim point on the SHOOTER'S OWN TILE on the first aim key of each activation. Returns
+// true when this call did the planting. The caller goes on to take its step from that tile in the
+// same press, so the first arrow moves the aim and its line says where it landed (NS-104).
 //
 // Player decision 2026-08-20: a predictable origin beats a convenient one, because every later
 // step is then a known offset from a tile the player already knows. The obvious objection — that

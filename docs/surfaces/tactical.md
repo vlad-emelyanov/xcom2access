@@ -839,6 +839,13 @@ concealment, named buffs and debuffs).
   nobody. That is why this reader is scoped to the SELECTED unit rather than to whatever the
   scanner or cursor points at. Do not generalize the companion's functions to an arbitrary
   unit without splitting that clause off first.
+- **A cycle key that changes nothing gets one line.** The game does nothing when no other soldier has
+  actions (`Visualizer_CycleToNextAvailableUnit` finds nobody), and a sighted player sees nothing
+  change. RB / LB in the World layer (`gamepad.cpp`) and E / Q (an observer in `unit_info.cpp`)
+  only RECORD the press; the tick asks `X2AccessUnitReader.AnnounceNoSwitch` when the poll spoke no
+  selection line within 600 ms. It says "Only <name> can act" only when the selected soldier has
+  actions and no other living soldier does (`UnitHasActionsAvailable`, the cycle's own test); the
+  tutorial (cycling off) and a reflex action stay silent. The keys stay the game's.
 - The team test comes BEFORE the change check and deliberately does NOT record the id:
   `ControllingUnitVisualizer` can follow a unit the player does not command, and recording
   those would make every transient follow look like a change back to your own soldier. The

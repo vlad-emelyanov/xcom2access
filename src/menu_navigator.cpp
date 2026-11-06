@@ -459,6 +459,18 @@ constexpr uint64_t kCampaignStartQuietMs = 8000;
 uint64_t gLoadStartedMs = 0;
 constexpr uint64_t kLoadStartQuietMs = 30000;
 
+// When the player last ACCEPTED a dialog (Recipes::NoteDialogAccepted), 0 when none is pending.
+// Accepting "Exit to Main Menu?" hides the pause menu and disconnects 0.15 s later, but the dialog
+// popping uncovers the pause menu first, and its resumed attach read "Exit to Main Menu, button,
+// 8 of 9" a moment before the main menu (NS-104). A pause menu RESUMED inside the window is quiet.
+uint64_t gDialogAcceptMs = 0;
+constexpr uint64_t kDialogAcceptQuietMs = 5000;
+
+// When the pause menu recipe last detached (0 = never): the unit reader re-reads the selected soldier
+// when the mission HUD comes back within a few seconds of it, so Escape closing the pause menu in
+// mouse mode is not silent (NS-104).
+uint64_t gPauseDetachMs = 0;
+
 // Set by a node's handler (Recipes::RequestAmbientExit) and consumed by Recipes::OnActivate once
 // the handler has returned.
 bool gAmbientExitRequested = false;
@@ -671,6 +683,8 @@ std::optional<GraphState> TakeParkedFocus(const Recipe* recipe, void* screen)
 void Detach()
 {
     const char* name = gActive ? gActive->logName : "?";
+    if (gAttached && gActive == &kPauseMenuRecipe)
+        gPauseDetachMs = GetTickCount64();
     // Tray ENTITY keys only ("geoscape/e<ObjectID>"): a slot key names a position, not a place,
     // and the scan, action and HUD stops are not where an alert took the player from.
     if (gAttached && gActive == &kGeoscapeRecipe
@@ -848,9 +862,17 @@ void Attach()
     if (duringLoad)
         LOG_INFO("MenuNavigator: %s uncovered while a load is in flight - not announced",
             gActive->logName);
+    // The pause menu uncovered by an ACCEPTED dialog is the game leaving (exit to the main menu), not
+    // a return: the cursor is restored and nothing is said. Consumed by any attach but a dialog's.
+    const bool afterDialogAccept = resumed && gActive == &kPauseMenuRecipe && gDialogAcceptMs
+        && GetTickCount64() - gDialogAcceptMs < kDialogAcceptQuietMs;
+    if (gActive != &kDialogRecipe)
+        gDialogAcceptMs = 0;
+    if (afterDialogAccept)
+        LOG_INFO("MenuNavigator: pause menu uncovered by an accepted dialog - not announced");
     const bool quiet = (gGateDetachRecipe == gActive && gGateDetachScreen == gScreen
                            && GetTickCount64() - gGateDetachMs < kGateQuietMs)
-        || afterNarrative || duringLoad;
+        || afterNarrative || duringLoad || afterDialogAccept;
     gGateDetachRecipe = nullptr;
     gGateDetachScreen = nullptr;
     if (quiet)
@@ -1415,6 +1437,11 @@ void RequestAmbientExit()
     gAmbientExitRequested = true;
 }
 
+void NoteDialogAccepted()
+{
+    gDialogAcceptMs = GetTickCount64();
+}
+
 void NoteLoadStarted()
 {
     gLoadStartedMs = GetTickCount64();
@@ -1811,6 +1838,11 @@ void NoteLoadCompleting()
 bool MenuAttached()
 {
     return gAttached && !gActive->ambient;
+}
+
+uint64_t PauseDetachedMs()
+{
+    return gPauseDetachMs;
 }
 
 const char* AttachedRecipeName()

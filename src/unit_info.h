@@ -24,6 +24,12 @@ namespace UnitInfo {
 /// Register key claims. Call during init, BEFORE the game hooks go live.
 void Init();
 
+/// A soldier-cycle key was pressed (the pad's bumper in the World layer; E and Q are observed
+/// inside this module). Records the time and nothing else, so it is safe from the gamepad tick and
+/// the window procedure alike. If the poll speaks no selection line shortly after, the companion
+/// is asked whether the game had nobody else to switch to, and says so (NS-087).
+void NoteSwitchPress();
+
 /// Game-tick pump: the selection-change poll, plus the once-per-mission reset behind it.
 /// Throttled internally — safe to call many times per frame. Game thread only (it makes
 /// outbound ProcessEvent calls). Must run AFTER TacticalHUD::OnTick, whose gates it reads.

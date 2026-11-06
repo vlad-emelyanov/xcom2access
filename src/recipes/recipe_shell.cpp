@@ -750,7 +750,12 @@ std::unique_ptr<GraphRender> BuildDialog()
         vt.Type = &ButtonType();
         vt.Announcements.emplace_back(NodeAnnouncement::Static(choice.label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-        vt.OnActivate = [resolve = choice.Resolve]() { resolve(gScreen); };
+        const bool isAccept = std::string(choice.suffix) == "accept";
+        vt.OnActivate = [resolve = choice.Resolve, isAccept]() {
+            if (isAccept)
+                NoteDialogAccepted();
+            resolve(gScreen);
+        };
         ControlId id = ControlId::Structural(key + choice.suffix);
         buttons.push_back(id);
         b.AddItem(std::move(id), std::move(vt));
