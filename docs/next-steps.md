@@ -58,7 +58,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
-| [NS-063](#ns-063-localization-hearing-pass) | open | P2 | Localization hearing pass |
+| [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | open | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | open | P2 | Audio tone glossary |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | open | P2 | Focus lands on the first section after a sub-screen returns |
@@ -78,7 +78,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-045](#ns-045-chosen-dossier-and-bond-screens) | fixed-unverified | P3 | Chosen dossier and bond screens |
 | [NS-046](#ns-046-black-market) | fixed-unverified | P3 | Black market |
 | [NS-047](#ns-047-campaign-endings-and-the-memorial) | fixed-unverified | P3 | Campaign endings and the memorial |
-| [NS-050](#ns-050-save-screen-and-text-entry) | fixed-unverified | P3 | Save screen and text entry |
 | [NS-051](#ns-051-legacy-listeners-join-with-a-bare-full-stop) | fixed-unverified | P3 | Legacy listeners join with a bare full stop |
 | [NS-053](#ns-053-pause-menu-mod-rows) | fixed-unverified | P3 | Pause menu mod rows |
 | [NS-054](#ns-054-mod-config-menu) | fixed-unverified | P3 | Mod Config Menu |
@@ -279,7 +278,7 @@ Built (same merge): "7 tiles north-west, 2 floors down"; storeys are (|dz| + 1) 
 levels read a bare "up" / "down" and 3-5 levels "1 floor" (a two-level step used to read "1 floor up").
 Heard 2026-11-04: scanner, enemy and squad rings, the enemy-moved line, "south-east", "north-east", bare
 "up" / "down". Still unheard: the new rounding (a two-level and a three-level step), a plural "N floors"
-and "floors down", both languages, aim and sighting lines.
+and "floors down", aim and sighting lines.
 
 ### NS-008 Hacking on the pad
 `fixed-unverified` · `P1` · `hacking_screen.cpp`, Hack pad layer (`input-map.md`), round 8 batch X
@@ -420,7 +419,7 @@ onto a roof from the ground and compare the spoken land tile with `GetTargetLoca
 - Supply crates: `B` before any mark (no detail word; `marked` there means the material test is
   wrong); "marked by ADVENT" never heard; a crate ADVENT takes (a `MissionIcon_Advent` token needs a
   table entry); a dead VIP leaves the ring.
-- Destroyed objectives: the live turret word ("Турель "Адвента""); destroy the Mobile Power Generator
+- Destroyed objectives: the live turret word; destroy the Mobile Power Generator
   while turrets stand and check whether a blast-only turret still wears a flag.
 - One-key-one-entry guard: on a mission with evac, `B` reaches the zone forward and counts 2, not 3.
 - Evac zone in the tile readout: every tile in `GetEvacMinMax` says "Evac zone", including one level
@@ -439,8 +438,7 @@ onto a roof from the ground and compare the spoken land tile with `GetTargetLoca
   quits; with "Show Target Preview" off only Alt answers. Design: drop the "VISIBLE TARGETS:" heading
   on the per-step form; both clauses answer about the cursor tile even out of range.
 - Loot: no pickup line for a kill with no drop, for explosive loot destruction, or for a drop a
-  nearby soldier collects at once; the tutorial replay never speaks loot from a future frame; the
-  Russian line. The loot receipt screen (walk onto a corpse): the HUD layer detaches, the receipt
+  nearby soldier collects at once; the tutorial replay never speaks loot from a future frame. The loot receipt screen (walk onto a corpse): the HUD layer detaches, the receipt
   attaches under the corpse's name, OK releases the visualizer (a silent stall means it did not attach).
 
 ### NS-022 Tactical narration gaps
@@ -772,7 +770,7 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 2. Heard 2026-11-05 (new Gatecrasher-era campaign): A on an EMPTY slot and the grid's own X both open
    build mode, and A there opens "BUILD FACILITY, CHOOSE FACILITY" with the rows (build mode itself
    enters and leaves silently, NS-103). Unheard: recruit with too few supplies (only the game's dialog
-   speaks; Russian `Новобранец нанят: <name>`).
+   speaks).
 3. Promotion class row for a Psi Operative (first earned ability or the locked placeholder).
 
 ### NS-041 Photobooth review is unread
@@ -870,21 +868,10 @@ On a win and a loss: result, difficulty, date, Avatar progress, five stat pages,
 world data exists, Back, Continue, credits. Memorial heard 2026-11-05 (controller): the card (identity,
 last day of service, missions, kills, the stats column with "LOST TO, Warlock", the epitaph); Ctrl+Enter
 saves the epitaph while bare Enter inserts a line (it speaks an empty line, NS-103); single-line save
-naming. Still owed: add to the character pool; labels in the game's language; the crash report's two
+naming. Still owed: add to the character pool; the crash report's two
 fields.
 
 ## Shell and menus
-
-### NS-050 Save screen and text entry
-`fixed-unverified` · `P3` · save recipe, `text_input.cpp`, `recipe_shell.cpp`
-
-Heard 2026-11-05 (controller, English): the new-save row ("NEW SAVE, Save 49, ..."), the name box
-("NAME NEW SAVE, edit box, Save 49, selected", typed over), the save completing ("Working, please wait",
-back to the pause menu), and the overwrite confirmation ("CONFIRM SAVE OVERWRITE. ..."); the terminator
-grep below is empty over the whole session log. Still owed: the Russian session. The text-entry reader
-logs `TextInput: dialog up (... caret N, selection A..B)`. The exit-to-main-menu
-dialog reads one terminator ("…меню? Все несохраненные…") and Save Game "ВВЕДИТЕ НАЗВАНИЕ: edit box";
-then `grep -aoP 'TTS!?: "\K[^"]*' X2Access.log | grep -P '[.!?;:](\.\s|,\s)' | grep -v '\.\.\.'` is empty.
 
 ### NS-051 Legacy listeners join with a bare full stop
 `fixed-unverified` · `P3` · `UIScreenListener_Difficulty`, `_NarrativeContent`, `_KeyBindings`, `X2AccessGeoScanner`
@@ -974,8 +961,7 @@ layer, world, tutorial, Geoscape, Avenger grid, menus, an unread screen saying "
 available.") and press `?`; paging within 8 s and the "Press question mark for more." tail on the
 first page only; every key a page names works (unproven: E/Q and F1-F8 while targeting, Ctrl+X on the
 HUD layer and tutorial, E/Q dead in the tutorial, Escape/Enter in free aim, the Geoscape's R, Tab,
-Home, the Avenger's Escape, the multiline page). Shape-count for double spaces and English inside a
-Russian page. Delete the three legacy `NavHelpData` writes when those screens migrate.
+Home, the Avenger's Escape, the multiline page). Shape-count for double spaces. Delete the three legacy `NavHelpData` writes when those screens migrate.
 
 ### NS-060 Physical pad on the DirectInput path
 `needs-pad` · `P2` · `gamepad.cpp` (`input-map.md`, the controller)
@@ -1018,15 +1004,12 @@ chords and survives Save and restart; finish the GOG tutorial into strategy and 
 
 ## Narration and localization
 
-### NS-063 Localization hearing pass
+### NS-063 Vocab resolution checks
 `open` · `P2` · `localization.md`
 
-In a Russian session: a tile with high/low cover (compare `XLocalizedData.TargetHighCover`/`LowCover`),
-target cover, locked door, evac marker; combat, replay/tutorial, hacking, Avenger, Geoscape,
-objectives, menus, plurals (1/2/5/21/22), punctuation and colour names. Shape-count for English
-fragments and double spaces. Every `Vocab: game label ... not yet available` gets a later `resolved`;
-emergency speech is only "Screen", "Section" or "button". The missing-companion warning resolves
-through `Object.Localize` even when the script package fails.
+Every `Vocab: game label ... not yet available` gets a later `resolved`; emergency speech is only
+"Screen", "Section" or "button". The missing-companion warning resolves through `Object.Localize` even
+when the script package fails. A Russian hearing pass is not wanted (user 2026-11-05).
 
 ## Tooling, process and distribution
 
