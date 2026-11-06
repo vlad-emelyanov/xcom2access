@@ -34,6 +34,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
+| [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | open | P1 | Area attack lines never name who was hit |
+| [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | open | P1 | Fire on the ground and paths through it are silent |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -63,6 +65,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | open | P2 | Bleed-out countdown is not spoken |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -111,6 +114,46 @@ differ. Doc paths below are relative to `docs/`.
 <!-- index:end -->
 
 ## Tactical
+
+### NS-127 Area attack lines never name who was hit
+`open` · `P1` · combat log (`X2AccessTacticalEvents`, the "<unit>: <ability> at <target>" composer)
+
+User report 2026-11-06 (Retaliation, Warlock): Matthew White died with no warning he was the target.
+Log: "Warlock: The Elders grant me their legions." (Spectral Army), "Spectral Zombie in view, 14 tiles
+north-west." then "Spectral Zombie: Spectral Rupture." with NO target, then "Corporal Matthew White, 6
+damage." and "KIA. Matthew White was killed!". Spectral Rupture is the zombie's melee weapon
+(`X2Item_XpackWeapons.CreateTemplate_SpectralZombie_MeleeAttack`, StandardMelee, iRadius 1): an area
+hit, so the line has no primary target and the composer drops "at ...". Sighted: the zombie appears
+beside White and bursts on him. Fix: an ability with no primary target names the units it hit (the
+context's multi targets: "Spectral Zombie: Spectral Rupture at Matthew White"), and the "in view"
+line says where relative to the nearest soldier when it is adjacent (check what the "14 tiles" is
+measured from). Also check that the Warlock's Spectral Army cast itself is spoken (only the taunt was).
+
+### NS-128 Fire on the ground and paths through it are silent
+`open` · `P1` · combat log, `X2AccessPositionAdvisor` / move and melee targeting, hazards scanner
+
+User report 2026-11-06 (same mission): Tatyana Smirnova burned to bleed-out. Log: "Advent Purifier:
+Flamethrower at Sergeant Tatyana Smirnova, Miss." (17:02), then on her turn Rend on a Sectoid ("Hit
+100 percent ... 13 tiles west"), "Smirnova arrived ..." and at once "Tatyana Smirnova is burning."
+(17:04). Burn ticks: 3 damage at 17:09 and 17:12 (to 1 of 9, bleeding out). Two gaps: (a) the missed
+flamethrower left fire on the ground and nothing said so (sighted: the flames on the map); (b) Rend's
+target line and the move she made never said the path or the attack tile was burning (sighted: the
+game's path preview draws hazard markers on fire / acid / poison tiles, `XComPathingPawn` hazard
+markers). Fix: a short "fire on N tiles, <where>" after an ability that starts fire (flamethrower,
+incendiary, explosions; the world's new fire volumes), and the hazard on a move / melee path or
+destination spoken in the targeting line and before a move ("path crosses fire"), using the game's own
+path-hazard test. The hazards scanner already lists fire ("Hazards. Fire, 34 tiles across").
+
+### NS-129 Bleed-out countdown is not spoken
+`open` · `P2` · unit lines (`X2AccessUnitReader`), turn-start summary
+
+Same mission: Smirnova was "bleeding out" from 17:12 to 17:25 (KIA when the timer ran out); every turn
+said "is still bleeding out" and "Cannot act: Smirnova Bleeding Out" but never how many turns are left
+(stuns read "Stunned: 4"). Check parity first: does the game draw the bleed-out turns (unit flag,
+soldier info, tooltip; `X2Effect_Persistent` duration of the BleedingOut effect)? If drawn, speak it
+("Bleeding Out: 2") in the same places as the stun count, and on the last turn say it is the last.
+Also check the HUD offers Stabilize (medikit) to the player in a way the pad reaches.
+
 
 ### NS-001 Round 12 tactical fixes
 `fixed-unverified` · `P1` · `X2AccessTacticalEvents`, `X2AccessObjectScanner`, `X2AccessTacticalReader`, `recipe_tactical.cpp`, `gamepad.cpp` (merged 5a590d2, d1db506 + 59aa962)
