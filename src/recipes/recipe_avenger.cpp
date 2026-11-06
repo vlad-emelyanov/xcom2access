@@ -2815,7 +2815,29 @@ std::unique_ptr<GraphRender> BuildPhotoReview()
         GameUI::PhotoReviewFavorite, false);
     AddPhotoButton(b, "open", PhotoWord(view.open, "m_strOpen"), false, GameUI::PhotoReviewOpen,
         false);
-    return b.Build();
+    std::unique_ptr<GraphRender> render = b.Build();
+
+    // NS-041: the screen's own pad hints are X Favorite, Y Delete, LB Previous, RB Next
+    // (UIPhotoboothReview.OnUnrealCommand). The Menu layer hides the real buttons and sends X as
+    // Backspace (the node's secondary), Y as Space (its tooltip) and the bumpers as Tab / Shift+Tab,
+    // so on EVERY node the game's meaning is handed to the screen through its input path (the
+    // NS-096 pattern). The bumpers are claimed in menu_navigator.cpp (PhotoReviewPadBumper). The
+    // screen is one stop, so our section keys have nothing to do here. Controller mode only.
+    if (render && KeyboardGate::ControllerMode()) {
+        const std::string favoriteWord = PhotoWord(view.favorite, "m_strFavorite");
+        for (GraphNode* node : render->Order) {
+            if (!node)
+                continue;
+            node->Vtable.OnSecondary = [favoriteWord]() {
+                // The mark is drawn only into Flash, so the press names the verb.
+                GameUI::PhotoReviewFavorite(gScreen);
+                gSecondarySelfSpoke = true;
+                Narrator::Say(Narrator::Channel::Aid, favoriteWord);
+            };
+            node->Vtable.OnTooltip = []() { GameUI::PhotoReviewDelete(gScreen); };
+        }
+    }
+    return render;
 }
 
 std::string PhotoReviewName()
@@ -2824,6 +2846,23 @@ std::string PhotoReviewName()
 }
 
 } // namespace
+
+// NS-041: the pad's LB / RB on the photo review, the game's own previous / next photo. Called from
+// the claims in menu_navigator.cpp on the synthetic Shift+Tab / Tab. The screen ignores both under
+// two photos; the place is spoken either way, so the press is never silent.
+void PhotoReviewPadBumper(bool next)
+{
+    void* screen = gScreen;
+    if (!screen)
+        return;
+    if (next)
+        GameUI::PhotoReviewNext(screen);
+    else
+        GameUI::PhotoReviewPrevious(screen);
+    const GameUI::PhotoReviewView now = GameUI::ReadPhotoReview(screen);
+    if (now.valid)
+        Narrator::Say(Narrator::Channel::Focus, PhotoPlace(now));
+}
 
 // ---- the recipes this file defines ----
 //
