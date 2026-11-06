@@ -68,7 +68,11 @@ const char* ChannelName(Channel channel);
 /// Narrate one line, queued in arrival order whatever the channel — callers never decide how a
 /// line is ordered. Pass Source::Flyover when the words were read off the game's own display, so a
 /// state-derived restatement of the same thing can stand down.
-void Say(Channel channel, const std::string& text, Source source = Source::State);
+///
+/// `verbatim` skips the speech normaliser (src/speech_normalise.h) and is for the text-entry echo
+/// alone: what a player typed is read as typed. Every other line is normalised in TTS::Speak.
+void Say(Channel channel, const std::string& text, Source source = Source::State,
+    bool verbatim = false);
 
 /// Game-tick pump: drain the companion's queued narration, then flush ours to the backend.
 /// Throttled internally. Game thread only.

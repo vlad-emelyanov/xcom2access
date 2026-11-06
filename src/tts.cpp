@@ -1,6 +1,7 @@
 #include "tts.h"
 #include "dev_server.h"
 #include "log.h"
+#include "speech_normalise.h"
 #include "vocab.h"
 
 #include <prism.h>
@@ -190,18 +191,36 @@ void Shutdown() {
     LOG_INFO("TTS shut down");
 }
 
-void Speak(const std::string& text) {
+namespace {
+
+// The one tail of Speak and SpeakVerbatim. `raw` is what the caller handed over, `text` what goes to
+// the reader (the same line for the verbatim path).
+void SpeakLine(const std::string& raw, const std::string& text) {
     if (text.empty()) return;
     std::lock_guard<std::mutex> lock(sMutex);
     if (!sAvailable || !sEnabled) return;
     // The speech log: every spoken line, so a session can be reconstructed from X2Access.log
-    // ("what did it actually say when I pressed Left?").
+    // ("what did it actually say when I pressed Left?"). This line shows what Prism was HANDED, the
+    // normalised text; the raw text rides a separate line only when the filter changed something,
+    // and that line must never match the TTS: shape-count pattern in CLAUDE.md.
     LOG_INFO("TTS: \"%s\"", text.c_str());
+    if (raw != text) LOG_DEBUG("TTS raw before normalise: \"%s\"", raw.c_str());
     // Dev harness /speech ring. Deliberately AFTER the availability/enabled gate, next to the
     // log line: the ring answers "what did the player hear", not "what did the mod consider
     // saying" — otherwise a muted session would read as a talkative one.
     DevServer::RecordSpeech(text);
     SpeakRaw(text);
+}
+
+} // namespace
+
+void Speak(const std::string& text) {
+    if (text.empty()) return;
+    SpeakLine(text, SpeechNormalise::Normalise(text));
+}
+
+void SpeakVerbatim(const std::string& text) {
+    SpeakLine(text, text);
 }
 
 void Silence() {
@@ -211,8 +230,10 @@ void Silence() {
 }
 
 void QueueSpeak(const std::string& text) {
+    // Normalised on the way in, like Speak: queued lines reach the reader without passing Speak.
+    std::string normalised = SpeechNormalise::Normalise(text);
     std::lock_guard<std::mutex> lock(sMutex);
-    sQueue.push_back(text);
+    sQueue.push_back(std::move(normalised));
 }
 
 void FlushQueue() {

@@ -35,7 +35,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
-| [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
+| [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | fixed-unverified | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -195,28 +195,22 @@ with many reachable tiles reads "Shot on <enemy>, <cover>, ..., 2 tiles west, 1 
 clause. Note the cut is now silent to the player (the user's request overrides the loud-cap default).
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
-`open` · `P1` · speech path (`src/tts.cpp` / `src/narrator.cpp`, or the producers), `X2AccessHelper`, `X2AccessVocab`, `localization.md`
+`fixed-unverified` · `P1` · `src/speech_normalise.cpp`, `src/speech_normalise_loader.cpp`, `X2AccessRanks.uc`, `X2AccessVocab`, `localization.md`
 
-User request 2026-11-05. Screen readers mangle two things the game prints:
-1. **Short ranks.** "Rk.", "Sq.", "Cpl.", "Sgt.", "Lt.", "Capt.", "Maj.", "Col." (and the Psi and
-   faction ranks) are read as letters or guessed words ("Sq" as "square"). Speak the FULL rank name
-   ("Rookie", "Squaddie", ...). Source the full names from the game's own localisation (the full rank
-   strings beside the short ones, per class), never an English table, so Russian works too; key the
-   substitution by rank and class, not by matching English text.
-2. **All-caps words.** Text such as "+ ADD SOLDIER" on the covert slot is spelled letter by letter by
-   some readers. Send it in sentence case ("Add soldier"): the first letter stays capital, the rest
-   goes lower case. Keep real acronyms (HP, the game's ability acronyms) and numbers intact; Cyrillic
-   capitals the same way. XCOM is NOT an acronym to the ear (user 2026-11-05): it is said as a word,
-   so it is normalised too. Pick the written form by ear on the user's reader (e.g. "X-Com" for
-   "ex-com"; a bare "Xcom" may be read "zcom"). ADVENT gets no exception either (user 2026-11-05):
-   it goes through the ordinary all-caps rule like any other word.
-Decided by the user 2026-11-05: ONE normalisation filter on the way to the reader (every surface at
-once, and the place later rules go), not per-producer fixes. The pass must not touch a text-entry echo
-(`text_input.cpp`) and must keep the `AppendPhrase` terminator rules (`graph-kernel.md`). Shape-count
-the speech ring after it lands for leftover short ranks and all-caps words. Several lines already say
-the rank twice, full and short ("SOLDIER BONDS, Squaddie Sq. Emily Jones", "Rookie, Rk. Fiona Duff,
-Rookie" on the memorial card, "Patrice Fournier, button, Rk. Rookie" on a bond row, heard 2026-11-05):
-expanding the short rank there would read "Squaddie Squaddie", so those lines drop the duplicate.
+Built: one filter in `TTS::Speak` (every line, the narrator and the legacy bridge included; only the
+text-entry echo bypasses it). Short ranks are spoken in full, from the game's own per-class loc;
+ALL-CAPS words come out in sentence case; XCOM is spoken "X-Com" (user 2026-11-05, ADVENT too gets no
+exception). A verifier must hear, and read in the speech ring (`TTS:` lines are the normalised text,
+`TTS raw before normalise:` the original):
+- Squad, bonds, memorial, after action, personnel: no "Rk.", "Sq.", "Cpl." and the rest; each rank said
+  once ("SOLDIER BONDS, Squaddie Emily Jones", memorial "Rookie, Fiona Duff", bond row "Patrice
+  Fournier, button, Rookie"). The log line "SpeechNormalise: N rank pairs read" lists what expands, and
+  any ERROR "is a different full rank in different classes" names a short rank left as printed.
+- Covert slot "+ Add soldier", "Loot recovery": no letter spelling. HP, XP, AP, UFO, AWC, GTS, PCS stay
+  in capitals. A text-entry field still reads typed capitals as typed.
+- Shape-count the ring for leftover `Rk\.|Sq\.|Cpl\.|Sgt\.|Lt\.|Cpt\.|Maj\.|Col\.` and `[A-Z]{3,}`; a
+  real acronym found there goes into `SpeechAcronyms` (INT and RUS), not into code. Not heard: the
+  Russian pass (user 2026-11-05).
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`

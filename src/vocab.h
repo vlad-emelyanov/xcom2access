@@ -29,6 +29,10 @@ struct Word {
 // The generic mod word is only for a missing game CDO, never a copy of the game's label.
 inline constexpr Word ScreenUnnamed{"ScreenUnnamed"};
 inline constexpr Word SectionUnnamed{"SectionUnnamed"};
+// Speech normaliser (src/speech_normalise.h): the all-caps words a reader should still spell, and
+// the way XCOM is written so a reader says it as a word. Read once by speech_normalise_loader.cpp.
+inline constexpr Word SpeechAcronyms{"SpeechAcronyms"};
+inline constexpr Word SpeechXcomWord{"SpeechXcomWord"};
 std::string GameString(const char* className, const char* propertyName,
     const Word& emergency = ScreenUnnamed);
 
