@@ -572,59 +572,13 @@ objective. Objective: Plant X4". Built, still unheard:
 ### NS-125 Engineering build items on the pad
 `fixed-unverified` · `P2` · `recipe_avenger.cpp` (commodity recipe), `menu_navigator.cpp` (claims), `gamepad.cpp`, `input-map.md`
 
-User request 2026-11-06, after trying NS-121: give Engineering's Build Items (`UIInventory_BuildItems`)
-the research list's pad scheme, pad / controller mode only:
-- RB / LB switch the category tab (Items, Weapons, Armor, ...). This is the GAME's own pad meaning
-  there (`UIInventory_BuildItems.uc:504`, help bar `:99`; bumpers clamp at the ends, the D-pad wraps,
-  audit section 5.1), today replaced by our stop change. Use `SwitchCommodityTab` (exists) and speak the
-  new tab and its first row.
-- Left stick / D-pad: the list, as today.
-- Right stick Down / Up: the selected item's details card line by line, the NS-121 mechanism
-  (`CommodityDetailSteps`, cursor per row), enabled for this screen too.
-- The resources (supplies, intel, ...): on a button the screen leaves free; Y suggested by the user,
-  not decided ("maybe Y or some other button"). Same open question as NS-124 for research; settle
-  both together, and check first what Y (the Menu layer's tooltip) reads on these lists.
-The keyboard keeps today's Tab stops.
+Heard 2026-11-06 (round 28, pad, Save 27, Engineering): RB / LB switch Items / Weapons / Armor with the tab name
+then the first row, clamped at both ends (silent), the list really changes, right stick Down / Up reads cost, red
+shortfall ("6 Advent Trooper Corpses, not enough"), time, requirements ("Engineers: 2") and the description by
+sentence, restarting at the first line after a switch, keyboard Tab still steps stops. Done: closed.
 
-Built 2026-11-06 (offline, unheard), pad / controller mode only, keyboard unchanged. The screen is
-told by native's class-chain test (`CommodityView.tabbed`, `UIInventory_BuildItems`), published as a
-flag from Build; the research flag and this one together gate the right-stick claims
-(`CommodityPadDetailsActive`), so the proving ground, black market, PCS and archives stay silent.
-Right stick Down / Up read the selected item's card (cost, red shortfall, time if any, requirements,
-description by sentence; title skipped), silent ends. RB / LB hand the screen the game's own
-`kCmdBumperRight / Left` (not our `SwitchCommodityTab`): the game keeps its clamp (no wrap) and its forced
-repopulate; `DetailSteps::NextTab` only predicts it so an end press is silent. After a switch the cache is
-invalidated, the detail cursor reset, focus lands on the first row, and the new category and that row
-are spoken. The pad help (LT + Back) says it (`HelpPadBuildItems`).
-
-NOT built, the user has not decided: the resources (supplies, intel) button. With RB no longer
-stepping stops on this screen the pad cannot reach the resources stop at all until that is settled
-(with NS-124); the keyboard still reaches it with Tab.
-
-Heard 2026-11-06 (round 27, pad): right stick Down / Up steps "Cost: 30 Supplies", "Est. Time: Instant", then the
-description a sentence per press, Up goes back, ends silent; LT + Back help mentions the bumpers and the right stick;
-keyboard Tab still steps tab / list / details / resources. FAILED: RB / LB never reached `OnCommodityTabPad`. The log
-says "Gamepad: RB -> vk 0x09 (claimed)" and the speech is the generic stop step ("Battle Scanner, 1 of 4", then
-"Resources, Income, (+170 Supplies), 1 of 5"), LB steps back; no "Weapons". Cause: the generic `attached` Tab claims
-(`menu_navigator.cpp` "menu: next stop" / "previous stop", registered around line 1607) come BEFORE the
-`buildItemsPad` Tab claims (around line 1692), so the first match wins and the new claims never fire; the comment
-"Registered BEFORE the generic stop claims" is wrong. Fix: register the two Build Items claims before the generic
-ones. Still unheard after the fix:
-
-What to hear (pad, Engineering, Build Items):
-- RB on Items: "Weapons", then the first weapon row (name, cost, time, built count, red / grey reasons).
-  RB again: "Armor" and its first row. RB at Armor and LB at Items: nothing (no wrap).
-- Right stick Down on that row: the cost line, then the red shortfall if short, the time, the
-  requirements, then the description a sentence per press. Up goes back; the ends are silent.
-- A category switch restarts the stick at the first line; D-pad Left / Right still wrap categories
-  (game's own) without our speech, as before.
-- An empty category (greyed tab): the category name, then the empty-list line.
-- Right stick on the proving ground, black market and PCS: still silent. Keyboard: Tab still steps
-  tabs / list / details / resources, Ctrl+PageDown is the game's.
-
-
-
-## Strategy and Geoscape
+Still unheard: an empty category (all three tabs had items on Save 27): it should speak the tab name and the
+empty-list line.
 
 ### NS-030 Round 12 Geoscape and strategy fixes
 `fixed-unverified` · `P1` · `X2AccessGeoScanner`, Geoscape tray recipe, `X2AccessCovertActionReader`, `X2AccessPopupReader`, `CleanText` (merged 5723f4a, a99332e + 3d9a458)
@@ -1045,6 +999,7 @@ Still unheard (nothing on Save 27's list had them):
 - A project short of its cost: the red shortfall line ("... short") between cost and time.
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
+(Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
 
 ### NS-124 Research list stops after the right stick
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
@@ -1056,6 +1011,9 @@ to the user when they want it: (a) a button the screen leaves free reads the res
 candidate, but Y is the tooltip in the Menu layer today, check what it reads on this list first);
 (b) RB / LB go list to resources directly, skipping the details stop on the pad (the keyboard keeps it,
 it has no right stick). Do not build before the user picks.
+
+Same open question for Build Items (NS-125): its RB / LB now only switch the category tabs, so the pad cannot
+reach the Resources stop there at all (the keyboard still does with Tab); a resources button settles both.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
