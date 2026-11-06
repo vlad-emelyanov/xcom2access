@@ -903,6 +903,12 @@ inline constexpr Word GeoscapeRegionActions{"GeoscapeRegionActions"};
 inline constexpr Word GeoscapeCannotAfford{"GeoscapeCannotAfford"};
 inline constexpr Word GeoscapeNoComms{"GeoscapeNoComms"};
 
+// Pad X and Y on the dark events board (UIAdventOperations.OnUnrealCommand): the game answers a
+// refusal with a sound only, and its buttons are drawn greyed or absent. Ours: it has no words.
+inline constexpr Word AdventNoHidden{"AdventNoHidden"};
+inline constexpr Word AdventRevealRefused{"AdventRevealRefused"};
+inline constexpr Word AdventNoActive{"AdventNoActive"};
+
 // The geoscape clock (docs/surfaces/strategy.md, "The clock"): one line when it starts or stops, and
 // the game's own refusal text when a press cannot start a scan. The Format words take the site or
 // destination name in {0}. GeoScanUnavailable is the emergency word for the refusal, spoken only

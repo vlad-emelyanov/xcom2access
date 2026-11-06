@@ -64,7 +64,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
-| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | open | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
+| [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -608,10 +608,9 @@ controller mode then mouse mode:
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
 in a card's loadout returns to the card left; a soldier picked into an EMPTY slot returns to that slot's card (round 22).
-Round 23 (pad, Save 27, GOps "Operation Blood Shield"): A on REMOVE of the second card lands on the NEIGHBOUR card's
-control, "Rookie, Giordano, 6 of 6 health, 100% will, 2 of 5, Soldier bonds, button", never the emptied slot; the slot
-then reads "Select soldier, 3 of 5" one stop on. STILL OPEN: decide whether Remove should land on the emptied slot.
-Mouse mode unheard.
+Round 24 (offline, unrun): A on REMOVE now suggests the pressed key, so the emptied slot's own card ("Select soldier")
+takes focus through the kernel's family fallback. Verify: Remove the second card, focus lands on "Select soldier" for that
+slot, not the neighbour. Mouse mode unheard.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -654,10 +653,11 @@ category needs mod-owned nouns and a parity decision on naming a covert action t
 ### NS-035 Dark Events board residual
 `fixed-unverified` · `P2` · dark events recipe, `X2AccessDarkEventReader` (`surfaces/strategy.md`, dark events board)
 
-Card reading on the pad is verified. FAILED 2026-11-06 (round 23, controller, Save 27): on the board with a hidden
-card, pad X said nothing and revealed nothing (log "Gamepad: X -> vk 0x08 (no claim)", the board does not act on
-Backspace) and pad Y logged "Y -> vk 0x20 (claimed)" and said nothing, with the board unchanged (the game's own Y is
-`FlipScreenMode`, `Show Active Dark Events`). Both are the Menu layer hiding X and Y from the game (NS-097). Heard in the
+Card reading on the pad is verified. Pad X and Y FAILED 2026-11-06 (round 23: silent, the Menu layer hides them from the
+game). Round 24 (offline, unrun): in controller mode every node's secondary (X) sends the real X through
+`OnUnrealCommand` (reveals the first affordable hidden card, lands on its open face, or speaks "cannot reveal, not enough
+resources" / "no hidden events to reveal") and its tooltip (Y) sends the real Y (flips; "no active dark events" when none).
+Verify both on a board with a hidden card, then Y back. Heard in the
 same run: the intro text rows, "New Alien Facility Construction, Imminent, (Estimated)", "Next Retaliation Strike, 4 Weeks,
 (Estimated)", A on a card's Reveal button focus. Heard 2026-11-05 (controller, Save 27): three cards spoken against
 three drawn (screenshot); the hidden card reads "Hidden Event, 20 Intel", never its name; A on that card's
@@ -824,9 +824,12 @@ ALL CAPS labels and sentence-case them, which lowercases every proper noun after
 New mexico", "Avenger arrived at New mexico", "Resource cache: North america", "Scan site, Reaper HQ: New mexico", while
 the mission blade says "New Mexico" in the same run. Also "Uk English 1, button, Preview: X" in the voice picker (a locale
 name the game stores as "UK English"). A trailing abbreviation point also swallows the separator: "Eastern U.S. button,
-Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10" (AppendPhrase treats the period as a
-terminator; the GOps tray row reads "Guerrilla ops: New Mexico" correctly). Decide: keep the game's mixed-case region
-names (read them from the region state, not the label) and exempt "U.S." from the terminator set.
+Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10".
+
+Round 24 (offline, unrun): all-caps runs are now TITLE case ("New Mexico", "UK English" via the keep-list, "X-Com
+Headquarters"), and a dotted abbreviation of single capitals followed by a space and a lower-case word gets its
+separator back in the normaliser ("Eastern U.S., button"). `AppendPhrase` is unchanged. Not covered: "Western U.S. 8 of
+10" (a digit follows, not a lower-case word). Verify the Geoscape tray and flight lines and the voice picker by ear.
 
 ## Avenger and Armory
 

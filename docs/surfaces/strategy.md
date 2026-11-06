@@ -454,6 +454,13 @@ geoscape button, the report chain and the Avenger HUD hotlink all spawn). It sta
 recipe's screen — `BuildPopup` hands over on the class name — so there is one reader per surface.
 Built from source and never run (`next-steps.md`, dark events board).
 
+- **Pad X and Y (NS-035, never run).** The Menu layer sends X as Backspace and Y as Space and hides the real
+  buttons, so in controller mode every node's secondary sends the real X and its tooltip the real Y through
+  `SendScreenCommand` (the screen's `OnUnrealCommand`; no selection exists on this board to set first). X reveals the
+  first affordable hidden card and suggests its open face as the landing; with none affordable it says
+  `AdventRevealRefused`, with none hidden `AdventNoHidden`. Y flips, or says `AdventNoActive`. Keyboard and mouse
+  keep none of it.
+
 - **Parity gate is the getter, not a flag.** A hidden event is drawn by `UpdateDarkEventCardLocked`:
   the concealed title, the reveal cost, and an unlock caption plus a button only when the reveal
   is affordable. `GetDisplayName` and `GetCost` answer the concealed words while `bSecretEvent`
@@ -835,6 +842,9 @@ different ways at once, and each half of the mod owns one.
   detach that follows an activation whose probe fails is a COVERED detach. A secondary verb that speaks
   its own answer sets `gSecondarySelfSpoke`, or the navigator follows it with the focused row's state text
   (the ops row's stray "selected" after a refused pad X).
+  A control that EMPTIES its own node in place (squad select's Remove: `OnClickedDismissButton` rebuilds
+  the card synchronously) suggests its own pressed key before the rebuild; the kernel's family fallback
+  (`KeyGraph::Reconcile`) then lands on the slot's own "squad/card/N" node, not the neighbour card.
 - ⛔ **Selecting a row is DESTRUCTIVE, so once a slot is filled the list stops selecting.**
   `SelectedItemChanged` (`:883`) calls `ClearSlots()` BEFORE switching `ActionRef`, submitting a
   game state that empties the OUTGOING action's staff and cost slots. For a sighted player that
