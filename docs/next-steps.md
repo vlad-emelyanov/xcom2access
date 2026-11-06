@@ -35,7 +35,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
 | [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | fixed-unverified | P1 | Area attack lines never name who was hit |
-| [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | open | P1 | Fire on the ground and paths through it are silent |
+| [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -145,19 +145,33 @@ Smirnova." before the damage lines; the Warlock's "Warlock: Spectral Army." befo
 was running when this was written); grenades and Purifier cones with a primary target are unchanged.
 
 ### NS-128 Fire on the ground and paths through it are silent
-`open` · `P1` · combat log, `X2AccessPositionAdvisor` / move and melee targeting, hazards scanner
+`fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents.FireLineOnce`), melee targeting line (`X2AccessTacticalReader.DescribeAttackPath`), `X2AccessHelper.PathHazardWords`
 
 User report 2026-11-06 (same mission): Tatyana Smirnova burned to bleed-out. Log: "Advent Purifier:
 Flamethrower at Sergeant Tatyana Smirnova, Miss." (17:02), then on her turn Rend on a Sectoid ("Hit
 100 percent ... 13 tiles west"), "Smirnova arrived ..." and at once "Tatyana Smirnova is burning."
-(17:04). Burn ticks: 3 damage at 17:09 and 17:12 (to 1 of 9, bleeding out). Two gaps: (a) the missed
-flamethrower left fire on the ground and nothing said so (sighted: the flames on the map); (b) Rend's
-target line and the move she made never said the path or the attack tile was burning (sighted: the
-game's path preview draws hazard markers on fire / acid / poison tiles, `XComPathingPawn` hazard
-markers). Fix: a short "fire on N tiles, <where>" after an ability that starts fire (flamethrower,
-incendiary, explosions; the world's new fire volumes), and the hazard on a move / melee path or
-destination spoken in the targeting line and before a move ("path crosses fire"), using the game's own
-path-hazard test. The hazards scanner already lists fire ("Hazards. Fire, 34 tiles across").
+(17:04). Burn ticks: 3 damage at 17:09 and 17:12 (to 1 of 9, bleeding out).
+
+Findings: (a) fire an ability lights is a NEW `XComGameState_WorldEffectTileData` (`WorldEffectClassName`
+`X2Effect_ApplyFireToWorld`) created in the ability's own state by `X2Effect_ApplyFireToWorld.SharedApplyFireToTiles`
+(SrcOrig line ~150), the object the scanner's hazards ring already reads, so a miss counts. (b) The path preview's
+hazard markers are filled by the NATIVE `XComPathingPawn.UpdateHazardMarkerInfo` (private `HazardMarkers`), so the
+test cannot be read, only mirrored; the cursor's move preview already mirrors it (`PathHazards`, "path crosses
+fire", fire / poison / acid, minus `IsImmuneToWorldHazard`) and the go-there spots never end on a hazard tile
+(`X2AccessPositionAdvisor` drops them with the AI's `TileContainsHazard`), their commit press being that same
+preview. The gap was the melee move-attack: the attack tile and route are the game's (`X2TargetingMethod_MeleePath`).
+
+Done: (a) one line per ability after its damage and cover lines, "Fire on 6 tiles, around <unit>" (a unit
+within 2 tiles of the middle of the new fire) or "Fire on 6 tiles, 5 tiles north-west" from the selected soldier;
+only tiles the squad sees now, only fire the ability created (an update of burning fire is skipped).
+(b) `PathHazardWords` now says "path crosses fire" for the way and "ends in fire" for the stop tile, in the move
+preview and, new, in the melee targeting line via `X2TargetingMethod.GetPreAbilityPath`.
+
+To hear: after a Purifier flamethrower (even a miss) "Fire on 5 tiles, around Sergeant Tatyana Smirnova."; Rend on
+a target across burning ground reads "..., 13 tiles west, path crosses fire, ends in fire." Uncompiled and unheard:
+check that the melee path is already updated for the new target when the line is spoken (it is read straight off
+the method), and that the fire state is in the ability frame for incendiary grenades and explosions. Smoke is
+still not spoken. Not done: the move line "walk N tiles" for non-cursor moves other than these.
 
 ### NS-129 Bleed-out countdown is not spoken
 `fixed-unverified` · `P2` · unit lines (`X2AccessUnitReader`), squad brief and turn-start summary (`X2AccessObjectScanner.StatusWords`), `X2AccessHelper.BleedOutWords`

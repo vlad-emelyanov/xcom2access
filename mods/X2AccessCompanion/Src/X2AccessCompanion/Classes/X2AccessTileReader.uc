@@ -1295,41 +1295,11 @@ private function string DescribePathRisks(XComPathingPawn PathingPawn, XComGameS
 // preview press only, never per tick.
 private function string DescribePathHazards(XComPathingPawn PathingPawn, XComGameState_Unit UnitState)
 {
-	local XComWorldData WorldData;
-	local array<TTile> Tiles;
-	local string Kinds;
-	local bool bFire, bPoison, bAcid;
-	local int i;
-
 	if (UnitState == none || PathingPawn == none)
 		return "";
 
-	WorldData = `XWORLD;
-	Tiles = PathingPawn.PathTiles;
-	for (i = 1; i < Tiles.Length; i++)
-	{
-		if (!bFire && WorldData.TileContainsFire(Tiles[i])
-			&& !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyFireToWorld'))
-			bFire = true;
-		if (!bPoison && WorldData.TileContainsPoison(Tiles[i])
-			&& !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyPoisonToWorld'))
-			bPoison = true;
-		if (!bAcid && WorldData.TileContainsAcid(Tiles[i])
-			&& !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyAcidToWorld'))
-			bAcid = true;
-		if (bFire && bPoison && bAcid)
-			break;
-	}
-
-	if (bFire)
-		class'X2AccessHelper'.static.AppendComma(Kinds, class'X2AccessVocab'.default.Fire);
-	if (bPoison)
-		class'X2AccessHelper'.static.AppendComma(Kinds, class'X2AccessVocab'.default.Poison);
-	if (bAcid)
-		class'X2AccessHelper'.static.AppendComma(Kinds, class'X2AccessVocab'.default.Acid);
-	if (Kinds == "")
-		return "";
-	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PathHazards, Kinds);
+	// The mirrored test lives in X2AccessHelper so the melee targeting line says it the same way.
+	return class'X2AccessHelper'.static.PathHazardWords(PathingPawn.PathTiles, UnitState);
 }
 
 // Offset from the active unit in compass words ("3 tiles north-east, 1 floor up"). Always spoken — it

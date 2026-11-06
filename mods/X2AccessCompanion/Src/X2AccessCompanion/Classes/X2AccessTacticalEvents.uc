@@ -133,6 +133,8 @@ var config string CoverBefore;
 
 const MULTI_NAMES_MAX = 3;         // victims named on an area attack line before "and N more"
 const BESIDE_TILES = 2;            // a new enemy this close to a soldier is said to be beside them
+const FIRE_NEAR_TILES = 2;         // a unit this close to the middle of a new fire is named as where it is
+const FIRE_CLAIM_UNIT = -7;        // the unit slot of the fire line in the damage claim set (never a real id)
 const NOTICE_MEMO_MAX = 8;         // spoken notice texts remembered
 const NOTICE_ECHO_SECONDS = 20.0;  // how long a spoken notice still counts as said
 
@@ -227,6 +229,9 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	// block START (OnAbilityActivated) and again here at block COMPLETE. The game triggers damage
 	// and death before 'AbilityActivated', so on this window the line lands after them.
 	Template.AddCHEvent('AbilityActivated', OnAbilityCoverCheck, ELD_OnVisualizationBlockCompleted, 10);
+	// The fire an ability left on the ground (NS-128): drawn when the block has played, so it rides the
+	// same window, after the damage and the cover lines.
+	Template.AddCHEvent('AbilityActivated', OnAbilityFireCheck, ELD_OnVisualizationBlockCompleted, 5);
 
 	// Sightings. Both cutscenes are visualization actions on a state that carries exactly what the
 	// camera shows, and both are watched at block START so the line lands as the camera pans, not at
@@ -1380,6 +1385,114 @@ static function EventListenerReturn OnAbilityCoverCheck(Object EventData, Object
 	CoverCheckOnce(GameState);
 
 	return ELR_NoInterrupt;
+}
+
+// ---------------------------------------------------------------------------
+// Fire left on the ground
+// ---------------------------------------------------------------------------
+
+static function EventListenerReturn OnAbilityFireCheck(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	FireLineOnce(GameState);
+
+	return ELR_NoInterrupt;
+}
+
+// One line per ability that started a fire: "Fire on 6 tiles, around Sergeant Tatyana Smirnova", the
+// fire the map now draws. The source of truth is the world-effect tile data the ability's own state
+// CREATED (X2Effect_ApplyFireToWorld.SharedApplyFireToTiles calls CreateNewStateObject for the new
+// fire), the same objects the object scanner's hazards ring reads, so a miss that still lit the
+// ground (the Purifier's flamethrower) counts. A state object that has an earlier version is an
+// UPDATE of fire already burning (a spread or a tick) and is skipped, so only what this ability lit is
+// counted. Fog parity: a tile the squad does not see now is not drawn, so it is not counted.
+// Where: a unit standing within FIRE_NEAR_TILES of the middle of the fire, else the offset from the
+// selected soldier, the same words every other place line uses.
+static function FireLineOnce(XComGameState GameState)
+{
+	local XComGameStateContext_Ability AbilityContext;
+	local XComGameState_WorldEffectTileData Data;
+	local XComGameState_Unit Unit, Nearest, Active;
+	local XComWorldData WorldData;
+	local FOWTileStatus FOW;
+	local byte GameplayFlags;
+	local TTile T, Center;
+	local string Line, Where;
+	local int i, NTiles, SumX, SumY, DX, DY, DZ, Dist, Best;
+
+	if (GameState == none)
+		return;
+	AbilityContext = XComGameStateContext_Ability(GameState.GetContext());
+	if (AbilityContext == none)
+		return;
+
+	WorldData = `XWORLD;
+	foreach GameState.IterateByClassType(class'XComGameState_WorldEffectTileData', Data)
+	{
+		if (Data.WorldEffectClassName != 'X2Effect_ApplyFireToWorld')
+			continue;
+		if (`XCOMHISTORY.GetPreviousGameStateForObject(Data) != none)
+			continue;
+
+		for (i = 0; i < Data.StoredTileData.Length; i++)
+		{
+			if (Data.StoredTileData[i].Data.NumTurns <= 0)
+				continue;
+			T = Data.StoredTileData[i].Tile;
+			WorldData.GetTileFOWValue(T, FOW, GameplayFlags);
+			if (FOW != eFOWTileStatus_Seen)
+				continue;
+
+			if (NTiles == 0)
+				Center = T;
+			SumX += T.X;
+			SumY += T.Y;
+			NTiles++;
+		}
+	}
+
+	if (NTiles == 0)
+		return;
+
+	DetectHistoryRewind();
+	if (!ClaimDamageNarration(GameState.HistoryIndex, FIRE_CLAIM_UNIT))
+		return;
+
+	Center.X = SumX / NTiles;
+	Center.Y = SumY / NTiles;
+
+	Best = FIRE_NEAR_TILES + 1;
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsDead() || Unit.bRemovedFromPlay || !IsNarratable(Unit))
+			continue;
+		DX = Abs(Unit.TileLocation.X - Center.X);
+		DY = Abs(Unit.TileLocation.Y - Center.Y);
+		DZ = Abs(Unit.TileLocation.Z - Center.Z);
+		if (DZ > 1)
+			continue;
+		Dist = Max(DX, DY);
+		if (Dist < Best)
+		{
+			Best = Dist;
+			Nearest = Unit;
+		}
+	}
+
+	if (Nearest != none)
+		Where = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.FireAround, UnitName(Nearest));
+	else
+	{
+		Active = class'X2AccessTileReader'.static.ActiveUnitState();
+		if (Active != none)
+			Where = class'X2AccessTileReader'.static.OffsetWords(Active.TileLocation, Center);
+	}
+
+	Line = class'X2AccessVocab'.static.Count(NTiles, class'X2AccessVocab'.default.FireTiles_One,
+		class'X2AccessVocab'.default.FireTiles_Few, class'X2AccessVocab'.default.FireTiles_Many);
+	class'X2AccessHelper'.static.AppendComma(Line, Where);
+	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+		Line $= ".";
+	class'X2AccessNarrator'.static.Combat(Line);
 }
 
 // The replay's version: world data is not in the frame, so there is no before and after. A frame

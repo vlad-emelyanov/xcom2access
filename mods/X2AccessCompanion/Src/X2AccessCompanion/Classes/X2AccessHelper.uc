@@ -443,6 +443,61 @@ static function string DescribeHazards(XComWorldData WorldData, TTile Tile)
 	return Result;
 }
 
+// The hazard kinds a path touches, "path crosses fire" for the tiles on the way and "ends in fire" for
+// the tile it stops on, both from the mirrored test described at X2AccessTileReader.DescribePathHazards:
+// a path tile past the unit's own holds fire, poison or acid (XComWorldData.TileContains*) and the
+// moving unit is not immune to it (XComGameState_Unit.IsImmuneToWorldHazard). The game draws these as
+// the hazard markers of the path preview (XComPathingPawn.HazardMarkers, filled by the native
+// UpdateHazardMarkerInfo, so the condition is mirrored and not read). Tiles[0] is the unit's own tile
+// and is skipped. Shared by the cursor's move preview and the melee move-attack targeting line.
+static function string PathHazardWords(array<TTile> Tiles, XComGameState_Unit UnitState)
+{
+	local XComWorldData WorldData;
+	local string Result, Crossed, Ends;
+	local int i, Last;
+
+	if (UnitState == none || Tiles.Length < 2)
+		return "";
+
+	WorldData = `XWORLD;
+	Last = Tiles.Length - 1;
+	for (i = 1; i <= Last; i++)
+	{
+		if (i < Last)
+			AppendHazardKinds(WorldData, UnitState, Tiles[i], Crossed);
+		else
+			AppendHazardKinds(WorldData, UnitState, Tiles[i], Ends);
+	}
+
+	if (Crossed != "")
+		AppendComma(Result, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PathHazards, Crossed));
+	if (Ends != "")
+		AppendComma(Result, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PathEndsIn, Ends));
+	return Result;
+}
+
+// Add the fire, poison and acid words this tile holds to Kinds, each once, for a unit that is not
+// immune to it.
+static function AppendHazardKinds(XComWorldData WorldData, XComGameState_Unit UnitState, TTile Tile, out string Kinds)
+{
+	local string Word;
+
+	Word = class'X2AccessVocab'.default.Fire;
+	if (WorldData.TileContainsFire(Tile) && !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyFireToWorld')
+		&& InStr(Caps(Kinds), Caps(Word)) == INDEX_NONE)
+		AppendComma(Kinds, Word);
+
+	Word = class'X2AccessVocab'.default.Poison;
+	if (WorldData.TileContainsPoison(Tile) && !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyPoisonToWorld')
+		&& InStr(Caps(Kinds), Caps(Word)) == INDEX_NONE)
+		AppendComma(Kinds, Word);
+
+	Word = class'X2AccessVocab'.default.Acid;
+	if (WorldData.TileContainsAcid(Tile) && !UnitState.IsImmuneToWorldHazard('X2Effect_ApplyAcidToWorld')
+		&& InStr(Caps(Kinds), Caps(Word)) == INDEX_NONE)
+		AppendComma(Kinds, Word);
+}
+
 // The Codex's warning is a delayed ability, not a world-effect tile. The active shooter effect
 // retains the target location; stage two's own multi-target style defines the actual blast tiles.
 static function bool GetPsiBombArea(XComGameState_Effect EffectState, out array<TTile> Tiles)

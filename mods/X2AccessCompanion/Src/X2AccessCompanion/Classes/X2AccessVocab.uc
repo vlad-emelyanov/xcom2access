@@ -942,6 +942,13 @@ var localized string BesideUnit;
 // Round 29 (NS-129). The bleed-out status with the turns the unit flag draws beside it.
 var localized string BleedOutTurns;
 
+// Round 29 (NS-128). The fire an ability lit, where it is, and the end of a path in a hazard.
+var localized string FireTiles_One;
+var localized string FireTiles_Few;
+var localized string FireTiles_Many;
+var localized string FireAround;
+var localized string PathEndsIn;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

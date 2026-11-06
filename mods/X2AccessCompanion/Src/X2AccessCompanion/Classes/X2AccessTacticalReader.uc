@@ -655,8 +655,32 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 			AppendComma(Result, RangeWords(ShooterUnit.TileLocation, TargetUnit.TileLocation));
 	}
 
+	// A move-attack (Rend, Slash) walks a path the GAME chooses to the tile it strikes from, and the
+	// preview draws the hazard markers on it. The same warning the cursor's move preview speaks.
+	AppendComma(Result, DescribeAttackPath(HUD, AbilityState));
+
 	AppendPart(Result, DescribeTargetBlast(HUD, AbilityState, TargetRef, bVerbose));
 	return Result;
+}
+
+// "path crosses fire, ends in fire" for the path the targeting method will walk before the ability
+// fires (X2TargetingMethod.GetPreAbilityPath: the melee path's route to its attack tile). Empty for a
+// method with no pre-ability path, and for a path with no hazard on it.
+private function string DescribeAttackPath(UITacticalHUD HUD, XComGameState_Ability AbilityState)
+{
+	local X2TargetingMethod Method;
+	local XComGameState_Unit Shooter;
+	local array<TTile> PathTiles;
+
+	if (HUD.m_kAbilityHUD == none)
+		return "";
+	Method = HUD.m_kAbilityHUD.GetTargetingMethod();
+	if (Method == none || !Method.GetPreAbilityPath(PathTiles))
+		return "";
+
+	Shooter = XComGameState_Unit(
+		`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
+	return class'X2AccessHelper'.static.PathHazardWords(PathTiles, Shooter);
 }
 
 // ---------------------------------------------------------------------------
