@@ -87,7 +87,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
-| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | fixed-unverified | P3 | Controller Map spells the bumpers L B and R B |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
@@ -980,17 +979,14 @@ is touched. Lines, read live, title skipped: cost, the red shortfall, time, requ
 description one sentence per step. The cursor restarts when the list selection changes and on detach.
 The ends are silent and do not wrap (the list's own edge). The pad help (LT + Back) names it.
 
-What to hear (pad, Labs, a project selected, left stick on the list):
-- Right stick Down: the cost line (the game's caption and its cost string), then
-  the red shortfall ("... short") only when something is red, then the time, then requirements if any,
-  then the description a sentence at a time. Each step replaces the last one, with the list's scroll tick.
-- Right stick Up walks back the same lines; Up before the first step, or Down after the last, is silent
-  and keeps the place.
-- Move the list with the left stick, then right stick Down: the FIRST line of the new project, not
-  where the last project stopped.
-- Holding the stick repeats steps. RB still moves to the details stop; the keyboard's keys are unchanged.
-- LT + Back on this screen adds "the right stick up and down read the details of the focused project".
-- Build items, the black market and the archives: the right stick still does nothing.
+Heard 2026-11-06 (pad, Labs, Save 27): the time line, description a sentence per step, cost line for
+autopsies, Up / Down ends silent without wrap, list move restarts at the first line, focus never
+moves, hold repeats without pile-up, LT + Back page, RB / LB / B, Build Items right stick silent.
+
+Still unheard (nothing on Save 27's list had them):
+- A project short of its cost: the red shortfall line ("... short") between cost and time.
+- A project with requirements: the requirements line after the time.
+- Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
@@ -1067,11 +1063,6 @@ The Steam tutorial completion passed. Still owed: tactical `Bindings` on the CDO
 object (Ctrl+Q/E primary, soldier commands ignore Ctrl), on a fresh profile and one that saved old
 bindings; Ctrl+Q/E rotate without cycling a soldier in either release order; Controls shows the
 chords and survives Save and restart; finish the GOG tutorial into strategy and audit `Launch.log`.
-
-### NS-120 Controller Map spells the bumpers L B and R B
-`fixed-unverified` · `P3` · `recipe_shell.cpp` (`kControllerMapRecipe`), `UIGamePad` labels
-
-Found 2026-11-06 (round 26, pad, Avenger): View Controller Map (NS-119 now heard: "Controller Map, Avenger", then 16 lines "A: Accept, 1 of 16" ... "D-pad up and down: Select, 16 of 16", B returns) speaks "L B: Previous, 10 of 16" and "R B: Next, 11 of 16" where every other button is a word or one letter ("Left trigger", "Back"). Fixed: `PadBtnLB`/`PadBtnRB` now say "Left bumper" / "Right bumper" (.int and .rus), matching "Left trigger"; hear it once. Unheard in the same run: the map on other layouts (tactical, Geoscape), and "Back: Unused" on the Avenger.
 
 ## Narration and localization
 
