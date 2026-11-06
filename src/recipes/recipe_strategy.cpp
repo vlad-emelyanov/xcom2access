@@ -2968,6 +2968,21 @@ std::unique_ptr<GraphRender> BuildPopup()
         lines[0] = lead;
     }
 
+    // NS-109: a new soldier or crew member is ONE alert per person in the game too (the HQ queues
+    // one eAlert_NewStaffAvailable per NewCrewMembers entry), so four rookies stay four alerts.
+    // Each paints UpdateData as the generic attention line, the title, the person and the bonus,
+    // and the game frames the first as a banner over the other three. Heard as four arrow lines
+    // times four alerts it was a wall; the attention banner is dropped and title, person and
+    // bonus read as ONE line. Exact four-line shape only: a person with open staff slots feeds a
+    // facility list ahead of the frame, and that alert keeps its plain lines.
+    if ((alertName == "eAlert_NewStaffAvailable" || alertName == "eAlert_NewStaffAvailableSmall")
+        && lines.size() == 4) {
+        std::string lead = lines[1];
+        for (size_t i = 2; i < 4; i++)
+            lead = JoinPhrases(lead, lines[i]);
+        lines.assign(1, lead);
+    }
+
     // Identity carries the text, for the dialog recipe's reason: one popup can be replaced by
     // another between two polls (a callback raising the next alert in the queue), and without
     // the words in the key the differ would see the same node and stay silent about a message

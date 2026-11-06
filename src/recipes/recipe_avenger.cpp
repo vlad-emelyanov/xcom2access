@@ -293,6 +293,17 @@ std::string RoomCovertOpsLine(const GameUI::RoomView& view)
     return JoinParts(*rec, {"label", "title", "time"});
 }
 
+// The Research lab's progress bar - "CURRENT RESEARCH, Skulljack, 12 Days" - which is what a
+// research choice leaves on screen beside the crew count. Absent when no project runs (the game
+// hides the bar then) and on every other room. Same wire read as the covert-op line.
+std::string RoomResearchLine(const GameUI::RoomView& view)
+{
+    const WireRecord* rec = FindRecord(FetchFacilityWords(view), "research");
+    if (!rec)
+        return {};
+    return JoinParts(*rec, {"label", "title", "time"});
+}
+
 std::unique_ptr<GraphRender> BuildRoom()
 {
     GameUI::RoomView view = GameUI::ReadRoom(gScreen);
@@ -369,6 +380,12 @@ std::unique_ptr<GraphRender> BuildRoom()
                 return pos < live.staffSlots.size() ? live.staffSlots[pos] : nullptr;
             }));
         }
+    }
+
+    const std::string research = RoomResearchLine(view);
+    if (!research.empty()) {
+        openRoomStop();
+        b.AddLabel(ControlId::Structural("room/research"), [research]() { return research; });
     }
 
     const std::string covertOps = RoomCovertOpsLine(view);
