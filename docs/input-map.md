@@ -297,7 +297,8 @@ level (below).
 **Pad X is Backspace, so a game verb on `FXS_BUTTON_X` needs a secondary.** The covert actions recipe
 gives every node without its own secondary `LaunchCovertAction`, which hands the screen
 `FXS_BUTTON_X` in controller mode only (`surfaces/strategy.md`, NS-096). No new key is claimed:
-the one Backspace claim already runs the focused node's secondary.
+the one Backspace claim already runs the focused node's secondary. On a covert slot that offers EDIT,
+pad Y (Space, the tooltip claim) runs EDIT, since the slot has no tooltip of its own.
 
 **Virtual pad past the shell.** `/pad` queues a press that the dev build plays three ways: merged into
 `XInputGetState`, read by the mod's own layer, and, unless the mod's layer acts on that input itself,

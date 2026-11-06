@@ -805,8 +805,12 @@ different ways at once, and each half of the mod owns one.
   maps X to Backspace and hides the real X, so `FXS_BUTTON_X` never arrived and X was dead while the
   game's own hint advertised it. In controller mode every node of the screen that has no secondary
   of its own carries `LaunchCovertAction(true)`, which hands the SCREEN `kCmdButtonX` (302) through
-  `OnUnrealCommand` (`:1087`), the input path, as the save screen's delete does. A slot's EDIT keeps
-  its own Backspace: the pad has no other key for it, so X on a slot that offers EDIT edits. The game
+  `OnUnrealCommand` (`:1087`), the input path, as the save screen's delete does, from every node, a
+  slot that offers EDIT included. EDIT is the game's Y, and in controller mode it is the slot's Y
+  (Space, the tooltip key; a slot has no tooltip, so nothing is overridden). It does NOT hand the screen
+  `FXS_BUTTON_Y`: `EditSoldierLoadout` (`:1020`) acts only while `bIsSelectingSlots`, the game's own
+  slot mode that this recipe never enters, so the key would be silent. The slot's own
+  `HandleClick("theButton2")` is called instead (the companion's `EditCovertActionLoadout`). The game
   answers X in every input mode (no `ISCONTROLLERACTIVE` test in that case), but keyboard and mouse
   mode get no secondary here: Backspace stays the game's, Enter on CONFIRM is the launch. A refused
   launch is spoken from what the screen exposes: the button's label with `Disabled` when

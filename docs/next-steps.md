@@ -646,8 +646,8 @@ detach was inferred from the covert log).
 ### NS-096 Pad X is dead on Covert Actions
 `fixed-unverified` · `P2` · covert actions recipe (`recipe_strategy.cpp`, `LaunchCovertAction`), `surfaces/strategy.md`
 
-Pad X is now CONFIRM ACTION from any node of the screen (controller mode only; on a slot that offers
-EDIT, X is still EDIT). Hear, Save 27: staff every required slot, press X: "Covert action started: ...".
+Pad X is now CONFIRM ACTION from any node of the screen (controller mode only), and pad Y on a slot
+that offers EDIT edits the loadout. Hear, Save 27: staff every required slot, press X: "Covert action started: ...".
 With a required slot empty X says the confirm label and "disabled" instead of silence; with another
 action running (button hidden) it says the card's lock line, if any. Keyboard and mouse mode unchanged.
 Wider: 58 vanilla `UI*.uc` classes answer `FXS_BUTTON_X`; the audit is NS-097.

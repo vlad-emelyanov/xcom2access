@@ -3867,8 +3867,16 @@ void BuildCovertActionSlots(GraphBuilder& b, const std::vector<WireRecord>& word
         if (!edit.empty()) {
             vt.Announcements.emplace_back(NodeAnnouncement::Static(edit));
             vt.Announcements.back().Kind = AnnouncementKinds::Value;
-            vt.OnSecondary
-                = [index]() { CallCovertActionSlotVerb("EditCovertActionLoadout", index); };
+            // Controller mode: Backspace is the pad's X, which launches from every node (NS-096),
+            // so EDIT rides pad Y, the Space that reads a tooltip. A slot has no tooltip, so Y is
+            // free on this node. The game's own Y (FXS_BUTTON_Y -> EditSoldierLoadout) works only
+            // inside its slot-selection mode, which this recipe never enters, so the slot's own
+            // handler is called, the same HandleClick("theButton2") that path ends in.
+            auto editSlot = [index]() { CallCovertActionSlotVerb("EditCovertActionLoadout", index); };
+            if (KeyboardGate::ControllerMode())
+                vt.OnTooltip = editSlot;
+            else
+                vt.OnSecondary = editSlot;
         }
 
         b.AddItem(ControlId::Structural("covert/slot/" + std::to_string(index)), std::move(vt));
