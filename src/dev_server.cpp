@@ -728,6 +728,16 @@ long long QueryInt(const std::string& query, const char* name, long long fallbac
     return _strtoi64(value.c_str(), nullptr, 10);
 }
 
+// NS-069: every send/recv failure says which handle, which WSA error and how far it got, so a
+// session that sees a reset shows whether the handle was closed under us (WSAENOTSOCK 10038) or the
+// peer reset it (WSAECONNRESET 10054 / WSAECONNABORTED 10053). A recv of 0 is an orderly close.
+void LogSocketFailure(const char* what, SOCKET sock, int result, size_t bytesSoFar)
+{
+    const int err = WSAGetLastError();
+    LOG_WARN("Dev server: %s failed on socket %llu: result %d, WSAGetLastError %d, %zu bytes so far",
+        what, static_cast<unsigned long long>(sock), result, result == 0 ? 0 : err, bytesSoFar);
+}
+
 bool RecvRequest(SOCKET sock, Request& out, int& status)
 {
     std::string buf;
@@ -740,6 +750,7 @@ bool RecvRequest(SOCKET sock, Request& out, int& status)
         }
         const int n = recv(sock, chunk, sizeof(chunk), 0);
         if (n <= 0) {
+            LogSocketFailure("recv(header)", sock, n, buf.size());
             status = 400;
             return false;
         }
@@ -778,8 +789,10 @@ bool RecvRequest(SOCKET sock, Request& out, int& status)
     out.body = buf.substr(headerEnd + 4);
     while (out.body.size() < contentLength) {
         const int n = recv(sock, chunk, sizeof(chunk), 0);
-        if (n <= 0)
+        if (n <= 0) {
+            LogSocketFailure("recv(body)", sock, n, out.body.size());
             break;
+        }
         out.body.append(chunk, static_cast<size_t>(n));
     }
     return true;
@@ -1018,8 +1031,10 @@ void SendAll(SOCKET sock, const char* data, size_t len)
     while (sent < len) {
         const int n = send(sock, data + sent,
             static_cast<int>(std::min<size_t>(len - sent, 1 << 20)), 0);
-        if (n <= 0)
+        if (n <= 0) {
+            LogSocketFailure("send", sock, n, sent);
             return;
+        }
         sent += static_cast<size_t>(n);
     }
 }
@@ -1052,6 +1067,7 @@ void AcceptLoop()
             continue;
         }
         gClient.store(client);
+        LOG_INFO("Dev server: accepted socket %llu", static_cast<unsigned long long>(client));
 
         // A stuck client must not wedge the loop — recv would otherwise block forever.
         DWORD recvTimeoutMs = 5000;
@@ -1077,8 +1093,16 @@ void AcceptLoop()
         }
 
         const SOCKET mine = gClient.exchange(INVALID_SOCKET);
-        if (mine != INVALID_SOCKET)
-            closesocket(mine);
+        if (mine != INVALID_SOCKET) {
+            const int rc = closesocket(mine);
+            LOG_INFO("Dev server: closed socket %llu (closesocket %d%s%d)",
+                static_cast<unsigned long long>(mine), rc, rc == 0 ? ", error " : ", WSAGetLastError ",
+                rc == 0 ? 0 : WSAGetLastError());
+        } else {
+            // Someone else (Stop(), or a stray close of our handle value) already took it.
+            LOG_WARN("Dev server: socket %llu was already released before our close",
+                static_cast<unsigned long long>(client));
+        }
     }
 }
 
@@ -1171,8 +1195,10 @@ void Stop()
         gListener = INVALID_SOCKET;
     }
     const SOCKET client = gClient.exchange(INVALID_SOCKET);
-    if (client != INVALID_SOCKET)
+    if (client != INVALID_SOCKET) {
+        LOG_INFO("Dev server: shutdown closes socket %llu", static_cast<unsigned long long>(client));
         closesocket(client); // unblocks a recv/send mid-request
+    }
 
     // BOUNDED wait, not join(). Stop() runs from DllMain(DLL_PROCESS_DETACH), i.e. under the
     // loader lock, and a thread that is trying to exit needs that same lock inside ntdll — so an
