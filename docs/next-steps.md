@@ -97,7 +97,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
-| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | open | P3 | Controller Map spells the bumpers L B and R B |
+| [NS-120](#ns-120-controller-map-spells-the-bumpers-l-b-and-r-b) | fixed-unverified | P3 | Controller Map spells the bumpers L B and R B |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1073,9 +1073,9 @@ bindings; Ctrl+Q/E rotate without cycling a soldier in either release order; Con
 chords and survives Save and restart; finish the GOG tutorial into strategy and audit `Launch.log`.
 
 ### NS-120 Controller Map spells the bumpers L B and R B
-`open` · `P3` · `recipe_shell.cpp` (`kControllerMapRecipe`), `UIGamePad` labels
+`fixed-unverified` · `P3` · `recipe_shell.cpp` (`kControllerMapRecipe`), `UIGamePad` labels
 
-Found 2026-11-06 (round 26, pad, Avenger): View Controller Map (NS-119 now heard: "Controller Map, Avenger", then 16 lines "A: Accept, 1 of 16" ... "D-pad up and down: Select, 16 of 16", B returns) speaks "L B: Previous, 10 of 16" and "R B: Next, 11 of 16" where every other button is a word or one letter ("Left trigger", "Back"). Say "Left bumper" / "Right bumper" (or LB / RB), by the game's own word if it ships one. Unheard in the same run: the map on other layouts (tactical, Geoscape), and "Back: Unused" on the Avenger.
+Found 2026-11-06 (round 26, pad, Avenger): View Controller Map (NS-119 now heard: "Controller Map, Avenger", then 16 lines "A: Accept, 1 of 16" ... "D-pad up and down: Select, 16 of 16", B returns) speaks "L B: Previous, 10 of 16" and "R B: Next, 11 of 16" where every other button is a word or one letter ("Left trigger", "Back"). Fixed: `PadBtnLB`/`PadBtnRB` now say "Left bumper" / "Right bumper" (.int and .rus), matching "Left trigger"; hear it once. Unheard in the same run: the map on other layouts (tactical, Geoscape), and "Back: Unused" on the Avenger.
 
 ## Narration and localization
 
