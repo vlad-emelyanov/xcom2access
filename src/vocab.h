@@ -1035,7 +1035,7 @@ inline constexpr Word StopToDo{"StopToDo"};
 inline constexpr Word StopEvents{"StopEvents"};
 // The Avenger objective list draws dark events under a second heading the widget retains
 // (m_strDarkEventsListTitle); this is only the fallback for a list that gave none.
-inline std::string StopDarkEventsFallback() { return GameString("UIControllerMap", "m_sDarkEvents", StopEvents); }
+inline std::string StopDarkEventsFallback() { return GameString("UIControllerMap", "m_sDarkEvents", SectionUnnamed); }
 // An event-queue row whose ETA the game cannot compute prints "--" and tints the title amber —
 // a build with no engineer, a project with nobody on it. Said in words rather than as dashes.
 inline constexpr Word EventNoEstimate{"EventNoEstimate"};
