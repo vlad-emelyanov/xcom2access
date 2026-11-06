@@ -65,8 +65,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
-| [NS-115](#ns-115-acronyms-are-sentence-cased-too-kia) | fixed-unverified | P3 | Acronyms are sentence-cased too: "Kia" |
-| [NS-116](#ns-116-plural-of-a-counted-enemy-name-and-small-mission-end-lines) | fixed-unverified | P3 | Plural of a counted enemy name, and small mission-end lines |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -100,6 +98,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
+| [NS-118](#ns-118-a-swallowed-lt-chord-button-still-lets-the-lt-tap-fire) | open | P3 | A swallowed LT-chord button still lets the LT tap fire |
+| [NS-119](#ns-119-view-controller-map-is-silent) | open | P3 | View Controller Map is silent |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -108,7 +108,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-070](#ns-070-sdk-dump-under-the-highlander-beta) | open | process | SDK dump under the Highlander beta |
 | [NS-071](#ns-071-dev-harness-tile-and-tactical-endpoints) | open | process | Dev harness tile and tactical endpoints |
 | [NS-077](#ns-077-worktree-deploy-inputs) | open | process | Worktree deploy inputs |
-| [NS-117](#ns-117-no-log-line-proves-an-earcon-fired) | fixed-unverified | process | No log line proves an earcon fired |
 | [NS-066](#ns-066-tactical-regress-scenario) | blocked | process | Tactical regress scenario |
 <!-- index:end -->
 
@@ -135,7 +134,7 @@ marker named "Plant X4". Still unheard:
 ### NS-099 Loot recovery screen reads only its title
 `fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
 
-Not exercised 2026-11-06 (round 16 and the tactical sweep): no loot marker appeared (every corpse said "Recovered at mission end").
+Not exercised 2026-11-06 (round 25 too: a trooper dropped "Loot available for pickup, expires in 3 turns", the squad was three dead by the time the last soldier could walk 18 tiles, and the marker expired; the Loot ring entry is "Loot: Advent Trooper, expires in 3 turns"). Earlier: (round 16 and the tactical sweep): no loot marker appeared (every corpse said "Recovered at mission end").
 
 Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
 title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
@@ -151,7 +150,9 @@ build-time empty list; if a haul ever speaks fewer items than shown, look there.
 
 Not exercised 2026-11-06 (round 16): no soldier stood on a flanked cover tile in Campaign 11 Gatecrasher Turn 2 (soldier switch, cursor, Squad ring and every go-there spot read unflanked, no "flanked" word and no cue line anywhere). Needs a save with a half-cover tile an enemy sees from the side. The tactical sweep (Campaign 11, five enemies in sight) again found no
 spoken "flanked" and no flanked tile on a soldier switch, cursor or move, and the tone cannot be proven from the harness
-(NS-117); the glossary entry resolves (NS-094).
+(no log line, closed in round 25: 'earcon played' now logs); the glossary entry resolves (NS-094).
+
+Round 25 log evidence (NS-117 closed): 'earcon played X2Access_Flanked' 8 times in one Gatecrasher run, cover knocks 80+, 'X2Access_LOS_Gained' once, and no spoken "flanked" except the go-there phrase "not flanked by visible enemies". Still by ear: that the tone is the descending buzz and never doubles with a word.
 
 Verify by ear: a descending two-note buzz (harsh, unlike the knocks) sounds INSTEAD of the word
 "flanked", once per line, after the cover knocks, on the soldier switch, cursor tile, move preview
@@ -449,7 +450,7 @@ Hugo Torres, Miss." then "Cover destroyed near Advent Trooper." and "Advent Troo
 Schulz, Miss." preceded by the same line: the named unit is a trooper, not the soldier whose cover a miss chewed
 (or the cover really was the trooper's and the line is right but misleading); find which.
 Round 25 (offline): CAUSE of the enemy-shot lines: the snapshot and the check read each unit's CURRENT tile, and the history runs ahead of the visualization, so an ADVENT Trooper that walked between the two (Launch log: 'Advent Trooper moved' follows each line) stood on new ground with other cover. The snapshot now keeps each unit's tile and a unit that moved is skipped. The grenade silence: the dead trooper is excluded by design, so the snapshot also keeps the cover of the tiles the damage names (DamageTiles) and a tile that lost cover with no unit to name says 'Cover destroyed.'. Unproven offline: that DamageTiles is filled at block start for a grenade; the log lines 'cover snapshot frame', 'cover lost by unit' and 'cover check frame' (tiles that lost cover, moved and skipped) show it.
-Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
+Round 25 verifier (pad, Gatecrasher, Frag Grenade from 6 tiles on a trooper on Low Cover): "Throw Grenade at Advent Trooper, Hit.", "4 damage.", "killed!" and NO cover line. Launch log: 'cover snapshot frame 344 damage tiles 36', 'cover check frame 344 unit names 0 moved and skipped 0 tiles that lost cover 0' (DamageTiles IS filled at block start; nothing reads as lost at Completed, so world data is probably not rebuilt yet or the cover object survived: read the tile's cover after the throw). Enemy shots and moves (about 10 across 4 turns) produced no stray cover line (fixed). Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
 is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
 DestroyedActors is filled in the saved frame (replay).
 
@@ -569,45 +570,6 @@ objective. Objective: Plant X4". Built, still unheard:
   objective text, as the markers ring does, instead of "Objective: Object"; with no text at all the
   clause is dropped.
 
-### NS-115 Acronyms are sentence-cased too: "Kia"
-`fixed-unverified` · `P3` · `src/speech_normalise.cpp`, `docs/localization.md`
-
-Heard 2026-11-06 (tactical sweep, controller, English): "Kia. Mikhail Chepurnov was killed!" and the after-action row "Kia,
-Rookie, Chepurnov, Missions, 1, Kills, 0". The normaliser that sentence-cases all-caps words (NS-102, NS-112) also turns the
-game's KIA into a word a reader pronounces "kee-ah". Decide a keep-list entry (KIA stays, or speaks as letters) beside ADVENT-style
-words that do become sentence case; grep the ring for other short all-caps tokens first.
-
-Round 25 (offline, unrun): `KIA MIA VIP MEC DTS` join the English keep-list (the game prints KIA, VIP RECOVERED/KILLED, NEW MEC
-AVAILABLE in caps in `XComGame.int`). The Russian game prints no caps status acronyms (VIP is the word "ВИП"), so `.rus` is
-unchanged. Verify: the after-action row and the KIA line say "KIA", a VIP result says "VIP recovered".
-
-### NS-116 Plural of a counted enemy name, and small mission-end lines
-`open` · `P3` · `X2AccessTacticalEvents.BuildRevealLine`, `X2AccessAfterActionReader`
-
-Heard 2026-11-06 (tactical sweep): "Enemy sighted: 2 Advent Trooper." and "Enemy sighted: Advent Officer, 2 Advent Trooper." The
-count does not pluralise the noun (the game's template name has one form); say "2 Advent Troopers" or drop the digit for "Advent
-Trooper, Advent Trooper". Round 25: a counted name now reads 'ADVENT Trooper, 2' (CountedName; the game has no plural), and the selection readout drops the action words once HasTacticalGameEnded. Also: the mission-end line "Rookie Hugo Torres. 3 of 6 health. No actions left" speaks over the
-dropship hand-off for no reason a player asked for, and after a promotion screen B returns to the first soldier on the after-action
-report, not the one just promoted (NS-095 covers the Avenger).
-
-After-action bullet, round 25: `fixed-unverified` (offline, unrun). Park and resume already run for every recipe; the likely
-miss was the parked key (`afteraction/card/N/promote`) not existing on the first re-render after the return (the game's
-`UpdateData` on regaining focus), and `KeyGraph::Reconcile`'s family fallback had no sibling step. It now tries a sibling under
-the same parent ("afteraction/card/2/bond") after the ancestors. If it still lands on card 0 the cause is the game's own
-`SelectFirstAvailable` read back as focus: check the log for "resumed parked focus on UIAfterAction at ...". Verify: open Promote
-on the third soldier, B, and hear that soldier. The plural and mission-end bullets stay open.
-
-### NS-117 No log line proves an earcon fired
-`open` · `process` · `X2AccessCoverCues`, `X2AccessSoundGlossary`, `X2AccessTileReader` (sight tones), `X2AccessWallTones`
-
-Round 25: every cue played (cover knocks, flanked, sight tones, sound glossary, wall tone preview, policy refusal) logs 'earcon played <cue>'; the continuous wall bed does not.
-
-The 2026-11-06 sweep could not produce evidence for NS-094 and NS-100: `PlaySoundEvent` is called with no log line on success
-(only "skipped - no sound manager" on failure), the glossary's `PlayEntry` returns "1" silently, and `Launch.log` has no sound
-line. A verifier without ears learns only that a cue key resolves. Add one dev-build `log` per cue played (key, pan, flanked flag),
-or a counter on the CDO readable through `/props?cdo=`, so a run can show that the knock sequence and the flanked tone fired once
-per line and never for an unflanked one.
-
 ## Strategy and Geoscape
 
 ### NS-030 Round 12 Geoscape and strategy fixes
@@ -631,9 +593,7 @@ controller mode then mouse mode:
 
 Covert slots verified (round 19). Squad select heard 2026-11-06 (round 21, pad): a weapon or armor swap
 in a card's loadout returns to the card left; a soldier picked into an EMPTY slot returns to that slot's card (round 22).
-Round 24 (offline, unrun): A on REMOVE now suggests the pressed key, so the emptied slot's own card ("Select soldier")
-takes focus through the kernel's family fallback. Verify: Remove the second card, focus lands on "Select soldier" for that
-slot, not the neighbour. Mouse mode unheard.
+Remove heard 2026-11-06 (round 25, pad): A on REMOVE on card 2 lands on "Select Soldier, 2 of 5". Mouse mode unheard.
 
 ### NS-031 Round 10 strategy residual
 `fixed-unverified` · `P2` · `X2AccessCovertActionReader`, `X2AccessSquadReader`, `recipe_strategy.cpp` (`surfaces/strategy.md`, "Round 10")
@@ -676,13 +636,7 @@ category needs mod-owned nouns and a parity decision on naming a covert action t
 ### NS-035 Dark Events board residual
 `fixed-unverified` · `P2` · dark events recipe, `X2AccessDarkEventReader` (`surfaces/strategy.md`, dark events board)
 
-Card reading on the pad is verified. Pad X and Y FAILED 2026-11-06 (round 23: silent, the Menu layer hides them from the
-game). Round 24 (offline, unrun): in controller mode every node's secondary (X) sends the real X through
-`OnUnrealCommand` (reveals the first affordable hidden card, lands on its open face, or speaks "cannot reveal, not enough
-resources" / "no hidden events to reveal") and its tooltip (Y) sends the real Y (flips; "no active dark events" when none).
-Verify both on a board with a hidden card, then Y back. Heard in the
-same run: the intro text rows, "New Alien Facility Construction, Imminent, (Estimated)", "Next Retaliation Strike, 4 Weeks,
-(Estimated)", A on a card's Reveal button focus. Heard 2026-11-05 (controller, Save 27): three cards spoken against
+Card reading on the pad is verified. Pad X and Y heard 2026-11-06 (round 25, Save 27): X on the pending board revealed the first hidden card ("Stiletto Rounds, Status, Preparing, ..."), a second X said "no hidden events to reveal"; Y flipped to the active board ("Dark Events, These are the Aliens' Dark Events currently in effect.") and back. Not heard: the "cannot reveal, not enough resources" refusal and "no active dark events". Heard 2026-11-05 (controller, Save 27): three cards spoken against
 three drawn (screenshot); the hidden card reads "Hidden Event, 20 Intel", never its name; A on that card's
 REVEAL (Down from the card) revealed it (`OnRevealClicked`, Stiletto Rounds on screen); A on Show Active
 Dark Events flips both ways; B closes the board. Found: after the reveal focus jumped to the High Alert
@@ -849,7 +803,9 @@ the mission blade says "New Mexico" in the same run. Also "Uk English 1, button,
 name the game stores as "UK English"). A trailing abbreviation point also swallows the separator: "Eastern U.S. button,
 Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10".
 
-Round 24 (offline, unrun): all-caps runs are now TITLE case ("New Mexico", "UK English" via the keep-list, "X-Com
+Round 25 (heard, pad, Save 27): tray and flight lines are right ("Reaper HQ: New Mexico", "Resource Cache: North America", "Scan site, Eastern U.S., button, Making Contact", "Avenger departing for Reaper HQ: New Mexico"). The voice picker FAILED: "Uk English 1, button, Preview: X, 11 of 56" because `UK` was not in `SpeechAcronyms` (the unit test assumed it was). Verifier added `UK` to the English keep-list (unheard). Verify: Armory > soldier > Customize > Character Info > Voice says "UK English". Still uncovered: "Mission Locked! Advent Blacksite, button, Western U.S. 8 of 10" (a digit follows the abbreviation point).
+
+Round 24 (offline): all-caps runs are now TITLE case ("New Mexico", "UK English" via the keep-list, "X-Com
 Headquarters"), and a dotted abbreviation of single capitals followed by a space and a lower-case word gets its
 separator back in the normaliser ("Eastern U.S., button"). `AppendPhrase` is unchanged. Not covered: "Western U.S. 8 of
 10" (a digit follows, not a lower-case word). Verify the Geoscape tray and flight lines and the voice picker by ear.
@@ -862,9 +818,7 @@ in World, so in Menu (the Geoscape's layer) no chord took L3 and the raw L3 pass
 `UIStrategyMap.OnUnrealCommand`'s `FXS_BUTTON_L3`. Fix: LT + L3 is now Ctrl+X in Menu, Hud and World (the
 objectives claim is gated on a HUD list on the stack, which the Geoscape's UIAvengerHUD has), and in every layer that
 taps LT every button with no chord is hidden while LT is held (`ltSwallow`), the press taken until its release. Only
-LT + LB / RB in Targeting and FreeAim pass through. Verify (controller): on the Geoscape LT + L3 speaks the objectives
-and opens nothing; LT + B / R3 / Start there do nothing; bare L3 still opens the Chosen database; in a mission LT + A
-in targeting no longer confirms; LT + LB still cycles targets; releasing LT before L3 does not fire L3.
+LT + LB / RB in Targeting and FreeAim pass through. Heard 2026-11-06 (round 25, pad): Geoscape LT + L3 speaks the objectives and opens nothing; LT + B / R3 / Start open nothing; bare L3 opens the Chosen database; in free aim LT + A re-announces the throw and does not confirm it. LT + B / R3 / Start DO move the tray focus (NS-118). Still to verify: LT + LB cycling targets in targeting with enemies; releasing LT before L3 does not fire L3 (the virtual pad cannot stagger a release).
 
 ## Avenger and Armory
 
@@ -889,8 +843,7 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 Heard 2026-11-04 on the pad: "Photo 7 of 7, 1 of 6", the six nodes, A on NEXT wraps ("Photo 1 of 7"),
 DELETE raises "DELETE PHOTO?" with YES first and B cancels, B leaves. The recipe's mapping matches the
 game's hints (A open, X favorite, Y delete, LB previous, RB next). Still open:
-- (Fixed, unverified: LB / RB now send the game's own bumper codes and speak "Photo N of M", X favorites (speaks the game's FAVORITE word; the mark itself is Flash-only), Y raises the delete confirmation; the claims are in `menu_navigator.cpp`, `PhotoReviewPadBumper`.) Was: pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
-  PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims. Round 23: LB / RB (Tab, claimed) and X (Backspace, "no claim") all said nothing on "Photo 7 of 7".
+- Heard 2026-11-06 (round 25, pad): LB / RB speak "Photo 6 of 7" / "Photo 7 of 7" and wrap, X says "Favorite", Y raises "Delete Photo? ... Yes", B declines and lands on the photo.
 - OPEN, FAVORITE and a confirmed delete (of the last photo especially); keyboard.
 ### NS-042 Staffing built facilities and the upgrade screen
 `fixed-unverified` · `P2` · `X2AccessStaffSlots`, room recipe (`surfaces/avenger.md`, "Inside a room", "Facility upgrades")
@@ -1023,6 +976,12 @@ accepted). Check: title and message; one "Read: …" row per document; Enter ope
 and reads to the end; OK returns to its row; accept all and decline all; the declined-documents
 dialog from Challenge Mode; the account-link form. The date-of-birth dropdowns are not read.
 
+### NS-119 View Controller Map is silent
+`open` · `P3` · pause menu, `UIControllerMap`
+
+Found 2026-11-06 (round 25, pad): A on the pause menu's "View Controller Map" pushes `UIControllerMap` (/status shows it
+focused) and nothing is spoken; B returns to the pause menu. Read its labels, or speak the title and a pointer to LT + Back.
+
 ## Input and pad
 
 ### NS-057 Mouse-mode run past the shell
@@ -1137,6 +1096,14 @@ object (Ctrl+Q/E primary, soldier commands ignore Ctrl), on a fresh profile and 
 bindings; Ctrl+Q/E rotate without cycling a soldier in either release order; Controls shows the
 chords and survives Save and restart; finish the GOG tutorial into strategy and audit `Launch.log`.
 
+### NS-118 A swallowed LT-chord button still lets the LT tap fire
+`open` · `P3` · `gamepad.cpp` (`ltSwallow`, the LT tap), `input-map.md` (the LT rule)
+
+Found 2026-11-06 (round 25, pad, Geoscape tray): LT + B, LT + R3 and LT + Start open nothing, as NS-113 intends, but each
+press moved the tray focus one place (`7 of 7`, `6 of 7`, `5 of 7`: PageUp), because the LT release afterwards counts as a
+tap when no chord fired. A hidden button is not a chord, so the tap runs. Make a swallowed press count as chord use, so the
+release does nothing, or say in the input map that the tap is the intended outcome.
+
 ## Narration and localization
 
 ### NS-063 Vocab resolution checks
@@ -1194,6 +1161,8 @@ project and never the user's own saves: a mission start (concealed), mid-combat 
 a month-end report, a covert action available with eligible soldiers, Resistance Orders open, a
 progress dialog, Build Facilities with an empty slot, a promotion pending. Lets a verifier reach each
 screen in minutes instead of playing the campaign to it.
+
+Saved so far: "sweep base 1" (2026-11-06, round 25): Campaign 13 Gatecrasher (Rookie, tutorial off, subtitles on), Turn 1, squad concealed at the drop. Four rookies; Braun carries the Frag Grenade. The nearest pod is about 25 tiles north-west; concealment breaks on the first move.
 
 ### NS-069 Dev server resets connections
 `open` · `process` · `dev_server.cpp` (`dev-harness.md`, `/exec`)
