@@ -110,6 +110,8 @@ if(X2ACCESS_SDK_PRESENT)
 add_library(X2Access SHARED
     src/dllmain.cpp
     src/tts.cpp
+    src/speech_normalise.cpp
+    src/speech_normalise_loader.cpp
     src/input.cpp
     src/help_pages.cpp
     src/input_arbiter.cpp

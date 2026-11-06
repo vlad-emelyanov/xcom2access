@@ -32,11 +32,11 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-030](#ns-030-round-12-geoscape-and-strategy-fixes) | fixed-unverified | P1 | Round 12 Geoscape and strategy fixes |
 | [NS-040](#ns-040-round-12-avenger-and-armory-fixes) | fixed-unverified | P1 | Round 12 Avenger and Armory fixes |
 | [NS-098](#ns-098-go-there-split-by-move-cost-ltx-one-move-ltb-dash) | fixed-unverified | P1 | Go-there split by move cost: LT+X one move, LT+B dash |
+| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | fixed-unverified | P1 | Loot recovery screen reads only its title |
 | [NS-100](#ns-100-flanked-earcon) | fixed-unverified | P1 | Flanked earcon |
 | [NS-101](#ns-101-drop-the-checked-n-of-m-reachable-tiles-clause) | fixed-unverified | P1 | Drop the "checked N of M reachable tiles" clause |
-| [NS-099](#ns-099-loot-recovery-screen-reads-only-its-title) | open | P1 | Loot recovery screen reads only its title |
-| [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | open | P1 | Speech normalisation: full rank names and capitalised words |
-| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | open | P1 | Pad Targets stop aims at the wrong head |
+| [NS-102](#ns-102-speech-normalisation-full-rank-names-and-capitalised-words) | fixed-unverified | P1 | Speech normalisation: full rank names and capitalised words |
+| [NS-105](#ns-105-pad-targets-stop-aims-at-the-wrong-head) | fixed-unverified | P1 | Pad Targets stop aims at the wrong head |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -129,7 +129,7 @@ marker named "Plant X4". Still unheard:
 - Mouse mode: HUD entry, aim start line and the shot readout were heard 2026-11-05; the rest is owed.
 
 ### NS-105 Pad Targets stop aims at the wrong head
-`open` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
+`fixed-unverified` · `P1` · `X2AccessTacticalReader.SelectEnemyHead`, the game's `UITacticalHUD_AbilityContainer.DirectTargetObject`
 
 Heard 2026-11-05 on Gatecrasher, controller mode, three heads: A on "ADVENT Officer, 3 of 3" raised
 "Fire Weapon, 1 of 5. ADVENT Trooper, 3 of 3"; A on the 46 percent trooper (1 of 3) raised the 26
@@ -140,6 +140,18 @@ Mouse mode (Enter on the same stop, same save) aims at the right head. Likely ca
 `TargetingMethod.DirectSetTarget`, whose own list the pad sorts differently. Probe first. A likely fix: after
 `SelectEnemyByIndex`, find the ObjectID in `Method.Action.AvailableTargets` and `DirectSetTarget`
 that index. The RB/LB cycle inside the shot HUD reads correctly.
+
+Probe 2026-11-05 (round 16, controller mode, pad A on the stop): NOT reproduced. `SelectEnemyHead` now
+logs `asked=<ObjectID> aimed=<GetTargetedObjectID>` after `SelectEnemyByIndex` (Launch.log, ScriptLog)
+and re-aims by ObjectID when they differ. Every press agreed: Campaign 10 Gatecrasher with 2 heads
+(Safiya, 5 abilities, before and after moving; George with 1) and a new Rookie Gatecrasher with 2
+same-name troopers and then 4 heads (Torres, entries 1 to 4), also with the grenade last selected in
+the shot HUD and after cycling soldiers. No state with 3 heads was reachable in the Campaign 10 saves.
+Source reading: `DirectTargetObject` looks the ObjectID up in `m_arrAbilities[m_iCurrentIndex]`, which
+`UpdateAbilities` sorts under `ISCONTROLLERACTIVE` ONLY for the current ability and only when it has
+more than one target; `SetAbilityByIndex` sorts its own copy. The two lists differ only when the
+ability bar's copy is stale or unsorted (default-ability path, `m_iMouseTargetedAbilityIndex` equal).
+The guard ships unverified against a real mismatch: next time it is heard, read the two log lines.
 
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
 `fixed-unverified` · `P1` · `X2AccessObjectScanner` (`GoThere`, `ClassifyOption`), `object_scanner.cpp`, `gamepad.cpp`
@@ -154,12 +166,16 @@ not borrow the other's; LT+L3 reads objectives and does NOT open Show Character 
 does; keyboard `]` and `'` match; in free aim `]` does nothing and `'` is the plain Positions cycle.
 
 ### NS-099 Loot recovery screen reads only its title
-`open` · `P1` · loot recipe, `X2AccessLootReader.DescribeLoot` (`surfaces/tactical.md`, loot receipt; NS-021)
+`fixed-unverified` · `P1` · `LootName` in `recipe_tactical.cpp` (`surfaces/tactical.md`, loot receipt; NS-021)
 
-User playtest 2026-11-05 (controller): walking onto loot raises the receipt screen with a sound and
-"LOOT RECOVERY, Rk. Cameron Snyder" (log 18:10:19, again 18:21:36 for Patrice Fournier); the recipe
-attaches with 0 focus targets, so the items are found only by moving the stick. Wanted: the opening line
-names what was picked up (each item, with counts), and the items are reachable as stops.
+Cause (log 18:10:19 and 18:21:36): the rows WERE there and the first item was spoken 1 ms after the
+title ("ADVENT Trooper, Advanced Auto-Loader, 1 of 2"); "0 focus targets" is a log artifact. Only the
+opening line lacked the items. Fix: it now reads title, looter, then every item with its xN suffix.
+Verifier: loot a corpse or crate on a Gatecrasher mission (kill an ADVENT Trooper or Officer, move onto
+its Loot marker) in controller AND mouse mode; hear "LOOT RECOVERY, <rank name>, <item>, <item xN>", then
+the first item stop, the next, then OK; Enter closes. No doubled title. Unproven: that the reported
+"found only by moving the stick" was the first item line being cut by the user's reader rather than a
+build-time empty list; if a haul ever speaks fewer items than shown, look there.
 
 ### NS-100 Flanked earcon
 `fixed-unverified` · `P1` · `X2AccessCoverCues`, `X2AccessTileReader`, `X2AccessUnitReader`, `X2AccessObjectScanner`, `X2AccessPositionAdvisor`, `Sounds/X2Access_Flanked.wav`
@@ -180,28 +196,22 @@ with many reachable tiles reads "Shot on <enemy>, <cover>, ..., 2 tiles west, 1 
 clause. Note the cut is now silent to the player (the user's request overrides the loud-cap default).
 
 ### NS-102 Speech normalisation: full rank names and capitalised words
-`open` · `P1` · speech path (`src/tts.cpp` / `src/narrator.cpp`, or the producers), `X2AccessHelper`, `X2AccessVocab`, `localization.md`
+`fixed-unverified` · `P1` · `src/speech_normalise.cpp`, `src/speech_normalise_loader.cpp`, `X2AccessRanks.uc`, `X2AccessVocab`, `localization.md`
 
-User request 2026-11-05. Screen readers mangle two things the game prints:
-1. **Short ranks.** "Rk.", "Sq.", "Cpl.", "Sgt.", "Lt.", "Capt.", "Maj.", "Col." (and the Psi and
-   faction ranks) are read as letters or guessed words ("Sq" as "square"). Speak the FULL rank name
-   ("Rookie", "Squaddie", ...). Source the full names from the game's own localisation (the full rank
-   strings beside the short ones, per class), never an English table, so Russian works too; key the
-   substitution by rank and class, not by matching English text.
-2. **All-caps words.** Text such as "+ ADD SOLDIER" on the covert slot is spelled letter by letter by
-   some readers. Send it in sentence case ("Add soldier"): the first letter stays capital, the rest
-   goes lower case. Keep real acronyms (HP, the game's ability acronyms) and numbers intact; Cyrillic
-   capitals the same way. XCOM is NOT an acronym to the ear (user 2026-11-05): it is said as a word,
-   so it is normalised too. Pick the written form by ear on the user's reader (e.g. "X-Com" for
-   "ex-com"; a bare "Xcom" may be read "zcom"). ADVENT gets no exception either (user 2026-11-05):
-   it goes through the ordinary all-caps rule like any other word.
-Decided by the user 2026-11-05: ONE normalisation filter on the way to the reader (every surface at
-once, and the place later rules go), not per-producer fixes. The pass must not touch a text-entry echo
-(`text_input.cpp`) and must keep the `AppendPhrase` terminator rules (`graph-kernel.md`). Shape-count
-the speech ring after it lands for leftover short ranks and all-caps words. Several lines already say
-the rank twice, full and short ("SOLDIER BONDS, Squaddie Sq. Emily Jones", "Rookie, Rk. Fiona Duff,
-Rookie" on the memorial card, "Patrice Fournier, button, Rk. Rookie" on a bond row, heard 2026-11-05):
-expanding the short rank there would read "Squaddie Squaddie", so those lines drop the duplicate.
+Built: one filter in `TTS::Speak` (every line, the narrator and the legacy bridge included; only the
+text-entry echo bypasses it). Short ranks are spoken in full, from the game's own per-class loc;
+ALL-CAPS words come out in sentence case; XCOM is spoken "X-Com" (user 2026-11-05, ADVENT too gets no
+exception). A verifier must hear, and read in the speech ring (`TTS:` lines are the normalised text,
+`TTS raw before normalise:` the original):
+- Squad, bonds, memorial, after action, personnel: no "Rk.", "Sq.", "Cpl." and the rest; each rank said
+  once ("SOLDIER BONDS, Squaddie Emily Jones", memorial "Rookie, Fiona Duff", bond row "Patrice
+  Fournier, button, Rookie"). The log line "SpeechNormalise: N rank pairs read" lists what expands, and
+  any ERROR "is a different full rank in different classes" names a short rank left as printed.
+- Covert slot "+ Add soldier", "Loot recovery": no letter spelling. HP, XP, AP, UFO, AWC, GTS, PCS stay
+  in capitals. A text-entry field still reads typed capitals as typed.
+- Shape-count the ring for leftover `Rk\.|Sq\.|Cpl\.|Sgt\.|Lt\.|Cpt\.|Maj\.|Col\.` and `[A-Z]{3,}`; a
+  real acronym found there goes into `SpeechAcronyms` (INT and RUS), not into code. Not heard: the
+  Russian pass (user 2026-11-05).
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`

@@ -852,14 +852,26 @@ std::unique_ptr<GraphRender> BuildLoot()
 
 std::string LootName()
 {
-    // The title bar as the screen composes it: LOOT RECOVERY, then whose. The title is read
-    // natively as the fallback for the window before the companion answers.
+    // The title bar as the screen composes it: LOOT RECOVERY, then whose, then WHAT was picked up
+    // (every row, in list order, each with the game's own " xN" suffix). The title is read
+    // natively as the fallback for the window before the companion answers. The corpse or crate
+    // is not repeated here: the first item stop carries it as its context. The list is complete
+    // when the screen opens (UpdateData runs in InitScreen, before the push), so this line is
+    // composed once at attach and never again — nothing to double-speak when rows arrive.
     const GameUI::LootView view = GameUI::ReadLoot(gScreen);
-    const WireRecord* header = FindRecord(FetchLootWords(view), "header");
+    const std::vector<WireRecord>& words = FetchLootWords(view);
+    const WireRecord* header = FindRecord(words, "header");
     std::string name = header ? RecField(*header, "title") : std::string();
     if (name.empty())
         name = view.title;
     AppendPhrase(name, header ? RecField(*header, "looter") : std::string());
+    for (const GameUI::LootRow& row : view.rows) {
+        const WireRecord* rec = FindLootRow(words, row.index);
+        std::string item = rec ? RecField(*rec, "name") : std::string();
+        if (item.empty())
+            item = Vocab::SellItemFallback;
+        AppendPhrase(name, item);
+    }
     return name.empty() ? std::string(Vocab::ScreenLootFallback) : name;
 }
 

@@ -37,6 +37,14 @@ class X2AccessVocab extends Object;
 // "" or "english": One is exactly 1. "slavic": the last-two-digits rule. Set once per language
 // file, not per word.
 var localized string PluralRule;
+
+// Speech normaliser (src/speech_normalise.cpp). Every all-caps word of two or more letters is spoken
+// in sentence case; the words listed here stay in capitals because a reader should spell them.
+// Separate words with spaces or commas, upper case. Add a word here when a reader says an
+// acronym wrong in sentence case, never by editing native code.
+var localized string SpeechAcronyms;
+// The word spoken for XCOM in any case (the game writes it as a name, readers want a word).
+var localized string SpeechXcomWord;
 var localized string ScreenUnnamed;
 var localized string SectionUnnamed;
 var localized string CompanionNotLoaded;

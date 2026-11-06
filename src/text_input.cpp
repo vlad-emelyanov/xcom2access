@@ -111,7 +111,8 @@ void Flush()
 {
     if (gSpoken.empty())
         return;
-    Narrator::Say(Narrator::Channel::Focus, gSpoken);
+    // Verbatim: this is what the player typed, read back as typed (no normaliser).
+    Narrator::Say(Narrator::Channel::Focus, gSpoken, Narrator::Source::State, /*verbatim*/ true);
     gSpoken.clear();
 }
 
@@ -180,7 +181,8 @@ void AnnounceDialog(const GameUI::TextInputView& view, const GameUI::TextFieldSt
         return;
     // Alert, not Focus: the player did not press a key to get HERE — a screen appeared over what
     // they were doing. The channel is the label the scrollback shows; routing is the same.
-    Narrator::Say(Narrator::Channel::Alert, line);
+    // Verbatim: the line carries the field's current text, which is the player's own.
+    Narrator::Say(Narrator::Channel::Alert, line, Narrator::Source::State, /*verbatim*/ true);
 }
 
 size_t CommonPrefix(const std::wstring& a, const std::wstring& b)

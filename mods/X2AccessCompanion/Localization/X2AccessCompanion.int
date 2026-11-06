@@ -13,6 +13,10 @@
 
 [X2AccessVocab]
 PluralRule=""
+; Speech normaliser: all-caps words are spoken in sentence case except these (spaces or commas,
+; upper case); XCOM in any case is spoken as the second word.
+SpeechAcronyms="HP XP AP UFO AWC GTS PCS HQ EMP DNA II III IV"
+SpeechXcomWord="X-Com"
 ScreenUnnamed="Screen"
 SectionUnnamed="Section"
 CompanionNotLoaded="X2Access companion mod is not loaded. Menus will read, but combat and most game screens will stay silent. Close the game and run X2Access-Check from the game folder."

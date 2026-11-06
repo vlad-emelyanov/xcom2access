@@ -17,18 +17,25 @@ add_executable(GraphTests
     graph/GraphSheetTests.cpp
     graph/WireRecordTests.cpp
     graph/FlyoverMatchTests.cpp
+    graph/SpeechNormaliseTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphAnnouncer.cpp
     ${CMAKE_SOURCE_DIR}/src/wire_record.cpp
     ${CMAKE_SOURCE_DIR}/src/flyover_match.cpp
+    ${CMAKE_SOURCE_DIR}/src/speech_normalise.cpp
 )
 
 target_include_directories(GraphTests PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/graph
 )
+
+# SpeechNormaliseTests.cpp holds Cyrillic literals; MSVC reads source as the ANSI page without this.
+if(MSVC)
+    target_compile_options(GraphTests PRIVATE /utf-8)
+endif()
 
 add_test(NAME GraphTests COMMAND GraphTests)
 

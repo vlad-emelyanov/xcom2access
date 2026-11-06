@@ -4,6 +4,7 @@
 #include "ue3_reflection.h"
 #include "log.h"
 #include "flyover_match.h"
+#include "speech_normalise_loader.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -49,6 +50,7 @@ struct Queued {
     Source source;
     std::string text;
     bool consumed = false; // a flyover already matched to one state line
+    bool verbatim = false; // text-entry echo: bypasses the speech normaliser
 };
 
 // How long a flyover keeps the floor. World messages linger on screen about five seconds, and the
@@ -114,7 +116,10 @@ void Flush()
             std::lock_guard<std::mutex> lock(sMutex);
             Record(entry);
         }
-        TTS::Speak(entry.text);
+        if (entry.verbatim)
+            TTS::SpeakVerbatim(entry.text);
+        else
+            TTS::Speak(entry.text);
     }
 }
 
@@ -165,7 +170,7 @@ const char* ChannelName(Channel channel)
     return "?";
 }
 
-void Say(Channel channel, const std::string& text, Source source)
+void Say(Channel channel, const std::string& text, Source source, bool verbatim)
 {
     if (text.empty())
         return;
@@ -208,12 +213,14 @@ void Say(Channel channel, const std::string& text, Source source)
         return;
     }
 
-    sPending.push_back({channel, source, text});
+    sPending.push_back({channel, source, text, false, verbatim});
 }
 
 void OnTick()
 {
     static uint64_t sLastDrainMs = 0;
+    // The normaliser's game-derived tables load here, on the game thread, before any line needs them.
+    SpeechNormalise::Pump();
     uint64_t now = GetTickCount64();
     if (now - sLastDrainMs >= kDrainIntervalMs) {
         sLastDrainMs = now;
