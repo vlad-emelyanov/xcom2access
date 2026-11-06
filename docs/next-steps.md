@@ -141,6 +141,18 @@ Mouse mode (Enter on the same stop, same save) aims at the right head. Likely ca
 `SelectEnemyByIndex`, find the ObjectID in `Method.Action.AvailableTargets` and `DirectSetTarget`
 that index. The RB/LB cycle inside the shot HUD reads correctly.
 
+Probe 2026-11-05 (round 16, controller mode, pad A on the stop): NOT reproduced. `SelectEnemyHead` now
+logs `asked=<ObjectID> aimed=<GetTargetedObjectID>` after `SelectEnemyByIndex` (Launch.log, ScriptLog)
+and re-aims by ObjectID when they differ. Every press agreed: Campaign 10 Gatecrasher with 2 heads
+(Safiya, 5 abilities, before and after moving; George with 1) and a new Rookie Gatecrasher with 2
+same-name troopers and then 4 heads (Torres, entries 1 to 4), also with the grenade last selected in
+the shot HUD and after cycling soldiers. No state with 3 heads was reachable in the Campaign 10 saves.
+Source reading: `DirectTargetObject` looks the ObjectID up in `m_arrAbilities[m_iCurrentIndex]`, which
+`UpdateAbilities` sorts under `ISCONTROLLERACTIVE` ONLY for the current ability and only when it has
+more than one target; `SetAbilityByIndex` sorts its own copy. The two lists differ only when the
+ability bar's copy is stale or unsorted (default-ability path, `m_iMouseTargetedAbilityIndex` equal).
+The guard ships unverified against a real mismatch: next time it is heard, read the two log lines.
+
 ### NS-098 Go-there split by move cost: LT+X one move, LT+B dash
 `open` · `P1` · `X2AccessObjectScanner` (`BuildGoOptions`), `X2AccessPositionAdvisor.uc`, `gamepad.cpp`, `object_scanner.cpp`
 

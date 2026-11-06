@@ -1383,7 +1383,8 @@ function SelectEnemyHead(int ObjectID)
 	local UITacticalHUD HUD;
 	local UITacticalHUD_Enemies Strip;
 	local XGBattle Battle;
-	local int Index;
+	local X2TargetingMethod Method;
+	local int Index, TargetIndex, Got;
 
 	NativeResult = "";
 
@@ -1412,7 +1413,33 @@ function SelectEnemyHead(int ObjectID)
 
 	Strip.SelectEnemyByIndex(Index);
 	if (!HUD.m_isMenuRaised)
+	{
 		NativeResult = class'X2AccessVocab'.default.Unavailable;
+		return;
+	}
+
+	// DirectTargetObject finds the index in the ability bar's copy of the targets, but a pad sorts
+	// the targeting method's own copy by location (SetAbilityByIndex under controller mode), so the
+	// index can name another head there. Ask the method who it aimed at and re-aim by ObjectID.
+	if (HUD.m_kAbilityHUD != none)
+		Method = HUD.m_kAbilityHUD.TargetingMethod;
+	if (Method != none)
+	{
+		Got = Method.GetTargetedObjectID();
+		`log("X2Access SelectEnemyHead asked=" $ ObjectID $ " aimed=" $ Got);
+		if (Got != ObjectID)
+		{
+			for (TargetIndex = 0; TargetIndex < Method.Action.AvailableTargets.Length; TargetIndex++)
+			{
+				if (Method.Action.AvailableTargets[TargetIndex].PrimaryTarget.ObjectID == ObjectID)
+				{
+					Method.DirectSetTarget(TargetIndex);
+					`log("X2Access SelectEnemyHead re-aimed index=" $ TargetIndex $ " now=" $ Method.GetTargetedObjectID());
+					break;
+				}
+			}
+		}
+	}
 }
 
 // R3 on a pad: the Evac button the HUD draws as SkyrangerButton ("CALL SKYRANGER"). The game gives
