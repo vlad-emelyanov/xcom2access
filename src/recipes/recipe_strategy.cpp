@@ -151,7 +151,14 @@ std::unique_ptr<GraphRender> BuildMemorialDetails()
         return nullptr;
     GraphBuilder b;
     b.BeginStop("soldier");
-    const std::string identity = JoinParts(*header, {"rank", "name", "class"});
+    // The game hands the card FullNick, which already starts with the SHORT rank ("Rk. Fiona
+    // Duff"); the speech normaliser (src/speech_normalise.h) expands that and collapses it against
+    // the rank said before it. A rookie's class name IS the rank name, so the class is dropped
+    // when it only repeats the rank ("Rookie, Fiona Duff, Rookie" otherwise).
+    const std::string rank = RecField(*header, "rank");
+    std::string identity = JoinPhrases(rank, RecField(*header, "name"));
+    if (RecField(*header, "class") != rank)
+        identity = JoinPhrases(identity, RecField(*header, "class"));
     b.AddLabel(ControlId::Structural("memorial/identity"),
         [identity]() { return identity; });
     for (const char* key : {"date", "missions", "kills"}) {

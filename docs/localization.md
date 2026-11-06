@@ -97,6 +97,27 @@ RUS, and native word index agree, that keys are unique, and that Russian templat
 placeholder. The installed game's `XComGame.int/.rus` were checked for exact matching terms;
 screen and template fields are preferred at runtime.
 
+## The speech normaliser
+
+Every line on its way to the screen reader passes through ONE filter, `SpeechNormalise::Normalise`
+(`src/speech_normalise.cpp`, called from `TTS::Speak`; STL-only, unit-tested in
+`tests/graph/SpeechNormaliseTests.cpp`). **Any later rule of the kind "a reader mishandles what the game
+prints" goes there, never into a producer.** The text-entry echo is the one bypass
+(`Narrator::Say(..., verbatim)` / `TTS::SpeakVerbatim`): what a player typed is read as typed. It only
+changes letter case and replaces tokens, so the `AppendPhrase` terminator rules are untouched; the one
+punctuation it removes is the dot inside an expanded short rank.
+
+- **Short ranks** become the full rank at the same index: `X2AccessRanks.DescribeRanks` pairs
+  `ShortNames` with `RankNames` for `X2ExperienceConfig` and every soldier class template, native loads
+  it once on the game thread (never while a movie plays, it localizes). A short name that is two full
+  ranks across classes is logged loud and not expanded; so is one without a `.` or `-` (an ordinary
+  word). A full rank already said next to the expansion collapses ("Squaddie Sq." is "Squaddie").
+- **All-caps words** (two or more letters, Latin or Cyrillic, no digits) become sentence case, the first
+  letter of each run capital. The words a reader should still spell are `SpeechAcronyms` on
+  `X2AccessVocab` (INT and RUS each their own list); XCOM in any case is `SpeechXcomWord` ("X-Com" in
+  English; the Russian game writes XCOM in Latin, so RUS keeps it). Until the vocabulary has loaded,
+  lines pass unchanged: a missing list never changes speech.
+
 ## Status
 
 | Surface | Vocabulary | Heard live |

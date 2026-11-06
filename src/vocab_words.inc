@@ -1,3 +1,5 @@
+    "SpeechAcronyms",
+    "SpeechXcomWord",
     "LadderRowFormat",
     "BondLevelFormat",
     "MeterLevelFormat",
