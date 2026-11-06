@@ -1559,6 +1559,20 @@ void Init()
         "settings: previous tab"});
     RegisterClaim({VK_NEXT, ModNone, optionsAttached, onDown([]() { OnTabPage(1); }),
         "settings: next tab"});
+    // NS-110: squad select's LT / RT are the game's Manage Equipment and Boost Soldier. The Menu
+    // layer hides both triggers from the game and sends them as PageUp (LT, on release) and
+    // PageDown (RT), so the game's own command is forwarded from the claim. Pad only: the synthetic
+    // key, never a keyboard PageUp. Keyboard and mouse mode leave both keys alone.
+    auto squadPad = []() {
+        return gAttached && gFocused && gActive == &kSquadSelectRecipe
+            && KeyboardGate::ControllerMode() && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_PRIOR, ModNone, squadPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::SquadSelectPadTrigger(false); },
+        "squad select: pad LT (Manage Equipment)"});
+    RegisterClaim({VK_NEXT, ModNone, squadPad,
+        [](const KeyEvent& e) { if (e.down && !e.repeat) Recipes::SquadSelectPadTrigger(true); },
+        "squad select: pad RT (Boost Soldier)"});
     // Plus and minus adjust the focused control — the kernel's TryAdjust on keys of its own.
     // Left/Right already do this for a slider or a spinner, but inside a GraphSheet the arrows
     // are column travel and cannot be both, and the trading post's sell quantity is a table row

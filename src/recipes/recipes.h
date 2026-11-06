@@ -62,6 +62,9 @@ extern const Recipe kModConfigRecipe;        // Mod Config Menu (MCM_OptionsScre
 extern const Recipe kEndGameRecipe;         // campaign win/loss, five pages
 extern const Recipe kMemorialDetailsRecipe; // fallen soldier detail card
 extern const Recipe kSquadSelectRecipe;
+// The pad's LT / RT on squad select (Manage Equipment, Boost Soldier), handed to the screen as the
+// game's own trigger codes. Called from the claims on PageUp / PageDown in menu_navigator.cpp.
+void SquadSelectPadTrigger(bool right);
 extern const Recipe kAfterActionRecipe;
 extern const Recipe kArmoryLoadoutRecipe;
 extern const Recipe kGeoscapeRecipe;

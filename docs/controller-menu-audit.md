@@ -187,7 +187,7 @@ launch (`recipe_strategy.cpp:3918-3945`) and the save screen's delete (`recipe_s
 through `GameUI::SendScreenCommand` and the `kCmd*` codes (`game_ui_core.h:176-203`, bumpers act on the
 PRESS phase).
 
-1. **Squad select: X, LT, RT are the game's launch, Manage Equipment and Boost, and they are dead
+1. **(Built as NS-110.) Squad select: X, LT, RT are the game's launch, Manage Equipment and Boost, and they are dead
    keys on the screen the player uses every mission.** Game: `UISquadSelect.OnUnrealCommand`
    (`UISquadSelect.uc:1667`): X -> `OnNextSquad` or `OnLaunchMission` (`:1746-1754`), LT ->
    `OnManageEquipmentPressed` and RT -> `OnBoostSoldier` (`:1702-1706`), Y -> `OnBuildItems`

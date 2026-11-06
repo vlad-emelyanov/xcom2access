@@ -344,6 +344,30 @@ const WireRecord* FindCardByPosition(const std::vector<const WireRecord*>& cards
     return nullptr;
 }
 
+// The pad's X, Y, LT and RT on squad select, handed to the screen as the game's own FXS codes
+// through its OnUnrealCommand (the input path every mod hook on it sees), so the game's gates stay
+// the game's: the objective gate on Build Items, the recovery chamber on Boost, the squad-size gate
+// on launch. X is the one with a refusal a sighted player SEES (the launch button greys, its tooltip
+// says why), so that state is spoken here from the same button; the game itself only plays a sound.
+void SquadSelectPadButton(int cmd)
+{
+    if (!KeyboardGate::ControllerMode())
+        return;
+    const GameUI::SquadSelectView view = GameUI::ReadSquadSelect(gScreen);
+    if (!view.walkupDone)
+        return;
+    if (cmd == GameUI::kCmdButtonX && view.launch && view.launchDisabled) {
+        std::string line = view.launchTitle;
+        AppendPhrase(line, std::string(Vocab::Disabled));
+        const std::string reason = GameUI::ReadPanelTooltip(view.launch);
+        if (!reason.empty())
+            AppendPhrase(line, reason);
+        Narrator::Say(Narrator::Channel::Focus, line);
+    }
+    GameUI::SendScreenCommand(gScreen, cmd);
+    LOG_INFO("MenuNavigator: squad select pad command %d sent", cmd);
+}
+
 std::unique_ptr<GraphRender> BuildSquadSelect()
 {
     GameUI::SquadSelectView view = GameUI::ReadSquadSelect(gScreen);
@@ -636,7 +660,28 @@ std::unique_ptr<GraphRender> BuildSquadSelect()
         b.AddItem(std::move(id), std::move(vt));
     }
 
-    return b.Build();
+    std::unique_ptr<GraphRender> render = b.Build();
+
+    // NS-110: a button the game binds on this screen does what the game says, in controller mode.
+    // UISquadSelect.OnUnrealCommand answers X with launch or next squad, Y with Build Items, LT with
+    // Manage Equipment and RT with Boost Soldier (UISquadSelect.uc:1702-1754). The Menu layer sends X
+    // as Backspace (the focused node's secondary) and Y as Space (its tooltip) and hides the real
+    // buttons, so on EVERY node X and Y are the game's: Backspace and Space run the game's own
+    // command through the screen's input path. LT and RT arrive as PageUp / PageDown, which the
+    // claims in menu_navigator.cpp hand to SquadSelectPadTrigger. None of the four handlers reads
+    // the focused slot, so there is no selection to set first (our focus write-back keeps the
+    // screen's own selection matching anyway). What the card's Space did, re-reading the soldier, is
+    // keyboard-only now; arriving on the card still names the soldier.
+    // Keyboard and mouse mode keep none of this.
+    if (render && KeyboardGate::ControllerMode()) {
+        for (GraphNode* node : render->Order) {
+            if (!node)
+                continue;
+            node->Vtable.OnSecondary = []() { SquadSelectPadButton(GameUI::kCmdButtonX); };
+            node->Vtable.OnTooltip = []() { SquadSelectPadButton(GameUI::kCmdButtonY); };
+        }
+    }
+    return render;
 }
 
 std::string SquadSelectName()
@@ -4704,6 +4749,11 @@ const Recipe kEndGameRecipe{
 // The card stacks over UIPersonnel_BarMemorial, so it must probe before the roster.
 const Recipe kMemorialDetailsRecipe{"memorial details",
     ProbeFocused<GameUI::FindMemorialDetailsScreen>, BuildMemorialDetails, MemorialDetailsName};
+
+void SquadSelectPadTrigger(bool right)
+{
+    SquadSelectPadButton(right ? GameUI::kCmdTriggerRight : GameUI::kCmdTriggerLeft);
+}
 
 const Recipe kSquadSelectRecipe{
     "squad select", ProbeFocused<GameUI::FindSquadSelect>, BuildSquadSelect, SquadSelectName};
