@@ -182,7 +182,7 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
 | LT + A / X / Y | | | Delete re-announce tile / `]` go there, ONE-MOVE set (object scanner, NS-098) / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
-| LT + L3 | | | Ctrl+X objectives (moved here from LT + X; L3 alone stays the game's Show Character Details) | | | |
+| LT + L3 | Ctrl+X objectives, on the Geoscape and any Menu screen over a HUD with a list (NS-113) | same | Ctrl+X objectives (moved here from LT + X; L3 alone stays the game's Show Character Details) | hidden (NS-113) | hidden (NS-113) | hidden (NS-113) |
 | LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B, the DASH set (`object_scanner.cpp`) | | `/` aim at the scanner's selection | |
 | LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
@@ -245,10 +245,28 @@ on End Turn leaves the layer (`docs/surfaces/tactical.md`). The same stop carrie
 game's, the stop is what makes it discoverable, and A on it runs the same `Stick_R3` chain through the
 companion.
 
-Start, L3 and R3 are the game's in every layer, and so is Back unless LT is held (LT + Back is help).
-The one exception is LT + L3 in World (the objectives readout): the filter hides a chord's button from the
-engine while the raw LT is held (`buttonsLt`, `FilteredGetState`), and a bare L3 is in no layer's
-`buttonsNoLt`, so L3 alone still raises Show Character Details and LT + L3 does not.
+Start, L3 and R3 are the game's in every layer while LT is up, and so is Back (LT + Back is help).
+
+⛔ **The LT rule (NS-113): while LT is held as a modifier, a button the layer maps no chord for is HIDDEN
+from the game, never passed through.** Before, only mapped chords were hidden, so LT + L3 on the
+Geoscape (a Menu screen; no chord took L3 there) let the raw L3 through and
+`UIStrategyMap.OnUnrealCommand` opened the Chosen database (`FXS_BUTTON_L3`). Now `BuildHideMasks`
+adds every pad button the layer does not chord to `buttonsLt` (`ltSwallow`) in each layer that taps LT
+(Menu, Hud, World, Targeting, FreeAim, AntFarm), and the tick TAKES such a press (`sSwallowed`, latched
+until its own release) so it is never marked "passed" a tick later and never reaches the game even if LT
+comes up first. Per layer, what newly hides under LT: Menu: B, Start, R3 (L3 became the Ctrl+X chord); Hud: Start, R3 (L3 likewise); World: Start, R3; Targeting: A, B, X, Start, L3, R3; FreeAim: A, B, X, Start, L3, R3; AntFarm: every button but Back, which is the help chord. **Recorded
+pass-through: LT + LB / RB in Targeting and FreeAim stay the game's (they cycle targets).** The Hack
+layer does not tap LT and is unchanged. LT + L3 itself is Ctrl+X in Menu, Hud and World: the objectives
+readout is claimed wherever a HUD with an objectives list is on the stack (`ObjectiveReader`, not per
+layer), which includes the Geoscape's UIAvengerHUD; with no list it says nothing.
+
+⛔ **The photo review (NS-041)** hands the game its own pad codes: LB / RB (the synthetic Shift+Tab / Tab,
+claimed in `menu_navigator.cpp` ahead of the stop keys while the recipe is attached, controller mode)
+send `FXS_BUTTON_LBUMPER` / `_RBUMPER` and speak "Photo N of M"; X (the node's Backspace secondary)
+sends `FXS_BUTTON_X` (favorite; the mark is Flash-only, so the game's FAVORITE word is spoken); Y (the
+node's Space tooltip) sends `FXS_BUTTON_Y` (the game's delete confirmation); A runs the focused node's
+verb. The screen is one stop, so our section keys have nothing to do there; the keyboard's Tab is
+unchanged.
 ⚠ The filter judges "LT held" on the raw trigger at the engine's poll, the tick on its own read, so a
 Back pressed while LT is still travelling up is hidden for a poll or two and then shown. That changes
 what the engine sees under an UNCHANGED `dwPacketNumber`, and a reader that skips unchanged packets

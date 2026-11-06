@@ -99,6 +99,9 @@ extern const Recipe kBlackMarketRecipe;     // the shop's entry menu (UIBlackMar
 extern const Recipe kBlackMarketSellRecipe; // the trading post (UIBlackMarket_Sell)
 extern const Recipe kRecruitsRecipe;        // the Armory's recruit list (UIRecruitSoldiers)
 extern const Recipe kPhotoReviewRecipe;     // Armory > View Photos (UIPhotoboothReview)
+// The pad's LB / RB on the photo review (previous / next photo, the game's own bumper codes, NS-041).
+// Called from the claims on the synthetic Shift+Tab / Tab in menu_navigator.cpp.
+void PhotoReviewPadBumper(bool next);
 extern const Recipe kRewardsRecapRecipe;    // the post-mission rewards recap (UIRewardsRecap)
 // ---- the Avenger Report (recipe_facility_summary.cpp) ----
 extern const Recipe kFacilitySummaryRecipe; // every facility in one table (UIFacilitySummary)

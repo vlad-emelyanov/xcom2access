@@ -191,8 +191,12 @@ const Mapping kMap[] = {
     // objectives readout it used to send (Ctrl+X) moved to LT+L3 below. LT+B is the DASH set.
     {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbWorld, kHeld, kPress, VK_OEM_6, kNone, false},
     // LT+L3: the objectives readout (Ctrl+X). Hidden from the game only while LT is held (the
-    // buttonsLt mask), so a bare L3 stays the game's Show Character Details.
-    {"LT+L3", kBtn, XINPUT_GAMEPAD_LEFT_THUMB, kLbWorld, kHeld, kPress, 'X', kCtrl, false},
+    // buttonsLt mask), so a bare L3 stays the game's Show Character Details. Mapped in Menu and
+    // Hud too (NS-113): the Geoscape is a Menu screen, its UIAvengerHUD carries the objectives
+    // list, and its L3 is the game's "open the Chosen database" (UIStrategyMap.OnUnrealCommand),
+    // which the raw L3 fired under LT because no chord took it there.
+    {"LT+L3", kBtn, XINPUT_GAMEPAD_LEFT_THUMB, kLbWorld | kLbMenuHud, kHeld, kPress, 'X', kCtrl,
+        false},
     {"LT+Y", kBtn, XINPUT_GAMEPAD_Y, kLbWorld, kHeld, kPress, VK_LMENU, kNone, false},
     // The rest of the keyboard's World claims: the scanner's "cursor to selection" slash, the squad
     // brief / tutorial re-read I, the selected-unit readout semicolon. RT is a trigger, so its hide
@@ -270,6 +274,10 @@ bool IsRightStick(Source s)
 struct HideMask {
     WORD buttonsNoLt = 0;
     WORD buttonsLt = 0;
+    // Buttons hidden only because LT is held as a modifier and the layer maps no chord for them
+    // (NS-113): a chord's button is hidden, never passed, so an unmapped LT+button cannot fire the
+    // game's own meaning for it by accident. Empty in a layer that does not tap LT.
+    WORD ltSwallow = 0;
     bool lStick = false;
     bool rStick = false;
     bool lt = false;
@@ -278,14 +286,32 @@ struct HideMask {
 };
 HideMask sHide[kLayerCount];
 
+constexpr WORD kAllPadButtons = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN
+    | XINPUT_GAMEPAD_DPAD_LEFT | XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_START
+    | XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB
+    | XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER | XINPUT_GAMEPAD_A
+    | XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_X | XINPUT_GAMEPAD_Y;
+
+// The one recorded pass-through under LT: the game's bumpers cycle targets in Targeting and free
+// aim (docs/input-map.md), so LT + LB / RB stays the game's there.
+WORD LtPassThrough(uint8_t layerBit)
+{
+    return (layerBit & (kLbTarget | kLbFree))
+        ? static_cast<WORD>(XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_RIGHT_SHOULDER)
+        : static_cast<WORD>(0);
+}
+
 void BuildHideMasks()
 {
     for (int li = 1; li < kLayerCount; li++) {
         HideMask& h = sHide[li];
         const uint8_t bit = LayerBit(static_cast<Layer>(li));
+        bool tapsLt = false;
         for (const Mapping& m : kMap) {
             if (!(m.layers & bit))
                 continue;
+            if (m.fire == Fire::TapRelease)
+                tapsLt = true;
             if (m.source == Source::Button) {
                 if (m.chord != Chord::LtHeld)
                     h.buttonsNoLt |= m.button;
@@ -303,6 +329,10 @@ void BuildHideMasks()
             } else {
                 h.rStick = true;
             }
+        }
+        if (tapsLt) {
+            h.ltSwallow = static_cast<WORD>(kAllPadButtons & ~h.buttonsLt & ~LtPassThrough(bit));
+            h.buttonsLt |= h.ltSwallow;
         }
     }
 }
@@ -736,7 +766,7 @@ bool Send(const Mapping& m, bool down, bool repeat)
 
 // Latches (what we took) and passes (what the game saw) for the filter. Called with the tick's
 // results BEFORE the layer is published, so a layer that starts hiding more never meets stale sets.
-void PublishSets(const PadSnapshot& snap, bool ltDown, bool rtDown)
+void PublishSets(const PadSnapshot& snap, bool ltDown, bool rtDown, Layer layer)
 {
     WORD owned = 0;
     bool lStick = false, rStick = false, lt = false, rt = false;
@@ -755,6 +785,14 @@ void PublishSets(const PadSnapshot& snap, bool ltDown, bool rtDown)
         else
             rStick = true;
     }
+    // NS-113: an unmapped button pressed while LT is a modifier is TAKEN (swallowed), so it is
+    // never marked passed and stays hidden until its own release, even if LT comes up first.
+    static WORD sSwallowed = 0;
+    if (sLtTapHeld)
+        sSwallowed |= static_cast<WORD>(
+            snap.buttons & ~sPrevButtons & sHide[static_cast<int>(layer)].ltSwallow);
+    sSwallowed &= snap.buttons;
+    owned |= sSwallowed;
     sLatchedButtons.store(owned, std::memory_order_release);
     sLatchedLStick.store(lStick, std::memory_order_release);
     sLatchedRStick.store(rStick, std::memory_order_release);
@@ -1062,7 +1100,7 @@ void OnTick()
             sLtTapHeld = true;
     }
 
-    PublishSets(snap, ltDown, rtDown);
+    PublishSets(snap, ltDown, rtDown, layer);
     sLayer.store(static_cast<uint8_t>(layer), std::memory_order_release);
     sPrevButtons = foreground ? snap.buttons : 0;
     sPrevLt = ltDown;

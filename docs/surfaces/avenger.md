@@ -805,8 +805,16 @@ first pass promotes or demotes it.
 `UIPhotoboothReview`, pushed by `XComHQPresentationLayer.PhotoboothReview()` from the Armory's
 View Photos hotlink (`UIAvengerShortcuts.ViewPostersHotlink`) and from the end of a photobooth shot.
 The `photo review` recipe, native only, built 2026-11-04 from the SDK headers, **not yet run live**.
-`UIPhotoboothReview.uc` is NOT in SrcOrig, so the command mapping (A Open, X Favorite, Y Delete,
-LB Previous, RB Next) and the last-photo delete (does the screen pop itself?) are unverified.
+`UIPhotoboothReview.uc` IS in SrcOrig (read 2026-11-06): its `OnUnrealCommand` answers A Open, X Favorite,
+Y Delete, LB Previous, RB Next (the bumpers only with 2+ photos), B / Escape close. The last-photo delete
+(does the screen pop itself?) is still unverified.
+
+⛔ **Pad (NS-041, controller mode).** The Menu layer hides the real buttons, so every node carries the game's
+meaning: LB / RB (the synthetic Shift+Tab / Tab, claimed ahead of the stop keys in `menu_navigator.cpp`,
+`PhotoReviewPadBumper`) send the screen `FXS_BUTTON_LBUMPER` / `_RBUMPER` and speak "Photo N of M"; X
+(Backspace, the node's secondary) sends `FXS_BUTTON_X` and speaks the game's FAVORITE word; Y (Space, the
+node's tooltip) sends `FXS_BUTTON_Y` and raises the delete confirmation; A runs the focused node. The one stop
+leaves our section keys nothing to do here. Keyboard and mouse mode are unchanged.
 
 - **One stop, six nodes**: `Photo N of M` (a text node), then Previous, Next, Delete, Favorite and
   Open in the order the game hands their labels to Flash. Arrows and the pad's D-pad walk them,

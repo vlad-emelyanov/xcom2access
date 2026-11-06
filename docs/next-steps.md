@@ -56,6 +56,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-091](#ns-091-go-there-toward-any-out-of-range-target) | fixed-unverified | P2 | Go-there toward any out-of-range target |
 | [NS-095](#ns-095-focus-lands-on-the-first-section-after-a-sub-screen-returns) | fixed-unverified | P2 | Focus lands on the first section after a sub-screen returns |
 | [NS-111](#ns-111-confirmation-popups-land-on-their-buttons) | fixed-unverified | P2 | Confirmation popups land on their buttons |
+| [NS-113](#ns-113-lt-chords-leak-their-button-on-the-geoscape) | fixed-unverified | P2 | LT chords leak their button on the Geoscape |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
@@ -726,7 +727,7 @@ Main paths heard; these branches are not. (Heard 2026-11-05 on the pad: after ac
 - Not reached 2026-11-06 (Save 27 has one GOps, no Shadow Chamber, no sitrep, no faction met, no second Chosen): GOps with
   2+ missions, Resistance Orders, the Chosen summary outcomes. `LT+L3` on the Geoscape tray opened the Chosen database
   after speaking the last tray row ("New Arctic, contact available ... 7 of 7"); the objectives readout (World) was not
-  reached.
+  reached. Fixed as NS-113 (the raw L3 leaked under LT); recheck the readout on the Geoscape.
 
 ### NS-038 Mission blade punts
 `fixed-unverified` · `P3` · `X2AccessMissionReader`, mission blade recipe (`AddIntelOptionsStop`), `game_ui_popup.cpp`
@@ -828,6 +829,18 @@ Making contact" and "Mission, Advent blacksite, button, Western U.S. 8 of 10" (A
 terminator; the GOps tray row reads "Guerrilla ops: New Mexico" correctly). Decide: keep the game's mixed-case region
 names (read them from the region state, not the label) and exempt "U.S." from the terminator set.
 
+### NS-113 LT chords leak their button on the Geoscape
+`fixed-unverified` · `P2` · `gamepad.cpp` (`BuildHideMasks`, `PublishSets`), `input-map.md` (the LT rule)
+
+Found 2026-11-06 (NS-037 sweep): LT + L3 on the Geoscape opened the Chosen database. Cause: LT + L3 was mapped only
+in World, so in Menu (the Geoscape's layer) no chord took L3 and the raw L3 passed, firing
+`UIStrategyMap.OnUnrealCommand`'s `FXS_BUTTON_L3`. Fix: LT + L3 is now Ctrl+X in Menu, Hud and World (the
+objectives claim is gated on a HUD list on the stack, which the Geoscape's UIAvengerHUD has), and in every layer that
+taps LT every button with no chord is hidden while LT is held (`ltSwallow`), the press taken until its release. Only
+LT + LB / RB in Targeting and FreeAim pass through. Verify (controller): on the Geoscape LT + L3 speaks the objectives
+and opens nothing; LT + B / R3 / Start there do nothing; bare L3 still opens the Chosen database; in a mission LT + A
+in targeting no longer confirms; LT + LB still cycles targets; releasing LT before L3 does not fire L3.
+
 ## Avenger and Armory
 
 ### NS-040 Round 12 Avenger and Armory fixes
@@ -851,7 +864,7 @@ shorter), promotion class rows (Grenadier Squaddie "Launch Grenade, learned", Sh
 Heard 2026-11-04 on the pad: "Photo 7 of 7, 1 of 6", the six nodes, A on NEXT wraps ("Photo 1 of 7"),
 DELETE raises "DELETE PHOTO?" with YES first and B cancels, B leaves. The recipe's mapping matches the
 game's hints (A open, X favorite, Y delete, LB previous, RB next). Still open:
-- Pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
+- (Fixed, unverified: LB / RB now send the game's own bumper codes and speak "Photo N of M", X favorites (speaks the game's FAVORITE word; the mark itself is Flash-only), Y raises the delete confirmation; the claims are in `menu_navigator.cpp`, `PhotoReviewPadBumper`.) Was: pad LB / RB (Menu layer = Tab) do nothing here although the screen's own hints name them (LT+RB sends F14 with no claim); the NEXT and
   PREVIOUS nodes reach the same verbs. Decide whether the screen needs the F13 / F14 claims. Round 23: LB / RB (Tab, claimed) and X (Backspace, "no claim") all said nothing on "Photo 7 of 7".
 - OPEN, FAVORITE and a confirmed delete (of the last photo especially); keyboard.
 ### NS-042 Staffing built facilities and the upgrade screen
