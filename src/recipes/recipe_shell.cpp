@@ -707,6 +707,21 @@ std::unique_ptr<GraphRender> BuildDialog()
     // node and stay silent about a question the player has not heard.
     const std::string key = view.title + "\n" + view.body + "\n";
 
+    // Is this one of the pause menu's own leave-the-game questions (exit to the main menu, quit to
+    // desktop, save and exit, restart)? Identified by the TITLE against the same localized strings
+    // UIPauseMenu raises it with, so it holds in any language. Only an accept of these quiets the
+    // pause menu the dialog uncovers; a save-overwrite confirm or any other dialog does not.
+    bool leavesGame = false;
+    for (const char* titleKey : {"m_kExitGameDialogue_title", "m_kQuitGameDialogue_title",
+             "m_kSaveAndExitGameDialogue_title", "m_sRestartConfirm_title",
+             "m_sRestartLadderConfirm_title"}) {
+        const std::string known = GameUI::CleanText(GameUI::LocalizeString("UIPauseMenu", titleKey, "XComGame"));
+        if (!known.empty() && known == view.title) {
+            leavesGame = true;
+            break;
+        }
+    }
+
     GraphBuilder b;
     b.BeginStop("buttons");
     // The question itself is a context, not the screen name: a REPLACED dialog gets no fresh
@@ -750,7 +765,7 @@ std::unique_ptr<GraphRender> BuildDialog()
         vt.Type = &ButtonType();
         vt.Announcements.emplace_back(NodeAnnouncement::Static(choice.label));
         vt.Announcements.back().Kind = AnnouncementKinds::Label;
-        const bool isAccept = std::string(choice.suffix) == "accept";
+        const bool isAccept = leavesGame && std::string(choice.suffix) == "accept";
         vt.OnActivate = [resolve = choice.Resolve, isAccept]() {
             if (isAccept)
                 NoteDialogAccepted();

@@ -196,9 +196,11 @@ void OnTick()
 
     uint64_t pressed = gSwitchPressMs.load(std::memory_order_relaxed);
     if (pressed) {
-        if (sLastLineMs >= pressed || now - pressed > kSwitchGiveUpMs) {
+        // The press may have been recorded after this tick read `now`: never let the difference wrap.
+        const uint64_t age = pressed > now ? 0 : now - pressed;
+        if (sLastLineMs >= pressed || age > kSwitchGiveUpMs) {
             gSwitchPressMs.compare_exchange_strong(pressed, 0);
-        } else if (now - pressed >= kNoSwitchWindowMs) {
+        } else if (age >= kNoSwitchWindowMs) {
             if (gSwitchPressMs.compare_exchange_strong(pressed, 0)) {
                 std::string reply;
                 if (Call("AnnounceNoSwitch", &reply) && !reply.empty())

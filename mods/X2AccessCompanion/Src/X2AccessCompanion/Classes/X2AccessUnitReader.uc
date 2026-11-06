@@ -192,6 +192,7 @@ function AnnounceNoSwitch()
 	local XComGameState_Unit UnitState, Other;
 	local X2TacticalGameRuleset Rules;
 	local X2CharacterTemplate Template;
+	local XComGameState_Player ActionPlayer;
 	local int Others;
 
 	NativeResult = "";
@@ -204,7 +205,14 @@ function AnnounceNoSwitch()
 		|| UnitState.ReflexActionState == eReflexActionState_SelectAction)
 		return;
 	Rules = `TACTICALRULES;
-	if (Rules == none || !Rules.UnitHasActionsAvailable(UnitState))
+	if (Rules == none || Rules.GetStateName() != 'TurnPhase_UnitActions')
+		return;
+	// Only on XCom's own turn: the same test the tile reader's PlayerControl makes. During the
+	// enemy turn the cycle does nothing for a different reason and must not be explained as this.
+	ActionPlayer = XComGameState_Player(`XCOMHISTORY.GetGameStateForObjectID(
+		Rules.GetCachedUnitActionPlayerRef().ObjectID));
+	if (ActionPlayer == none || ActionPlayer.GetTeam() != eTeam_XCom
+		|| !Rules.AllowVisualizerSelection() || !Rules.UnitHasActionsAvailable(UnitState))
 		return;
 
 	History = `XCOMHISTORY;
