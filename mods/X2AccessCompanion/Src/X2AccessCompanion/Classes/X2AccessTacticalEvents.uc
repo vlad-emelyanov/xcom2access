@@ -727,10 +727,11 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	// An ability with no localized name is one the game never names to anyone — the Chosen's
 	// ChosenActivation / ChosenEngaged fire as "offensive" on every reveal — so it gets no line.
 	// Its template name would be an internal identifier read aloud, in English, to every player.
-	// The two death explosions are the exception: the game draws the blast and its damage numbers
+	// The death explosions (generic, the spectral zombie's, the Purifier's) are the exception: the game draws the blast and its damage numbers
 	// over everyone it hits, so they are named by the vocab word for what is drawn.
 	AbilityName = AbilityTemplate.LocFriendlyName;
-	if (AbilityName == "" && (AbilityTemplate.DataName == 'DeathExplosion' || AbilityTemplate.DataName == 'PsiDeathExplosion'))
+	if (AbilityName == "" && (AbilityTemplate.DataName == 'DeathExplosion' || AbilityTemplate.DataName == 'PsiDeathExplosion'
+		|| AbilityTemplate.DataName == 'PurifierDeathExplosion'))
 		AbilityName = class'X2AccessVocab'.default.AbilityExplosion;
 	if (AbilityName == "")
 		return "";
