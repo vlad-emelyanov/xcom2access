@@ -59,9 +59,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-036](#ns-036-silent-story-cinematics) | open | P2 | Silent story cinematics |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
-| [NS-063](#ns-063-vocab-resolution-checks) | open | P2 | Vocab resolution checks |
 | [NS-093](#ns-093-controller-disconnect-popup-is-silent) | fixed-unverified | P2 | Controller disconnect popup is silent |
 | [NS-094](#ns-094-audio-tone-glossary) | fixed-unverified | P2 | Audio tone glossary |
+| [NS-063](#ns-063-vocab-resolution-checks) | fixed-unverified | P2 | Vocab resolution checks |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-112](#ns-112-sentence-casing-flattens-proper-nouns-on-the-geoscape-and-the-voice-picker) | fixed-unverified | P3 | Sentence-casing flattens proper nouns on the Geoscape and the voice picker |
@@ -1107,11 +1107,35 @@ chords and survives Save and restart; finish the GOG tutorial into strategy and 
 ## Narration and localization
 
 ### NS-063 Vocab resolution checks
-`open` · `P2` · `localization.md`
+`fixed-unverified` · `P2` · `localization.md`
 
-Every `Vocab: game label ... not yet available` gets a later `resolved`; emergency speech is only
-"Screen", "Section" or "button". The missing-companion warning resolves through `Object.Localize` even
-when the script package fails. A Russian hearing pass is not wanted (user 2026-11-05).
+Round 23 checked offline against the logs on disk (`X2Access.log` and `.1/.2/.3.log`, four
+sessions 2026-11-06 01:01 to 02:35) and the code. Every `Vocab: game label ... not yet available`
+gets a later `resolved`, and emergency speech is only "Screen", "Section" or "button"; the
+missing-companion warning resolves through `Object.Localize` even when the script package fails.
+A Russian hearing pass is not wanted (user 2026-11-05).
+
+- (a) The four logs hold 0 `not yet available` lines and 9 `resolved` lines (UIControllerMap.m_sGeoscape
+  x3, XLocalizedData.TacticalTextAbilitiesHeader x2, UIUtilities_Text.m_strGenericContinue x2,
+  m_strGenericBack, UIStrategyMap.m_strScanSite, UIBuildFacilities.BuildFacilitiesTitle). Nothing
+  unresolved, but only 9 of the 43 distinct class/key pairs were reached. All 43 (plus the five
+  UIPhotoboothReview keys) exist in the installed `XComGame.int` under their class section, so none
+  is a wrong class or key; the CDO is `Default__<Class>` read by `ReadGameDefaultString`.
+- (b) No TTS line is a bare "Screen", "Section" or "button". Code: two emergency words were not those
+  three. Fixed `StopDarkEventsFallback` (was `StopEvents`, "Events") to `SectionUnnamed`. Still
+  open as a judgement call: `RefusalText` in `geo_scanner.cpp` falls back to `GeoScanUnavailable`
+  ("No scan available here"), a sentence, because "Section" is not a refusal; change it only if
+  the rule is meant to be that strict.
+- (c) Confirmed by reading: `menu_navigator.cpp` (first main-menu attach) calls
+  `GameUI::LocalizeString("X2AccessVocab", "CompanionNotLoaded", "X2AccessCompanion")`, which calls
+  the static native `Object.Localize` (core class, found by `FindClassRaw("Object")`); nothing in
+  the path needs a companion class. `CompanionNotLoaded` is in the INT and RUS files. The failure
+  path was never live (all four sessions loaded the package: "Vocab: loaded 388/389 native words").
+
+A live run must still show: a session with a screen reaching each label that logs `not yet
+available` followed by `resolved` (TLE, mission and Avenger screens are the on-demand ones), and a
+session with the companion removed from ActiveMods speaking the localized warning once at the main
+menu. Delete this item when both are seen.
 
 ## Tooling, process and distribution
 
@@ -1144,8 +1168,13 @@ screen in minutes instead of playing the campaign to it.
 Connections are intermittently reset mid-serve while the request still executes (the operating rule
 is in `dev-harness.md`). Ruled out: curl/just/pwsh quoting, close-with-unread-data, our `gClient`
 handling, connection lifetime. Best theory: something in the game process closes a socket handle it
-no longer owns and sometimes hits ours. Next: log `WSAGetLastError` on `SendAll` failure; Frida-hook
-`ws2_32!closesocket` logging caller module and handle (in a session where the game may be driven).
+no longer owns and sometimes hits ours. Round 23 added diagnostics only (dev builds): the log now carries `Dev server: accepted socket N`,
+`closed socket N (closesocket rc, WSAGetLastError e)`, and `recv(header|body)` / `send failed on socket N:
+result, WSAGetLastError, bytes so far`. In the next live session that sees a reset, look for: WSAENOTSOCK
+(10038) on our send with no `closed socket` line before it (someone else closed the handle), a `socket N
+was already released before our close` warning, an accept of a handle value the previous request already
+closed (reuse), versus WSAECONNRESET (10054) / WSAECONNABORTED (10053) on a handle we still owned (the peer
+or the stack). Still next: Frida-hook `ws2_32!closesocket` logging caller module and handle.
 
 ### NS-070 SDK dump under the Highlander beta
 `open` · `process` · `just sdk-generate` / `sdk-adopt`, `sdk_layout_checks.cpp` (`build.md`, dependencies)
