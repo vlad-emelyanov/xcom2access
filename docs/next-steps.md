@@ -87,7 +87,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-106](#ns-106-small-tactical-fixes-from-the-2026-11-05-reports-batch-gb) | fixed-unverified | P3 | Small tactical fixes from the 2026-11-05 reports (batch GB) |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
-| [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | open | P3 | Small tactical reports from 2026-11-02 |
+| [NS-023](#ns-023-small-tactical-reports-from-2026-11-02) | fixed-unverified | P3 | Small tactical reports from 2026-11-02 |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
 | [NS-028](#ns-028-more-earcons) | open | P3 | More earcons |
@@ -454,10 +454,18 @@ orientation, countdown > 0); "<SurprisedText>: <roster>." on a reveal; the secon
 second voice on a panic.
 
 ### NS-023 Small tactical reports from 2026-11-02
-`open` · `P3` · unknown
+`fixed-unverified` · `P3` · cover loss line, enemy count wording
 
-Reported during the Campaign 4 run, not yet confirmed or traced: destroyed cover is not narrated;
-the squad brief's enemy count disagrees with the unit readout's.
+Round 21, offline. Destroyed cover: the cover of every standing unit is read at the ability's block START
+(only for a state carrying XComGameState_EnvironmentDamage) and again at block COMPLETE, after damage and death;
+units that lost a cover edge or height, and that the player sees, are named in one line per action
+("Cover destroyed near <names>.", X2AccessTacticalEvents.CoverCheckOnce). Replay uses the same builder, with units
+within a tile of damage in a frame that lists destroyed actors (world data is not in history). Enemy count: the two
+counts were different questions (squad brief: every hostile the squad sees; readout: what this soldier sees, the strip),
+so each now says which: "3 enemies in squad view" and "2 enemies in sight of this soldier".
+Verify: a grenade on low cover beside an enemy; check the line follows the damage lines, and that a unit whose cover
+is untouched is not named. Unconfirmed offline: that world data is already rebuilt by Completed, and that
+DestroyedActors is filled in the saved frame (replay).
 
 ### NS-024 Tactical wording defects
 `fixed-unverified` · `P3` · tile cursor recenter, no-target readout

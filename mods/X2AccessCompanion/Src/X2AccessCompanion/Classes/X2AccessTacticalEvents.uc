@@ -125,6 +125,12 @@ var config string NarratedAbilityRoots;
 // Highest current history index seen by NarrateAbilityOnce; a lower one means a load rewound it.
 var config int MaxSeenHistoryIndex;
 
+// The cover every unit had when an ability that damages the world began its visualization block:
+// "|<history index>|<unit id>=<cover flags>;...". One slot, written at block start and consumed
+// (cleared) at block complete, because blocks run one after another. The cover is world data and
+// the history keeps no copy, so the only way to know a unit LOST cover is to read it twice.
+var config string CoverBefore;
+
 const NOTICE_MEMO_MAX = 8;         // spoken notice texts remembered
 const NOTICE_ECHO_SECONDS = 20.0;  // how long a spoken notice still counts as said
 
@@ -214,6 +220,11 @@ static function CHEventListenerTemplate CreateTacticalNarrationListener()
 	Template.AddCHEvent('UnitTakeEffectDamage', OnUnitTakeEffectDamage, ELD_OnVisualizationBlockStarted, 55);
 	Template.AddCHEvent('UnitTakeEffectDamage', OnUnitTakeEffectDamage, ELD_OnVisualizationBlockCompleted, 55);
 	Template.AddCHEvent('UnitDied', OnUnitDied, ELD_OnVisualizationBlockCompleted, 50);
+	// Destroyed cover is the last outcome of an action: the world is rebuilt while the block plays
+	// (the terrain action fires on 'Visualizer_WorldDamage'), so the unit's cover is read once at
+	// block START (OnAbilityActivated) and again here at block COMPLETE. The game triggers damage
+	// and death before 'AbilityActivated', so on this window the line lands after them.
+	Template.AddCHEvent('AbilityActivated', OnAbilityCoverCheck, ELD_OnVisualizationBlockCompleted, 10);
 
 	// Sightings. Both cutscenes are visualization actions on a state that carries exactly what the
 	// camera shows, and both are watched at block START so the line lands as the camera pans, not at
@@ -427,6 +438,7 @@ static function ResetTurnBanner()
 static function EventListenerReturn OnAbilityActivated(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
 {
 	NarrateAbilityOnce(GameState, XComGameState_Ability(EventData));
+	TakeCoverSnapshot(GameState);
 
 	return ELR_NoInterrupt;
 }
@@ -1100,6 +1112,146 @@ static function EventListenerReturn OnShieldsExpended(Object EventData, Object E
 		class'X2AccessVocab'.default.NoShieldLeft, UnitName(Unit)));
 
 	return ELR_NoInterrupt;
+}
+
+// ---------------------------------------------------------------------------
+// Destroyed cover
+// ---------------------------------------------------------------------------
+
+// A frame that carries environment damage (XComGameState_EnvironmentDamage is added by
+// X2Effect_ApplyWeaponDamage for every shot and blast that touches the world).
+static function bool FrameDamagesWorld(XComGameState GameState)
+{
+	local XComGameState_EnvironmentDamage Damage;
+
+	if (GameState == none)
+		return false;
+	foreach GameState.IterateByClassType(class'XComGameState_EnvironmentDamage', Damage)
+	{
+		if (Damage.DamageAmount > 0)
+			return true;
+	}
+	return false;
+}
+
+// A unit's cover as the cover flags of its own tile, 0 for none.
+static function int UnitCoverFlags(XComGameState_Unit Unit)
+{
+	local vector TilePos;
+	local int Flags;
+
+	TilePos = `XWORLD.GetPositionFromTileCoordinates(Unit.TileLocation);
+	class'X2AccessTileReader'.static.DescribeCoverEdges(TilePos, false, Flags);
+	return Flags;
+}
+
+// Block START: remember every standing unit's cover, only for a state that damages the world.
+static function TakeCoverSnapshot(XComGameState GameState)
+{
+	local XComGameState_Unit Unit;
+	local string Entries;
+
+	if (!FrameDamagesWorld(GameState))
+		return;
+
+	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Unit', Unit)
+	{
+		if (Unit.IsDead() || Unit.bRemovedFromPlay)
+			continue;
+		Entries $= string(Unit.ObjectID) $ "=" $ string(UnitCoverFlags(Unit)) $ ";";
+	}
+	default.CoverBefore = "|" $ string(GameState.HistoryIndex) $ "|" $ Entries;
+}
+
+// The ONE wording, for the live path and the replay: "Cover destroyed near Sgt. Hughes, ADVENT
+// Trooper." Names is already joined; "" says nothing.
+static function string BuildCoverLossLine(string Names)
+{
+	if (Names == "")
+		return "";
+	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.CoverDestroyed, Names);
+}
+
+// Block COMPLETE: the units whose cover lost an edge or its height since the snapshot, limited to
+// what the player can see (your own units, and the enemies the squad sees), at most one line per
+// action. The snapshot is claimed (cleared) whether or not anything changed.
+static function CoverCheckOnce(XComGameState GameState)
+{
+	local XComGameState_Unit Unit;
+	local array<string> Parts, Pair;
+	local string Prefix, Before, Names, Line;
+	local int i, Old, Now;
+
+	if (GameState == none || default.CoverBefore == "")
+		return;
+	Prefix = "|" $ string(GameState.HistoryIndex) $ "|";
+	if (Left(default.CoverBefore, Len(Prefix)) != Prefix)
+		return;
+	Before = Mid(default.CoverBefore, Len(Prefix));
+	default.CoverBefore = "";
+
+	ParseStringIntoArray(Before, Parts, ";", true);
+	for (i = 0; i < Parts.Length; i++)
+	{
+		ParseStringIntoArray(Parts[i], Pair, "=", true);
+		if (Pair.Length != 2)
+			continue;
+		Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(int(Pair[0])));
+		if (Unit == none || Unit.IsDead() || Unit.bRemovedFromPlay || !IsNarratable(Unit))
+			continue;
+		Old = int(Pair[1]);
+		Now = UnitCoverFlags(Unit);
+		if ((Old & ~Now) == 0)
+			continue;
+		class'X2AccessHelper'.static.AppendJoined(Names, UnitName(Unit), ", ");
+	}
+
+	Line = BuildCoverLossLine(Names);
+	if (Line != "")
+		class'X2AccessNarrator'.static.Combat(Line);
+}
+
+static function EventListenerReturn OnAbilityCoverCheck(Object EventData, Object EventSource, XComGameState GameState, Name Event, Object CallbackData)
+{
+	CoverCheckOnce(GameState);
+
+	return ELR_NoInterrupt;
+}
+
+// The replay's version: world data is not in the frame, so there is no before and after. A frame
+// that destroyed something (the damage state lists the destroyed actors) names the standing units
+// within one tile of the damage, through the same builder and wording.
+static function string CoverLossNamesAtFrame(XComGameState GameState, int Frame)
+{
+	local XComGameStateHistory History;
+	local XComGameState_EnvironmentDamage Damage;
+	local XComGameState_Unit Unit, Then;
+	local string Names;
+	local int i;
+	local bool bNear;
+
+	History = `XCOMHISTORY;
+	foreach GameState.IterateByClassType(class'XComGameState_EnvironmentDamage', Damage)
+	{
+		if (Damage.DestroyedActors.Length == 0)
+			continue;
+		foreach History.IterateByClassType(class'XComGameState_Unit', Unit)
+		{
+			Then = XComGameState_Unit(History.GetGameStateForObjectID(Unit.ObjectID, , Frame));
+			if (Then == none || Then.IsDead() || Then.bRemovedFromPlay || !IsNarratable(Then))
+				continue;
+			bNear = false;
+			for (i = 0; i < Damage.DamageTiles.Length && !bNear; i++)
+			{
+				bNear = Abs(Damage.DamageTiles[i].X - Then.TileLocation.X) <= 1
+					&& Abs(Damage.DamageTiles[i].Y - Then.TileLocation.Y) <= 1
+					&& Abs(Damage.DamageTiles[i].Z - Then.TileLocation.Z) <= 1;
+			}
+			if (bNear)
+				class'X2AccessHelper'.static.AppendJoined(Names, UnitName(Then), ", ");
+		}
+	}
+	return Names;
 }
 
 // ---------------------------------------------------------------------------
