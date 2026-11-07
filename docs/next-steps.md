@@ -69,6 +69,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | open | P2 | Last known enemy positions in the scanner |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -1076,6 +1077,16 @@ Round 28 (2026-11-06, Save 27, pad): entering the Armory room, its first row spo
 button, 1 of 3", which belongs to the Labs room just left. Looks like a stale first row from the
 previous room (a words cache or a write-back racing the room swap). Not investigated: reproduce by
 going Labs, then the Armory, and read the log; check what the screen shows.
+
+### NS-133 Last known enemy positions in the scanner
+`open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
+
+User 2026-11-07: when an enemy that was in sight leaves sight, keep its last known spot in the position
+scanner so the soldier can be sent toward it (go-there) to expose it again. To settle first: what a
+sighted player is shown for an enemy that left sight (whether the game keeps drawing it at its last
+seen tile, or only the player's memory has it), how the entry is labelled and when it expires (the
+enemy seen again, killed, or a set number of turns), and whether it is a scanner ring row or part of
+the Enemies ring.
 
 ### NS-124 Research list stops after the right stick
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
