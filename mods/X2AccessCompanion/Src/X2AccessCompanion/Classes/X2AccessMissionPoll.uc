@@ -156,6 +156,7 @@ static function Poll()
 
 	PollCountdown(HUD);
 	PollTurnBrief(GRI);
+	class'X2AccessLastSeen'.static.Poll();
 	class'X2AccessTacticalEvents'.static.PollHeldArrival();
 	class'X2AccessTacticalEvents'.static.PollNoiseIndicator();
 	class'X2AccessExplosives'.static.Poll();
@@ -190,6 +191,7 @@ static function EndSession()
 	class'X2AccessTacticalEvents'.static.ResetSpawnNarration();
 	class'X2AccessTacticalEvents'.static.ResetSightings();
 	class'X2AccessExplosives'.static.Reset();
+	class'X2AccessLastSeen'.static.Reset();
 }
 
 // True once the orientation line has been given. The concealment-ENTERED events stand down until

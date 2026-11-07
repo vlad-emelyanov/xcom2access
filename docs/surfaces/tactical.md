@@ -496,6 +496,22 @@ sits.
   player looks for them, and a category empty on most missions costs a ring step on all of them.
   (The ONE "Lost swarm" summary entry was dropped by the user's decision, 2026-11-05, NS-090: it
   carried no health and no shooting spots.) The same test as every enemy: only a Lost the squad sees now.
+- **Last seen (NS-133, PARITY EXCEPTION, user-approved 2026-11-07).** The game draws nothing for an enemy
+  that left sight (`UIUnitFlag` hides the flag with the pawn), so this is a memory aid, not a screen fact.
+  After the live entries the Enemies ring lists "<name>, last seen" with bearing and distance from a stored
+  tile, nothing else: no health, cover, overwatch or hit chance, and nothing read from the unit after sight
+  is lost except the tests that end an entry. `X2AccessLastSeen` (one config string, value types only)
+  snapshots `{ObjectID, tile, name}` of every `IsRingEnemy` unit from `X2AccessMissionPoll.Poll`, and ONLY
+  while the visualizer is idle and the history has moved: a busy poll would read the destination of an
+  enemy mid-move, which can be unseen ground, so the snapshot may be one move old but never leaks (never
+  take the tile from an `ObjectVisibilityChanged` state). Replays and the tutorial take none. Entries end
+  when the enemy is seen again (replaced), dead, removed from play, off a hostile team, when the stored tile
+  has been seen out of the squad's sight and is then in sight again with the enemy not in the ring (a flag in
+  the memo; an enemy that walks out of view leaves its tile in view, which must not drop it), and at mission
+  end. They stay out of `IsRingEnemy`,
+  `IsVisibleHostile` and every "enemies in view" count. Go-there on one takes the marker path
+  (`BuildObjectiveSpots` toward the stored tile), never the shooting-spot branch. A selected live enemy
+  that leaves sight is re-announced as last seen by `RefreshSelection` rather than silently re-aimed.
 - **Enemies carry a sight clause**: the ring stays on squad visibility (what the unit
   FLAGS show), but `GetAllVisibleEnemyTargetsForUnit` +
   `GetAllSquadsightEnemiesForUnit` — the two lists `UITacticalHUD_Enemies` builds —

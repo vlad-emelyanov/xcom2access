@@ -69,7 +69,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | open | P2 | Last known enemy positions in the scanner |
+| [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | fixed-unverified | P2 | Last known enemy positions in the scanner |
 | [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | fixed-unverified | P2 | A shot that detonates an explosive object never says so |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
@@ -1096,7 +1096,7 @@ chaining adds its own "Explosive object exploded at ..." clause before its victi
 speaks once.
 
 ### NS-133 Last known enemy positions in the scanner
-`open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
+`fixed-unverified` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
 
 User 2026-11-07: when an enemy that was in sight leaves sight, keep its last known spot in the position
 scanner so the soldier can be sent toward it (go-there) to expose it again. To settle first: what a
@@ -1113,6 +1113,20 @@ live ones in the Enemies ring as "<name>, last seen", read nothing live from the
 cover, hit chance all leak), keep them out of `IsRingEnemy` and the in-view count, go-there through the
 marker path (`BuildObjectiveSpots`); expire on seen again, dead, mission end, or the tile seen empty.
 About 150-250 lines.
+
+Built 2026-11-07 (`X2AccessLastSeen.uc`, scanner `AddEnemies` / `BuildGoOptions` / `RefreshSelection`,
+vocab `LastSeenEntry`; compiles, 0 errors). What to hear: on a mission with enemies, see an enemy (it is in
+the period ring), then break line of sight to it by moving a soldier so the enemy's tile goes into fog while
+the enemy has not moved (or step back behind a wall). Press period: the live entries first, then "<name>,
+last seen, N tiles <bearing>, M of K" with no health, cover or hit chance. Apostrophe or right bracket on it
+speaks the tile (or the spots toward it) with reach words, never a shooting spot, and Backspace walks there.
+Expires: let the tile go out of sight, then bring it into view again (the entry goes), kill or evacuate the enemy, see it again (live entry
+replaces it), start a new mission. A selected live enemy that drops out of sight is read again as last seen
+on the next slash. Caveats: snapshots are taken only while the visualizer is idle, so after an enemy walks
+off during its own turn the stored tile is where it stood when last idle; the tile-seen expiry needs the
+tile to go out of sight first and then be seen again with the enemy absent, so an enemy that walks out of
+view keeps its entry; the tutorial and replays
+record nothing. The record omits the turn number (nothing expires by turns).
 
 ### NS-124 Research list stops after the right stick
 `fixed-unverified` · `P3` · `menu_navigator.cpp` (claims), `KeyGraph` (`MoveStop` skip), `input-map.md`
