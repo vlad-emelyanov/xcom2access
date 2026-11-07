@@ -1164,14 +1164,14 @@ same at 14:07:46 ("Shot on Hunter, ... 5 tiles south" then "Smirnova arrived, No
 last action, so no shot is possible from any spot. Shooting spots must account for the actions left after the
 move (and abilities that grant a shot after moving, if any are in play), and say why when none apply.
 
-### NS-133 Last known enemy
 Fixed 2026-11-07, compiled-unverified (game was running, companion not compiled): `X2AccessPositionAdvisor.
 CanShootAfterMove` (actions after the move against the standard shot's own cost, free shots included)
 filters moving spots out of target mode and gates every "N shots" / "flanks N" word; a soldier with one
 action hears "No action left to shoot after moving" then the tile beside the enemy / toward it. To hear:
 with a 1-action soldier, LT+X and LT+B on a seen enemy say that sentence and no "Shot on"; with 2 actions
 LT+X still gives "Shot on ... 2 shots" and LT+B spots say "in sight", never "shots".
- positions in the scanner
+
+### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
 
 User-approved parity exception (2026-11-07): an enemy that left squad sight stays in the Enemies ring as
