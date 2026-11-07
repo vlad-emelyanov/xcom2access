@@ -392,6 +392,9 @@ static function string BuildSquadBrief(bool bTurnStart)
 	// A soldier standing in the blast of a burning explosive object (NS-130), at turn start only.
 	if (bTurnStart)
 		class'X2AccessHelper'.static.AppendPart(Result, class'X2AccessExplosives'.static.BlastRangeLine());
+	// Soldiers inside the zone of a pending two-turn attack (NS-137), at turn start only.
+	if (bTurnStart)
+		class'X2AccessHelper'.static.AppendPart(Result, class'X2AccessPendingBlast'.static.ZoneLine());
 
 	Stack = `SCREENSTACK;
 	if (Stack != none)
@@ -663,6 +666,8 @@ private function string DescribeSelection(XComGameState_Unit UnitState)
 	// Standing inside the blast of a burning explosive object (NS-130): the area the game paints
 	// when that object is aimed at. Soldiers in range only, one phrase.
 	AppendPart(Result, class'X2AccessExplosives'.static.BlastWords(UnitState));
+	// And inside the zone a Psi Bomb, Rift or Blazing Pinions has marked and will hit next turn (NS-137).
+	AppendPart(Result, class'X2AccessPendingBlast'.static.ZoneWords(UnitState));
 
 	WorldData = `XWORLD;
 	TilePos = WorldData.GetPositionFromTileCoordinates(UnitState.TileLocation);

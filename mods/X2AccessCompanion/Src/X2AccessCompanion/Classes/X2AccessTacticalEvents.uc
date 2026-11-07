@@ -668,7 +668,7 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	local XComGameStateContext_Ability Resolved;
 	local XComGameState ChainEnd;
 	local string Line, AbilityName, Targets;
-	local bool bRolls, bAnyNarratable;
+	local bool bRolls, bAnyNarratable, bDetonated;
 	local int i;
 
 	if (AbilityState == none || AbilityContext == none)
@@ -733,12 +733,29 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 	if (AbilityName == "" && (AbilityTemplate.DataName == 'DeathExplosion' || AbilityTemplate.DataName == 'PsiDeathExplosion'
 		|| AbilityTemplate.DataName == 'PurifierDeathExplosion'))
 		AbilityName = class'X2AccessVocab'.default.AbilityExplosion;
+	// The second stage of a two-turn attack has no name of its own: it takes its first stage's, and the
+	// line says it went off (NS-137).
+	if (AbilityName == "")
+	{
+		AbilityName = class'X2AccessPendingBlast'.static.StageOneName(SourceUnit, AbilityTemplate);
+		bDetonated = AbilityName != "";
+	}
 	if (AbilityName == "")
 		return "";
 
 	bRolls = RollsToHit(AbilityTemplate);
 
+	// First stage of a two-turn attack that leaves a warning zone (the self-destruct triggers have no
+	// delayed effect and keep their own lines; the Wrath Cannon draws no zone and keeps the plain line).
+	if (AbilityTemplate.TwoTurnAttackAbility != '' && AbilityTemplate.TwoTurnAttackAbility != 'TriggerSelfDestruct'
+		&& AbilityTemplate.TwoTurnAttackAbility != 'TriggerPsiSelfDestruct'
+		&& AbilityContext.InputContext.TargetLocations.Length > 0
+		&& AbilityTemplate.DataName != 'WrathCannonStage1')
+		return BuildPendingLine(SourceUnit, AbilityName, AbilityContext, Resolved);
+
 	Line = UnitName(SourceUnit) $ ": " $ AbilityName;
+	if (bDetonated)
+		Line @= class'X2AccessVocab'.default.PendingBlastDone;
 
 	if (TargetUnit != none && TargetUnit.ObjectID != SourceUnit.ObjectID)
 		Line = Line @ class'X2AccessVocab'.static.FillS(
@@ -761,6 +778,28 @@ static function string BuildAbilityLine(XComGameState_Ability AbilityState, XCom
 
 	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
 		Line $= ".";
+	return Line;
+}
+
+// The cast line of a two-turn attack's first stage (NS-137): the area is marked, not yet hit.
+// "Codex: Psionic Bomb will detonate. Sergeant Karlsen, Sergeant Thompson in the zone." The game draws
+// a warning on the ground and no turn count, so none is spoken. Victims are the stage-one multi
+// targets, named by the burst rules.
+static function string BuildPendingLine(XComGameState_Unit SourceUnit, string AbilityName,
+	XComGameStateContext_Ability AbilityContext, XComGameStateContext_Ability Resolved)
+{
+	local string Line, Targets;
+
+	Line = UnitName(SourceUnit) $ ": " $ AbilityName @ class'X2AccessVocab'.default.PendingBlast;
+	if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+		Line $= ".";
+	Targets = MultiTargetNames(AbilityContext, Resolved, SourceUnit, false);
+	if (Targets != "")
+	{
+		Line @= class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PendingBlastHolds, Targets);
+		if (!class'X2AccessHelper'.static.EndsPhrase(Line))
+			Line $= ".";
+	}
 	return Line;
 }
 

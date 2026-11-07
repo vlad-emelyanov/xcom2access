@@ -1988,12 +1988,12 @@ private function AddHazards(TTile Origin, out array<AccessMarker> Entries)
 
 	for (TypeIdx = 0; TypeIdx < HAZARD_COUNT; TypeIdx++)
 		AddHazardOfType(TypeIdx, Origin, Entries);
-	AddPsiBombAreas(Origin, Entries);
+	AddPendingAreas(Origin, Entries);
 }
 
 // Delayed Psi Bombs are not XComGameState_WorldEffectTileData. Each active stage-one effect
 // retains one warning area, and the game's stage-two targeting style supplies its exact tiles.
-private function AddPsiBombAreas(TTile Origin, out array<AccessMarker> Entries)
+private function AddPendingAreas(TTile Origin, out array<AccessMarker> Entries)
 {
 	local XComGameState_Effect EffectState;
 	local XComWorldData WorldData;
@@ -2007,7 +2007,7 @@ private function AddPsiBombAreas(TTile Origin, out array<AccessMarker> Entries)
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Effect', EffectState)
 	{
 		Tiles.Length = 0;
-		if (!class'X2AccessHelper'.static.GetPsiBombArea(EffectState, Tiles))
+		if (!class'X2AccessHelper'.static.GetPendingArea(EffectState, Tiles))
 			continue;
 		bAny = false;
 		for (i = 0; i < Tiles.Length; i++)
@@ -2039,7 +2039,7 @@ private function AddPsiBombAreas(TTile Origin, out array<AccessMarker> Entries)
 		}
 		if (!bAny)
 			continue;
-		M.Label = class'X2AccessHelper'.static.PsiBombAreaLabel(EffectState);
+		M.Label = class'X2AccessHelper'.static.PendingAreaLabel(EffectState);
 		if (M.Label == "")
 			continue;
 		Span = Max(MaxT.X - MinT.X, MaxT.Y - MinT.Y) + 1;

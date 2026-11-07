@@ -958,6 +958,15 @@ var localized string ExplosiveExploded;
 var localized string InBlastRange;
 var localized string BlastRangeNamed;
 
+// NS-137. A pending two-turn attack (Psi Bomb, Dimensional Rift, Blazing Pinions): its cast line, who
+// stands in its zone, and the move preview clause.
+var localized string PendingBlast;
+var localized string PendingBlastDone;
+var localized string PendingBlastHolds;
+var localized string InPendingZone;
+var localized string PendingZoneNamed;
+var localized string PendingZoneKind;
+
 // ---------------------------------------------------------------------------
 // Expansion
 // ---------------------------------------------------------------------------

@@ -438,7 +438,7 @@ static function string DescribeHazards(XComWorldData WorldData, TTile Tile)
 		AppendPart(Result, class'X2AccessVocab'.default.Smoke);
 	if (WorldData.TileContainsAcid(Tile))
 		AppendPart(Result, class'X2AccessVocab'.default.Acid);
-	AppendPart(Result, DescribePsiBombArea(Tile));
+	AppendPart(Result, DescribePendingArea(Tile));
 
 	return Result;
 }
@@ -453,7 +453,7 @@ static function string DescribeHazards(XComWorldData WorldData, TTile Tile)
 static function string PathHazardWords(array<TTile> Tiles, XComGameState_Unit UnitState)
 {
 	local XComWorldData WorldData;
-	local string Result, Crossed, Ends;
+	local string Result, Crossed, Ends, Zone;
 	local int i, Last;
 
 	if (UnitState == none || Tiles.Length < 2)
@@ -468,6 +468,11 @@ static function string PathHazardWords(array<TTile> Tiles, XComGameState_Unit Un
 		else
 			AppendHazardKinds(WorldData, UnitState, Tiles[i], Ends);
 	}
+
+	// The tile the path stops on may lie inside a pending two-turn attack's zone (NS-137).
+	Zone = class'X2AccessPendingBlast'.static.ZoneKindsAtTile(Tiles[Last]);
+	if (Zone != "")
+		AppendComma(Ends, Zone);
 
 	if (Crossed != "")
 		AppendComma(Result, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PathHazards, Crossed));
@@ -498,31 +503,42 @@ static function AppendHazardKinds(XComWorldData WorldData, XComGameState_Unit Un
 		AppendComma(Kinds, Word);
 }
 
-// The Codex's warning is a delayed ability, not a world-effect tile. The active shooter effect
-// retains the target location; stage two's own multi-target style defines the actual blast tiles.
-static function bool GetPsiBombArea(XComGameState_Effect EffectState, out array<TTile> Tiles)
+// A two-turn attack's warning area (NS-137): Codex Psi Bomb, Avatar Dimensional Rift, Archon and
+// Archon King Blazing Pinions. Stage one leaves a delayed-activation effect on the caster that
+// retains the stage-one input context (target locations) until the next turn begins, when it is
+// removed and stage two fires; the blast tiles are stage two's own multi-target style around those
+// locations, the same query the game's AI uses for its two-turn attack tiles. The Pinions keep the
+// Archon's landing point in location 0 and the impact points after it. Not covered: the Sectopod
+// Wrath Cannon (a line, aimed by the Sectopod's own pose, no zone is drawn) and the self-destruct
+// triggers (no delayed effect; their blast is the existing explosion line).
+static function bool GetPendingArea(XComGameState_Effect EffectState, out array<TTile> Tiles)
 {
 	local XComGameStateHistory History;
+	local XComWorldData WorldData;
 	local XComGameState_Unit SourceUnit;
 	local XComGameState_Ability BlastAbility;
 	local StateObjectReference AbilityRef;
-	local X2AbilityTemplate BlastTemplate;
-	local X2Effect_Persistent ActiveEffect;
+	local X2AbilityTemplate BlastTemplate, FirstTemplate;
+	local array<TTile> Part;
 	local vector TargetLocation;
+	local TTile Tile;
+	local int i, First, j;
 
-	if (EffectState.ApplyEffectParameters.AbilityInputContext.AbilityTemplateName != 'PsiBombStage1'
+	if (EffectState == none || EffectState.bRemoved
 		|| EffectState.ApplyEffectParameters.AbilityInputContext.TargetLocations.Length == 0)
 		return false;
-	ActiveEffect = EffectState.GetX2Effect();
-	if (ActiveEffect == none
-		|| ActiveEffect.EffectName != class'X2Ability_Cyberus'.default.Stage1PsiBombEffectName)
+	FirstTemplate = class'XComGameState_Ability'.static.GetMyTemplateManager().FindAbilityTemplate(
+		EffectState.ApplyEffectParameters.AbilityInputContext.AbilityTemplateName);
+	if (FirstTemplate == none || FirstTemplate.TwoTurnAttackAbility == '')
+		return false;
+	if (X2Effect_DelayedAbilityActivation(EffectState.GetX2Effect()) == none)
 		return false;
 	History = `XCOMHISTORY;
 	SourceUnit = XComGameState_Unit(History.GetGameStateForObjectID(
 		EffectState.ApplyEffectParameters.SourceStateObjectRef.ObjectID));
-	if (SourceUnit == none)
+	if (SourceUnit == none || !SourceUnit.IsAlive())
 		return false;
-	AbilityRef = SourceUnit.FindAbility('PsiBombStage2');
+	AbilityRef = SourceUnit.FindAbility(FirstTemplate.TwoTurnAttackAbility);
 	BlastAbility = XComGameState_Ability(History.GetGameStateForObjectID(AbilityRef.ObjectID));
 	if (BlastAbility == none)
 		return false;
@@ -530,12 +546,29 @@ static function bool GetPsiBombArea(XComGameState_Effect EffectState, out array<
 	if (BlastTemplate == none || BlastTemplate.AbilityMultiTargetStyle == none)
 		return false;
 
-	TargetLocation = EffectState.ApplyEffectParameters.AbilityInputContext.TargetLocations[0];
-	BlastTemplate.AbilityMultiTargetStyle.GetValidTilesForLocation(BlastAbility, TargetLocation, Tiles);
+	if (X2AbilityMultiTarget_BlazingPinions(FirstTemplate.AbilityMultiTargetStyle) != none)
+		First = 1;
+	WorldData = `XWORLD;
+	Tiles.Length = 0;
+	for (i = First; i < EffectState.ApplyEffectParameters.AbilityInputContext.TargetLocations.Length; i++)
+	{
+		// Stage two fires at the centre of the tile the location falls in.
+		TargetLocation = EffectState.ApplyEffectParameters.AbilityInputContext.TargetLocations[i];
+		Tile = WorldData.GetTileCoordinatesFromPosition(TargetLocation);
+		TargetLocation = WorldData.GetPositionFromTileCoordinates(Tile);
+		Part.Length = 0;
+		BlastTemplate.AbilityMultiTargetStyle.GetValidTilesForLocation(BlastAbility, TargetLocation, Part);
+		for (j = 0; j < Part.Length; j++)
+		{
+			Tile = Part[j];
+			if (!class'X2AccessExplosives'.static.TileInList(Tiles, Tile))
+				Tiles.AddItem(Tile);
+		}
+	}
 	return Tiles.Length > 0;
 }
 
-static function string PsiBombAreaLabel(XComGameState_Effect EffectState)
+static function string PendingAreaLabel(XComGameState_Effect EffectState)
 {
 	local XComGameState_Ability AbilityState;
 	local X2AbilityTemplate AbilityTemplate;
@@ -546,14 +579,14 @@ static function string PsiBombAreaLabel(XComGameState_Effect EffectState)
 		AbilityTemplate = AbilityState.GetMyTemplate();
 	if (AbilityTemplate == none)
 		AbilityTemplate = class'XComGameState_Ability'.static.GetMyTemplateManager().FindAbilityTemplate(
-			'PsiBombStage1');
+			EffectState.ApplyEffectParameters.AbilityInputContext.AbilityTemplateName);
 	if (AbilityTemplate == none)
 		return "";
 	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.AttackArea,
 		AbilityTemplate.LocFriendlyName);
 }
 
-static function string DescribePsiBombArea(TTile Tile)
+static function string DescribePendingArea(TTile Tile)
 {
 	local XComGameState_Effect EffectState;
 	local array<TTile> Tiles;
@@ -562,11 +595,11 @@ static function string DescribePsiBombArea(TTile Tile)
 	foreach `XCOMHISTORY.IterateByClassType(class'XComGameState_Effect', EffectState)
 	{
 		Tiles.Length = 0;
-		if (GetPsiBombArea(EffectState, Tiles))
+		if (GetPendingArea(EffectState, Tiles))
 		{
 			for (i = 0; i < Tiles.Length; i++)
 				if (Tiles[i].X == Tile.X && Tiles[i].Y == Tile.Y && Tiles[i].Z == Tile.Z)
-					return PsiBombAreaLabel(EffectState);
+					return PendingAreaLabel(EffectState);
 		}
 	}
 	return "";
