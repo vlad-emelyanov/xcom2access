@@ -104,7 +104,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
@@ -830,20 +829,6 @@ Heard 2026-11-06 (round 19, controller): after choosing The Lost Autopsy the lab
 research, The Lost Autopsy, 2 Days, 2 of 5" (and "No active research" before). Unheard: the new-staff alert
 as one line (no crew arrival appeared; a Gatecrasher new game or any recruit hits it). Mouse mode.
 
-### NS-103 Small strategy reports from the 2026-11-05 verification
-`open` · `P3` · geoscape tray
-
-Found by the lead driving the pad (controller mode). Seven of the eight reports are fixed and moved to
-NS-107; one stays open:
-- Geoscape tray (mouse mode, early campaign): three rows read identically, "RESISTANCE HQ, button,
-  Faction not yet met, 1 of 4" to "3 of 4". NOT CHANGED, on purpose: the three rows are the unmet
-  faction slots (Reaper, Skirmisher, Templar, in that tray order), and naming the faction or its
-  haven's region would tell a blind player what the game withholds from a sighted one. The game draws
-  three identical grey Faction_unknown icons with no tooltip, and an unmet haven's map pin is not
-  shown either (`XComGameState_Haven.ShouldBeVisible` is `IsResistanceFactionMet`). The rows already
-  differ by their "N of 4" stamp. Needs a decision: leave as parity, or approve a non-leaking
-  ordinal ("Faction 2 of 3").
-
 ### NS-107 Small strategy fixes from the NS-103 reports
 `fixed-unverified` · `P3` · `recipe_strategy.cpp` (dark events, weapon upgrades, bonds), `avenger.cpp` (build mode), `recipe_avenger.cpp` (staff picker), `text_input.cpp`, `X2AccessEndGameReader`, `X2AccessAvengerReader`
 
@@ -1118,7 +1103,7 @@ scanner so the soldier can be sent toward it (go-there) to expose it again. To s
 sighted player is shown for an enemy that left sight (whether the game keeps drawing it at its last
 seen tile, or only the player's memory has it), how the entry is labelled and when it expires (the
 enemy seen again, killed, or a set number of turns), and whether it is a scanner ring row or part of
-the Enemies ring.
+the Enemies ring. User 2026-11-07: approved on the terms below (parity exception).
 
 Research 2026-11-07: the game draws nothing for an enemy that left sight (`UIUnitFlag.uc:376` hides the
 flag with the pawn; no last-known field anywhere), so this is a memory aid, a parity exception for the
@@ -1138,7 +1123,7 @@ resources (supplies, intel, ...) by bumper but finds the details stop redundant 
 to the user when they want it: (a) a button the screen leaves free reads the resources (Y is a
 candidate, but Y is the tooltip in the Menu layer today, check what it reads on this list first);
 (b) RB / LB go list to resources directly, skipping the details stop on the pad (the keyboard keeps it,
-it has no right stick). Do not build before the user picks.
+it has no right stick). User 2026-11-07: (b), the pad's RB / LB skip the details stop.
 
 Same open question for Build Items (NS-125): its RB / LB now only switch the category tabs, so the pad cannot
 reach the Resources stop there at all (the keyboard still does with Tab); a resources button settles both.
