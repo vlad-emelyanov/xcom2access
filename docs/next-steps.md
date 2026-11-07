@@ -38,6 +38,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
+| [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | open | P1 | Pending two-turn attack zones are not announced |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1069,6 +1070,17 @@ Still unheard (nothing on Save 27's list had them):
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
+
+### NS-137 Pending two-turn attack zones are not announced
+`open` · `P1` · combat log, `X2AccessUnitReader.uc` (turn-start brief, selection), scanner
+
+User 2026-11-07 12:39:55 (live mission): "Codex moved, 6 tiles east, up. Codex: Psionic Bomb at Sergeant Brit
+Karlsen, Sergeant James Thompson." Then the turn start and every soldier selection said nothing about the
+pending blast. The cast line reads like a hit, not "detonates next turn", and nothing tells the player who is
+still inside the zone, whether a move took them out, or where the zone is. The game draws the zone on the
+ground until it goes off. Same family (`TwoTurnAttackAbility`): Codex Psi Bomb (`PsiBombStage1/2`), Archon and
+Archon King Blazing Pinions, Sectopod Wrath Cannon, Avatar Dimensional Rift, Spectral Zombie and SPARK
+self-destruct triggers.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
