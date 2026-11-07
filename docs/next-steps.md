@@ -95,7 +95,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
-| [NS-134](#ns-134-avenger-report-power-cell-is-a-bare-number) | fixed-unverified | P3 | Avenger Report power cell is a bare number |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
@@ -1086,20 +1085,6 @@ Still unheard (nothing on Save 27's list had them):
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
-
-### NS-134 Avenger Report power cell is a bare number
-`fixed-unverified` · `P3` · `recipe_facility_summary.cpp`
-
-2026-11-07 (Save 27, pad): Commander's Quarters > Avenger Report rows read "Armory, button, -1, Core
-Facility, ..."; the "-1" is the power column, drawn under a POWER header (and likely an icon), so the flat
-reading needs the column word. Check the other cells for the same gap.
-
-Fixed (unverified): the flat reading now says the power cell with the POWER sort header's own label
-(`view.columns[2]`, the game's text, no new vocab): "Armory, button, POWER, -1, Core Facility, ...".
-The sheet cell stays bare (its column heading is read there). The other cells are words already (staff
-names, the date or the game's Core Facility label, status, queue), so they are unchanged.
-To hear: walk the Avenger Report rows by Up/Down: each row says the heading word before its power figure
-(a negative one too); Right to the power column says only the figure under its heading, no doubled word.
 
 ### NS-135 A shot that detonates an explosive object never says so
 `fixed-unverified` · `P2` · `X2AccessExplosives.uc`, `X2AccessTacticalEvents.uc`
