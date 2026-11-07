@@ -1038,6 +1038,7 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 		// its own, it is empty on most missions, and the Lost comment's rule applies whole —
 		// a category empty on most missions costs a ring step on all of them.
 		AddEvac(Origin, Entries);
+		AddEnemyEvac(Origin, Entries);
 		break;
 	case CAT_ENEMIES:
 		// The Lost ride the ENEMY ring rather than one of their own: they are enemies, listed one
@@ -1938,6 +1939,26 @@ private function AddEvac(TTile Origin, out array<AccessMarker> Entries)
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.EvacInside, Inside, Total));
 
+	InsertByDistance(Origin, M, Entries);
+}
+
+// The enemy extraction point (NS-138): the zone the ADVENT transport lands on, one entry in the markers
+// ring beside our own evac zone, the nearest tile of its footprint like AddEvac so the distance is the
+// walk and go-there plants the cursor on ground you can stand on. A zone of any team but XCOM; ours
+// stays AddEvac's alone (X2AccessEnemyEvac).
+private function AddEnemyEvac(TTile Origin, out array<AccessMarker> Entries)
+{
+	local XComGameState_EvacZone Zone;
+	local AccessMarker M;
+
+	Zone = class'X2AccessEnemyEvac'.static.FindZone(class'X2AccessMissionPoll'.static.ShownIndex());
+	if (Zone == none)
+		return;
+
+	M.Key = Zone.ObjectID;
+	M.Tile = class'X2AccessEnemyEvac'.static.NearestTile(Zone, Origin);
+	M.bIsDestination = true;
+	M.Label = class'X2AccessVocab'.default.EnemyExtraction;
 	InsertByDistance(Origin, M, Entries);
 }
 

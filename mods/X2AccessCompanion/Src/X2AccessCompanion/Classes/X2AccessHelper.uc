@@ -656,18 +656,19 @@ static function string DescribeEvacZone(TTile Tile)
 	local TTile MinT, MaxT;
 	local int IsOnFloor;
 
+	// Only the XCOM zone is ours; an enemy zone (NS-138) is named for what it is, never as ours.
 	Evac = class'XComGameState_EvacZone'.static.GetEvacZone(eTeam_XCom);
 	if (Evac == none)
-		return "";
+		return class'X2AccessEnemyEvac'.static.ZoneWords(Tile);
 
 	class'XComGameState_EvacZone'.static.GetEvacMinMax(Evac.CenterLocation, MinT, MaxT);
 
 	if (Tile.X < MinT.X || Tile.X > MaxT.X)
-		return "";
+		return class'X2AccessEnemyEvac'.static.ZoneWords(Tile);
 	if (Tile.Y < MinT.Y || Tile.Y > MaxT.Y)
-		return "";
+		return class'X2AccessEnemyEvac'.static.ZoneWords(Tile);
 	if (Tile.Z < MinT.Z || Tile.Z > MaxT.Z)
-		return "";
+		return class'X2AccessEnemyEvac'.static.ZoneWords(Tile);
 
 	if (!class'X2TargetingMethod_EvacZone'.static.ValidateEvacTile(Tile, IsOnFloor,
 		Evac.bMissionPlaced))

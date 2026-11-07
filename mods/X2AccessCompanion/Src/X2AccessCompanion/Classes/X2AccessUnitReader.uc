@@ -423,6 +423,9 @@ static function string BuildSquadBrief(bool bTurnStart)
 		}
 	}
 
+	// Where the enemy transport lands (NS-138), right after the transport counter.
+	class'X2AccessHelper'.static.AppendPart(Result, class'X2AccessEnemyEvac'.static.BriefLine());
+
 	return Result;
 }
 

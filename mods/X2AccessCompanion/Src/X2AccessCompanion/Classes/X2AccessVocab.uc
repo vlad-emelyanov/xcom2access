@@ -964,6 +964,9 @@ var localized string PendingBlast;
 var localized string PendingBlastDone;
 var localized string PendingBlastHolds;
 var localized string InPendingZone;
+
+// NS-138. The enemy extraction point: where the ADVENT transport lands to pick an enemy unit up.
+var localized string EnemyExtraction;
 var localized string PendingZoneNamed;
 var localized string PendingZoneKind;
 

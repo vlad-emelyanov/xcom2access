@@ -39,7 +39,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
-| [NS-138](#ns-138-enemy-extraction-point-is-never-located) | open | P1 | Enemy extraction point is never located |
+| [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1103,7 +1103,7 @@ selection naming the zone, a move out of it (selection and move preview change),
 detonation line. Same for an Avatar Rift and an Archon.
 
 ### NS-138 Enemy extraction point is never located
-`open` · `P1` · turn-start brief, objectives, scanner
+`fixed-unverified` · `P1` · `X2AccessEnemyEvac.uc`, turn-start brief, scanner markers ring
 
 User 2026-11-07 (live mission, "Kill the Advent Field Commander"): the turn-start brief and objectives said
 "Enemy Transport Inbound. Turns until arrival N" each turn, and the user heard a flare, but nothing said where
@@ -1111,6 +1111,31 @@ the transport lands or where the general was heading; at 13:12:47 "Advent Genera
 the pickup point with a flare (and presumably a map marker). Find what is drawn (marker, objective pin, flare
 actor), then say it: an objectives / scanner entry with bearing and distance, the flare's appearance as a
 line ("Enemy extraction flare, N tiles <bearing>"), and go-there toward it.
+
+Built (UNCOMPILED: the game was running; the verifier compiles first and fixes only mechanical traps). What the
+game draws (SrcOrig): the pickup is an `XComGameState_EvacZone` whose `Team` is `eTeam_Alien`. Kismet places it
+with `SeqAct_SpawnEvacZone` (Alien input link, :`ModifyKismetGameState`), the general leaves through the `Evac`
+ability whose `X2Condition_UnitInEvacZone` asks `GetEvacZone` for the UNIT's own team
+(`X2Ability_DefaultAbilitySet.AddEvacAbility`), and `X2Actor_EvacZone` builds the same `BP_Evac_Zone` blueprint
+for any team (the flare and a 3 by 3 ground footprint) with no look-at camera. The countdown the brief already
+read is the mission timer (`SeqAct_DisplayUISpecialMissionTimer`), which carries no location. The map's Kismet
+package could not be decompiled, so "Kismet places an Alien-team zone on Neutralize Field Commander" is inferred
+from those classes plus the package's own "Get evac ref location" note, not read off the sequence. Every
+existing reader asks `GetEvacZone(eTeam_XCom)`, so an enemy zone was never mistaken for ours. Words
+(`X2AccessEnemyEvac.uc`, vocab `EnemyExtraction`):
+- appearance (mission poll, once per placement, the frame the player has been shown): "Enemy extraction point, 12
+  tiles north-west" from the selected soldier, else the first live soldier;
+- the squad brief (turn start and the I key), right after the counters: "Enemy Transport Inbound. Turns until
+  arrival 2. Enemy extraction point, 12 tiles north-west." (a separate sentence);
+- scanner markers ring (beside our own evac zone): "Enemy extraction point, <distance and bearing>", nearest
+  tile of the footprint, go-there as for any destination;
+- the tile cursor names a tile inside the footprint "Enemy extraction point".
+The entry ends when the zone's actor is destroyed. Not fog gated (the game's placement shows no fog check and the
+user asked for it); the general walking toward it is covered by the sighting lines.
+To hear: a Neutralize Field Commander (also any mission whose Kismet places an Alien-team evac zone): the appearance
+line when the transport timer starts, the sentence in every turn brief, `B` markers ring, go-there toward it, the
+cursor on the footprint. If nothing is ever said, the zone is not an Alien-team `XComGameState_EvacZone` and
+the log needs the zone class dumped.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
