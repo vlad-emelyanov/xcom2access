@@ -231,14 +231,21 @@ static function bool ClaimExploded(int ObjectID)
 // Adds one victim's name to a blast line's list: a squad unit always, any other only while the
 // squad sees it, at most MULTI_NAMES_MAX names (Count tallies every nameable victim, Skipped the
 // ones past the cap).
-static function AddBlastVictim(XComGameState_Unit Victim, out string Names, out int Count, out int Skipped)
+static function AddBlastVictim(XComGameState_Unit Victim, out string Names, out int Count, out int Skipped,
+	optional XComGameStateContext Context)
 {
 	local string Part;
 
 	if (Victim == none)
 		return;
+	// With a context (the blast state) the damage narrator's own test decides, so every victim whose
+	// damage line is spoken is named, a unit the blast killed included (it is out of sight by now).
+	// Without one (the fuse route) the squad must see the unit now.
 	if (!Victim.IsFriendlyToLocalPlayer() && !class'X2AccessTacticalEvents'.static.IsNarratable(Victim))
-		return;
+	{
+		if (Context == none || class'X2AccessTacticalEvents'.static.BuildDamageLine(Victim, Context, true) == "")
+			return;
+	}
 	Part = class'X2AccessTacticalEvents'.static.UnitName(Victim);
 	if (Part == "")
 		return;
@@ -289,7 +296,7 @@ static function SpeakBlastOfState(XComGameState GameState)
 		foreach GameState.IterateByClassType(class'XComGameState_Unit', Victim)
 		{
 			if (class'X2AccessTacticalEvents'.static.FindDamageGroup(Victim, Context, First, Last))
-				AddBlastVictim(Victim, Names, Named, Skipped);
+				AddBlastVictim(Victim, Names, Named, Skipped, Context);
 		}
 		SpeakBlast(Prop, History, Names, Skipped);
 	}

@@ -70,7 +70,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-136](#ns-136-explosion-lines-name-only-squad-victims) | open | P2 | Explosion lines name only squad victims |
+| [NS-136](#ns-136-explosion-lines-name-only-squad-victims) | fixed-unverified | P2 | Explosion lines name only squad victims |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -1072,7 +1072,7 @@ Still unheard (nothing on Save 27's list had them):
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
 
 ### NS-136 Explosion lines name only squad victims
-`open` · `P2` · `X2AccessExplosives.uc` (`SpeakBlastOfState`, `AddBlastVictim`), `X2AccessTacticalEvents.uc` (NS-127 multi-target names)
+`fixed-unverified` · `P2` · `X2AccessExplosives.uc` (`SpeakBlastOfState`, `AddBlastVictim`), `X2AccessTacticalEvents.uc` (NS-127 multi-target names)
 
 NS-135 heard 2026-11-07 10:34:14 (Wolf Tower, 04:08 autosave): "Corporal Matthew White: Fire Sniper Rifle.
 Explosive object exploded at Corporal Matthew White. Psi Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of
@@ -1081,6 +1081,15 @@ damage." The line and the chained second clause work, but the visible zombies th
 lines are spoken) are missing from "exploded at", as the civilian was from the round-31 Spectral Zombie
 explosion line (NS-127). Find why (victim filter, which state holds their damage group) and name every
 visible victim, squad, enemy and civilian alike.
+
+Cause: both routes tested the victim with `IsNarratable` (squad sight NOW), which is false for a unit the blast
+just killed or that is dying, while the damage narrator (`BuildDamageLine` with bJudgeNow) also passes a unit the
+squad saw at the hit's frame or the squad killed. `AddBlastVictim` (`X2AccessExplosives.uc`, blast state) and
+`MultiTargetNames` (`X2AccessTacticalEvents.uc`, NS-127 ability line) now fall back to that same test, so every
+victim with a spoken damage line is named; a unit the squad cannot see is still never named. Order is the
+state's unit order, capped by MULTI_NAMES_MAX with "and N more". The fuse route (no context) is unchanged.
+To hear: a shot that detonates a barrel beside zombies or civilians, and a Spectral Zombie death explosion that
+kills a civilian: every unit whose damage line follows is named in "exploded at" / "Explosion at".
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)

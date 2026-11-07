@@ -796,7 +796,10 @@ static function string MultiTargetNames(XComGameStateContext_Ability InputOwner,
 		Victim = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(InputOwner.InputContext.MultiTargets[i].ObjectID));
 		if (Victim == none || Victim.ObjectID == SourceUnit.ObjectID)
 			continue;
-		if (!bOurs && !IsNarratable(Victim))
+		// A victim the blast killed is no longer visible NOW, which is why a death explosion dropped
+		// the civilians and zombies it killed. The damage narrator's own test decides instead: whoever
+		// it speaks a damage line for is named here too (NS-136).
+		if (!bOurs && !IsNarratable(Victim) && BuildDamageLine(Victim, ResultOwner, true) == "")
 			continue;
 
 		Part = UnitName(Victim);
