@@ -906,6 +906,9 @@ static function NarrateDamageOnce(XComGameState_Unit Unit, XComGameState GameSta
 		// Cause before consequence even when the action's own window never arrived.
 		if (NarrateAbilityOnce(GameState, none) == 3)
 			SpeakRelaxedCause(GameState);
+		// A blast of an explosive object that a shot (or anything but the fuse) destroyed: say it
+		// exploded once, ahead of its first victim's damage line (NS-135).
+		class'X2AccessExplosives'.static.SpeakBlastOfState(GameState);
 		class'X2AccessNarrator'.static.Combat(Line);
 	}
 }

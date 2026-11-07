@@ -26,6 +26,9 @@ class X2AccessExplosives extends Object config(Game);
 // cleared when the mission session ends (Reset).
 var config string Registered;
 var config string Voiced;
+// "|id|" per explosive object whose explosion has been spoken, by either route (the fuse poll or the
+// blast's own damage state), so one explosion is never spoken twice. Cleared by Reset.
+var config string Exploded;
 var config int PollTick;
 
 const POLL_EVERY = 5;   // polls between scans of the effect list (the poll runs ten times a second)
@@ -160,6 +163,7 @@ static function Reset()
 {
 	default.Registered = "";
 	default.Voiced = "";
+	default.Exploded = "";
 	default.PollTick = 0;
 }
 
@@ -191,10 +195,12 @@ static function SpeakBurning(XComGameState_Destructible DestState)
 static function SpeakExploded(XComDestructibleActor Prop, XComGameStateHistory History)
 {
 	local XComDestructibleActor_Action_RadialDamage Radial;
-	local XComGameState_Destructible DestState;
-	local XComGameState_Unit Victim;
-	local string Line, Names, Part;
+	local string Names;
 	local int i, j, Named, Skipped;
+
+	// The blast route may already have spoken this object (a state-level cause).
+	if (!ClaimExploded(Prop.ObjectID))
+		return;
 
 	for (i = 0; i < Prop.DestroyedEvents.Length; i++)
 	{
@@ -202,24 +208,100 @@ static function SpeakExploded(XComDestructibleActor Prop, XComGameStateHistory H
 		if (Radial == none || Radial.UnitDamage <= 0)
 			continue;
 		for (j = 0; j < Radial.CachedUnits.Length; j++)
-		{
-			Victim = XComGameState_Unit(History.GetGameStateForObjectID(Radial.CachedUnits[j].ObjectID));
-			if (Victim == none)
-				continue;
-			if (!Victim.IsFriendlyToLocalPlayer() && !class'X2AccessTacticalEvents'.static.IsNarratable(Victim))
-				continue;
-			Part = class'X2AccessTacticalEvents'.static.UnitName(Victim);
-			if (Part == "")
-				continue;
-			Named++;
-			if (Named > class'X2AccessTacticalEvents'.const.MULTI_NAMES_MAX)
-			{
-				Skipped++;
-				continue;
-			}
-			class'X2AccessHelper'.static.AppendComma(Names, Part);
-		}
+			AddBlastVictim(XComGameState_Unit(History.GetGameStateForObjectID(Radial.CachedUnits[j].ObjectID)),
+				Names, Named, Skipped);
 	}
+	SpeakBlast(Prop, History, Names, Skipped);
+}
+
+// True the first time this object's explosion is claimed, false on every later pass.
+static function bool ClaimExploded(int ObjectID)
+{
+	local string Key;
+
+	Key = "|" $ string(ObjectID) $ "|";
+	if (InStr(default.Exploded, Key) != INDEX_NONE)
+		return false;
+	if (default.Exploded == "")
+		default.Exploded = "|";
+	default.Exploded $= Mid(Key, 1);
+	return true;
+}
+
+// Adds one victim's name to a blast line's list: a squad unit always, any other only while the
+// squad sees it, at most MULTI_NAMES_MAX names (Count tallies every nameable victim, Skipped the
+// ones past the cap).
+static function AddBlastVictim(XComGameState_Unit Victim, out string Names, out int Count, out int Skipped)
+{
+	local string Part;
+
+	if (Victim == none)
+		return;
+	if (!Victim.IsFriendlyToLocalPlayer() && !class'X2AccessTacticalEvents'.static.IsNarratable(Victim))
+		return;
+	Part = class'X2AccessTacticalEvents'.static.UnitName(Victim);
+	if (Part == "")
+		return;
+	Count++;
+	if (Count > class'X2AccessTacticalEvents'.const.MULTI_NAMES_MAX)
+	{
+		Skipped++;
+		return;
+	}
+	class'X2AccessHelper'.static.AppendComma(Names, Part);
+}
+
+// The blast route (NS-135): a shot, or any cause other than the fuse, destroyed a radial-damage prop
+// and the blast arrives as its own XComGameStateContext_AreaDamage state, whose environment damage
+// names the prop as DamageSource. Called by the damage narrator ahead of a victim's damage line, so
+// the order is shot, explosion, victims. Each prop speaks once, however many of its victims ask,
+// and each chained prop is its own state and so its own clause. The victims are the units this
+// state damaged: the actor's cached list is only filled when the destruction begins, which may be
+// after this state's window opens.
+static function SpeakBlastOfState(XComGameState GameState)
+{
+	local XComGameStateHistory History;
+	local XComGameState_EnvironmentDamage Damage;
+	local XComGameState_Unit Victim;
+	local XComGameStateContext Context;
+	local XComDestructibleActor Prop;
+	local string Names;
+	local int First, Last, Named, Skipped;
+
+	if (GameState == none)
+		return;
+	Context = GameState.GetContext();
+	if (XComGameStateContext_AreaDamage(Context) == none)
+		return;
+
+	History = `XCOMHISTORY;
+	foreach GameState.IterateByClassType(class'XComGameState_EnvironmentDamage', Damage)
+	{
+		Prop = XComDestructibleActor(History.GetVisualizer(Damage.DamageSource.ObjectID));
+		if (Prop == none || !Prop.HasRadialDamage())
+			continue;
+		if (!ClaimExploded(Prop.ObjectID))
+			continue;
+
+		Names = "";
+		Named = 0;
+		Skipped = 0;
+		foreach GameState.IterateByClassType(class'XComGameState_Unit', Victim)
+		{
+			if (class'X2AccessTacticalEvents'.static.FindDamageGroup(Victim, Context, First, Last))
+				AddBlastVictim(Victim, Names, Named, Skipped);
+		}
+		SpeakBlast(Prop, History, Names, Skipped);
+	}
+}
+
+// The sentence, shared by both routes: "Explosive object exploded at Sergeant Kelly, ADVENT Trooper."
+// Names is already joined. Spoken only when the squad saw the object's tile or a unit is named.
+static function SpeakBlast(XComDestructibleActor Prop, XComGameStateHistory History, string Names, int Skipped)
+{
+	local XComGameState_Destructible DestState;
+	local string Line;
+
 	if (Skipped > 0)
 		class'X2AccessHelper'.static.AppendComma(Names,
 			class'X2AccessVocab'.static.Fill1(class'X2AccessVocab'.default.AndMoreTargets, Skipped));

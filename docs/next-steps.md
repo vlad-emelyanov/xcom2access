@@ -70,7 +70,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | open | P2 | Last known enemy positions in the scanner |
-| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | open | P2 | A shot that detonates an explosive object never says so |
+| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | fixed-unverified | P2 | A shot that detonates an explosive object never says so |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -1102,7 +1102,7 @@ To hear: walk the Avenger Report rows by Up/Down: each row says the heading word
 (a negative one too); Right to the power column says only the figure under its heading, no doubled word.
 
 ### NS-135 A shot that detonates an explosive object never says so
-`open` · `P2` · `X2AccessExplosives.uc`, `X2AccessTacticalEvents.uc`
+`fixed-unverified` · `P2` · `X2AccessExplosives.uc`, `X2AccessTacticalEvents.uc`
 
 2026-11-07 (Wolf Tower, r31 wip): shooting a propane tank blew it up at once (no burning stage). Spoken:
 "Corporal Matthew White: Fire Sniper Rifle. Psi Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7
@@ -1110,6 +1110,20 @@ health. Spectral Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7 heal
 exploded" (the NS-130 line covers fuse props only), and White's damage is said twice: check whether that is
 two tanks chaining (then say both explosions) or one event read twice. The target line had already warned
 "friendly fire, yourself in blast".
+
+Cause (log 04:09:10.273, one send): not a double read. Each blast of a prop is its own
+`XComGameStateContext_AreaDamage` state (environment damage with the tank as `DamageSource`), and a unit's
+damage line sums only the entries ONE context wrote, so White's second "6 damage, 1 of 7" can only be a
+second context: two tanks chain-exploded, each hitting a zombie and White (a bleeding-out unit shows 1 HP,
+hence the same tail). One read would have said 12. Fix: `X2AccessExplosives.SpeakBlastOfState`, called from
+`NarrateDamageOnce` just ahead of the first victim's damage line of an AreaDamage state, speaks "Explosive
+object exploded at <units that state damaged>." once per prop (`ClaimExploded`, shared with the fuse
+route so a lit prop is never spoken twice); each chained tank is its own clause. Not covered: a blast that
+damages no unit stays silent (no event reaches us for it).
+To hear: shoot a propane tank (or a car) with units beside it: "<Shooter>: Fire Sniper Rifle." then
+"Explosive object exploded at Psi Zombie, Corporal Matthew White." then their damage lines; a second tank
+chaining adds its own "Explosive object exploded at ..." clause before its victims; a fused prop still
+speaks once.
 
 ### NS-133 Last known enemy positions in the scanner
 `open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
