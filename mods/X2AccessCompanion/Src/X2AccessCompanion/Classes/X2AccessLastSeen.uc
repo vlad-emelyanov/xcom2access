@@ -20,8 +20,15 @@
 // snapshots (a replay's history holds the future).
 //
 // EXPIRY. An entry ends when the enemy is seen again (the snapshot is replaced), is dead, is removed
-// from play, is no longer on a hostile team, when its stored tile is now in the squad's sight and
-// the enemy is not in the ring, and when the mission session ends (Reset).
+// from play, is no longer on a hostile team, and when the mission session ends (Reset). The tile
+// check is two-step, because an enemy that walks out of sight leaves its tile IN sight: the entry
+// records (a flag after z) that the tile has been observed out of the squad's sight at an idle poll
+// after the enemy left, and only when the tile is in sight AGAIN with the enemy not in the ring is
+// the entry dropped. Tile seen empty from the start of the departure never drops it.
+//
+// WHICH TILE. The idle snapshot, not a mid-move one: during a visualization the history holds the
+// destination, and the visualizer's own tile is a live read of a unit whose sight is judged by the
+// same future state, so no mid-move read is known not to leak. The stored tile can be one move old.
 //
 // Never in IsRingEnemy, IsVisibleHostile or an "enemies in view" count: those stay live-only.
 //
@@ -29,7 +36,7 @@
 // section is shipped and SaveConfig is never called.
 class X2AccessLastSeen extends Object config(Game);
 
-// "id~=~x~=~y~=~z~=~name" per enemy ever snapshotted this mission, entries joined by ENTRY_SEP.
+// "id~=~x~=~y~=~z~=~out~=~name" per enemy ever snapshotted this mission, entries joined by ENTRY_SEP.
 // Live enemies are kept here too (their snapshot is what a later departure freezes); the scanner
 // lists only those the squad does not see now.
 var config string Memo;
@@ -60,6 +67,7 @@ static function Poll()
 	local TTile Tile;
 	local string NewMemo, Live, Rec;
 	local int i, HistIndex, ID;
+	local bool bOut;
 
 	GRI = XComTacticalGRI(class'WorldInfo'.static.GetWorldInfo().GRI);
 	if (GRI == none || class'X2AccessMissionPoll'.static.ReplayRunning(GRI))
@@ -82,7 +90,7 @@ static function Poll()
 		Live $= string(UnitState.ObjectID) $ "|";
 		Rec = string(UnitState.ObjectID) $ FIELD_SEP $ string(UnitState.TileLocation.X) $ FIELD_SEP
 			$ string(UnitState.TileLocation.Y) $ FIELD_SEP $ string(UnitState.TileLocation.Z) $ FIELD_SEP
-			$ UnitState.GetName(eNameType_Full);
+			$ "0" $ FIELD_SEP $ UnitState.GetName(eNameType_Full);
 		if (NewMemo != "")
 			NewMemo $= ENTRY_SEP;
 		NewMemo $= Rec;
@@ -94,7 +102,7 @@ static function Poll()
 	for (i = 0; i < Old.Length; i++)
 	{
 		ParseStringIntoArray(Old[i], Fields, FIELD_SEP, false);
-		if (Fields.Length < 5)
+		if (Fields.Length < 6)
 			continue;
 		ID = int(Fields[0]);
 		if (InStr(Live, "|" $ string(ID) $ "|") != INDEX_NONE)
@@ -104,16 +112,19 @@ static function Poll()
 		Tile.X = int(Fields[1]);
 		Tile.Y = int(Fields[2]);
 		Tile.Z = int(Fields[3]);
+		bOut = Fields[4] == "1";
 		if (WorldData != none)
 		{
-			// The tile is in the squad's sight and the enemy is not in the ring: nothing there.
 			WorldData.GetTileFOWValue(Tile, FOW, GameplayFlags);
-			if (FOW == eFOWTileStatus_Seen)
-				continue;
+			if (FOW != eFOWTileStatus_Seen)
+				bOut = true;
+			else if (bOut)
+				continue;   // out of sight earlier, in sight again, enemy not in the ring: nothing there
 		}
 		if (NewMemo != "")
 			NewMemo $= ENTRY_SEP;
-		NewMemo $= Old[i];
+		NewMemo $= Fields[0] $ FIELD_SEP $ Fields[1] $ FIELD_SEP $ Fields[2] $ FIELD_SEP $ Fields[3]
+			$ FIELD_SEP $ (bOut ? "1" : "0") $ FIELD_SEP $ Fields[5];
 	}
 	default.Memo = NewMemo;
 }
@@ -132,7 +143,7 @@ static function GetStale(out array<int> IDs, out array<TTile> Tiles, out array<s
 	for (i = 0; i < Old.Length; i++)
 	{
 		ParseStringIntoArray(Old[i], Fields, FIELD_SEP, false);
-		if (Fields.Length < 5)
+		if (Fields.Length < 6)
 			continue;
 		ID = int(Fields[0]);
 		if (!StillHostile(ID))
@@ -145,7 +156,7 @@ static function GetStale(out array<int> IDs, out array<TTile> Tiles, out array<s
 		Tile.Z = int(Fields[3]);
 		IDs.AddItem(ID);
 		Tiles.AddItem(Tile);
-		Labels.AddItem(Fields[4]);
+		Labels.AddItem(Fields[5]);
 	}
 }
 

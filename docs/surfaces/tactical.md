@@ -506,8 +506,9 @@ sits.
   enemy mid-move, which can be unseen ground, so the snapshot may be one move old but never leaks (never
   take the tile from an `ObjectVisibilityChanged` state). Replays and the tutorial take none. Entries end
   when the enemy is seen again (replaced), dead, removed from play, off a hostile team, when the stored tile
-  is in the squad's sight and the enemy is not in the ring (so an enemy that simply walked out of view
-  while its old tile stays visible does not linger), and at mission end. They stay out of `IsRingEnemy`,
+  has been seen out of the squad's sight and is then in sight again with the enemy not in the ring (a flag in
+  the memo; an enemy that walks out of view leaves its tile in view, which must not drop it), and at mission
+  end. They stay out of `IsRingEnemy`,
   `IsVisibleHostile` and every "enemies in view" count. Go-there on one takes the marker path
   (`BuildObjectiveSpots` toward the stored tile), never the shooting-spot branch. A selected live enemy
   that leaves sight is re-announced as last seen by `RefreshSelection` rather than silently re-aimed.

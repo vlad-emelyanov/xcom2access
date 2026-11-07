@@ -1120,11 +1120,12 @@ the period ring), then break line of sight to it by moving a soldier so the enem
 the enemy has not moved (or step back behind a wall). Press period: the live entries first, then "<name>,
 last seen, N tiles <bearing>, M of K" with no health, cover or hit chance. Apostrophe or right bracket on it
 speaks the tile (or the spots toward it) with reach words, never a shooting spot, and Backspace walks there.
-Expires: bring the tile into view (the entry goes), kill or evacuate the enemy, see it again (live entry
+Expires: let the tile go out of sight, then bring it into view again (the entry goes), kill or evacuate the enemy, see it again (live entry
 replaces it), start a new mission. A selected live enemy that drops out of sight is read again as last seen
 on the next slash. Caveats: snapshots are taken only while the visualizer is idle, so after an enemy walks
-off during its own turn the stored tile is where it stood when last idle; an enemy that walks out of view
-while its old tile stays in sight is dropped at once by the tile-seen rule; the tutorial and replays
+off during its own turn the stored tile is where it stood when last idle; the tile-seen expiry needs the
+tile to go out of sight first and then be seen again with the enemy absent, so an enemy that walks out of
+view keeps its entry; the tutorial and replays
 record nothing. The record omits the turn number (nothing expires by turns).
 
 ### NS-124 Research list stops after the right stick
