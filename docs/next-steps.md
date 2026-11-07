@@ -39,6 +39,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
+| [NS-138](#ns-138-enemy-extraction-point-is-never-located) | open | P1 | Enemy extraction point is never located |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1100,6 +1101,16 @@ and the Spark and Warlock self-destruct triggers (no delayed effect). Words (`X2
 To hear: a Codex casts Psi Bomb on soldiers; the cast line, then at the next turn start the brief and each
 selection naming the zone, a move out of it (selection and move preview change), the scanner ring entry, and the
 detonation line. Same for an Avatar Rift and an Archon.
+
+### NS-138 Enemy extraction point is never located
+`open` · `P1` · turn-start brief, objectives, scanner
+
+User 2026-11-07 (live mission, "Kill the Advent Field Commander"): the turn-start brief and objectives said
+"Enemy Transport Inbound. Turns until arrival N" each turn, and the user heard a flare, but nothing said where
+the transport lands or where the general was heading; at 13:12:47 "Advent General evacuated." The game marks
+the pickup point with a flare (and presumably a map marker). Find what is drawn (marker, objective pin, flare
+actor), then say it: an objectives / scanner entry with bearing and distance, the flare's appearance as a
+line ("Enemy extraction flare, N tiles <bearing>"), and go-there toward it.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
