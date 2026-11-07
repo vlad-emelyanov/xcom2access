@@ -147,6 +147,8 @@ explosive object". When the prop leaves the burning state into destruction: "Exp
 damage; no numbers, the damage lines carry them). The tile cursor does not name plain destructibles, so
 there is no tile line to change.
 
+Round 30 (2026-11-06): compiled clean and loaded in game, but "sweep base 1" (Gatecrasher plaza, Turns 1-8 played, squad cleared the enemies and reached the monument) shows no explosive object, car or fuel tank in the scanner's Objects category (doors only), so nothing here was heard. Needs a mission with cars (a city street or Wolf Tower style map).
+
 What to hear: shoot a car until it burns (a first hit may only damage it): one "Explosive object burning"
 line, the scanner row reads "Burning explosive object"; end the turn: "Explosive object exploded at ..."
 once with the damage lines after or before it, never doubled. A soldier next to it: the blast phrase on
