@@ -41,7 +41,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
-| [NS-140](#ns-140-shooting-spots-offered-to-a-soldier-with-one-action) | fixed-unverified | P1 | Shooting spots offered to a soldier with one action |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1085,7 +1084,7 @@ ground until it goes off. Same family (`TwoTurnAttackAbility`): Codex Psi Bomb (
 Archon King Blazing Pinions, Sectopod Wrath Cannon, Avatar Dimensional Rift, Spectral Zombie and SPARK
 self-destruct triggers.
 
-Built (UNCOMPILED: the game was running; the verifier compiles first and fixes only mechanical traps). Mechanism:
+Built; compiles clean 2026-11-07, unheard (no saved mission has the trigger). Mechanism:
 stage one leaves an `X2Effect_DelayedAbilityActivation` on the caster whose effect state keeps the stage-one
 `AbilityInputContext` (`TargetLocations`); stage two's multi-target style (`GetValidTilesForLocation`) gives the zone
 tiles (`X2AccessHelper.GetPendingArea`, generalised from the Psi-Bomb-only query; the Pinions keep the Archon's
@@ -1114,7 +1113,7 @@ the pickup point with a flare (and presumably a map marker). Find what is drawn 
 actor), then say it: an objectives / scanner entry with bearing and distance, the flare's appearance as a
 line ("Enemy extraction flare, N tiles <bearing>"), and go-there toward it.
 
-Built (UNCOMPILED: the game was running; the verifier compiles first and fixes only mechanical traps). What the
+Built; compiles clean 2026-11-07, unheard (no saved mission has the trigger). What the
 game draws (SrcOrig): the pickup is an `XComGameState_EvacZone` whose `Team` is `eTeam_Alien`. Kismet places it
 with `SeqAct_SpawnEvacZone` (Alien input link, :`ModifyKismetGameState`), the general leaves through the `Evac`
 ability whose `X2Condition_UnitInEvacZone` asks `GetEvacZone` for the UNIT's own team
@@ -1153,23 +1152,7 @@ Viper Bind, Zombie sire links, Chosen and Codex holds draw no source half, so th
 Hear: Sectoid mind controls a soldier, then Tab through the Fire Weapon targets with another soldier: the Sectoid reads
 "... Mind Controller: James Thompson ..." and James reads "... Mind Controlled ..." after health. Same two on the scanner
 enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty word and the suppressor's squad entry
-"Suppression: <enemy>". Not yet compiled or run.
-
-### NS-140 Shooting spots offered to a soldier with one action
-`fixed-unverified` · `P1` · go-there (`X2AccessObjectScanner.BuildShootingSpots`, `X2AccessPositionAdvisor`)
-
-User 2026-11-07 14:07 (live mission, twice): Martinez (Ranger, "1 action") got LT+X "Shot on Hunter, Low Cover,
-... 2 shots, 4 tiles south", walked there and arrived with "No actions left"; Smirnova (Templar, "1 action") the
-same at 14:07:46 ("Shot on Hunter, ... 5 tiles south" then "Smirnova arrived, No actions left"). A move spends the
-last action, so no shot is possible from any spot. Shooting spots must account for the actions left after the
-move (and abilities that grant a shot after moving, if any are in play), and say why when none apply.
-
-Fixed 2026-11-07, compiled-unverified (game was running, companion not compiled): `X2AccessPositionAdvisor.
-CanShootAfterMove` (actions after the move against the standard shot's own cost, free shots included)
-filters moving spots out of target mode and gates every "N shots" / "flanks N" word; a soldier with one
-action hears "No action left to shoot after moving" then the tile beside the enemy / toward it. To hear:
-with a 1-action soldier, LT+X and LT+B on a seen enemy say that sentence and no "Shot on"; with 2 actions
-LT+X still gives "Shot on ... 2 shots" and LT+B spots say "in sight", never "shots".
+"Suppression: <enemy>". Compiles clean 2026-11-07, unheard (no saved mission has the trigger).
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
