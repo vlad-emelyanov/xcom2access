@@ -1128,6 +1128,8 @@ tile to go out of sight first and then be seen again with the enemy absent, so a
 view keeps its entry; the tutorial and replays
 record nothing. The record omits the turn number (nothing expires by turns).
 
+Fog-leak check 2026-11-07 (in-game finding on the last-seen tile): (1) confirmed. `X2AccessHelper.DescribeUnitsOnTile` (cursor line "Enemy: <name>" and the Delete tile readout) gated only on the tile's fog being Seen, never on the unit being visible, so an out-of-sight trooper standing on a seen tile was named. Now a non-friendly unit the squad cannot see (`CanXComSquadSeeTarget`) is skipped. (2) Same leak in `X2AccessTileReader.DescribeTargetPreview`: its list started from the HUD strip's `m_arrTargets`, which can still hold an enemy that just left sight, so "Target Preview: Advent Trooper, not targetable" named it. Units in that list now need `CanXComSquadSeeTarget`. Not leaks: blast victim lists (`DescribeVictims` already filters with `IsNarratable`), `FlankersAtTile`, the position advisor's "N shots" (counts only `IsVisibleHostile` enemies, so a spot beside a last-seen entry counts the OTHER, visible enemies; the stored one is never counted). Uncertain, not changed: nothing found. What to hear: stand the cursor on the last-seen tile of an enemy that has not moved: the cursor line and Delete say nothing about an enemy or a target preview entry (the tile and building words stay); go-there on a last-seen entry may still say "N shots" only when a visible enemy can be shot from that spot; visible enemies, squadsight enemies (via squadsight) and allies read as before.
+
 ### NS-124 Build Items resources stop unreachable by pad
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
 

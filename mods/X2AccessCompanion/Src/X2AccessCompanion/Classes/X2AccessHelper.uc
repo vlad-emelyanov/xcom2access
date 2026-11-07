@@ -854,6 +854,11 @@ static function string DescribeUnitsOnTile(TTile Tile)
 			continue;
 		if (!UnitState.IsAlive())
 			continue;
+		// Not drawn, not named: a non-friendly unit the squad cannot see (out of sight but standing
+		// on a tile whose fog says seen) stays unspoken (NS-133 fog leak).
+		if (!UnitState.IsFriendlyToLocalPlayer()
+			&& !class'X2TacticalVisibilityHelpers'.static.CanXComSquadSeeTarget(UnitState.ObjectID))
+			continue;
 
 		if (UnitState.IsCivilian())
 			AppendPart(Result, DescribeCivilian(UnitState));

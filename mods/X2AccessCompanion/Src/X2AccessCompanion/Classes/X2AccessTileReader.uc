@@ -952,6 +952,10 @@ private function string DescribeTargetPreview(TTile Tile, bool bSpeakEmpty, opti
 		if (Target == none)
 			continue;
 		EnemyUnit = XComGameState_Unit(Target);
+		// The strip's list can hold an enemy that has just left sight; a unit the squad cannot see
+		// is drawn nowhere, so it is not named (NS-133 fog leak).
+		if (EnemyUnit != none && !class'X2TacticalVisibilityHelpers'.static.CanXComSquadSeeTarget(EnemyUnit.ObjectID))
+			continue;
 		if (EnemyUnit != none)
 			Entry = EnemyUnit.GetName(eNameType_Full);
 		else
