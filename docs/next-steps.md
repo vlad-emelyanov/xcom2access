@@ -1096,39 +1096,18 @@ chaining adds its own "Explosive object exploded at ..." clause before its victi
 speaks once.
 
 ### NS-133 Last known enemy positions in the scanner
-`fixed-unverified` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
+`fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
 
-User 2026-11-07: when an enemy that was in sight leaves sight, keep its last known spot in the position
-scanner so the soldier can be sent toward it (go-there) to expose it again. To settle first: what a
-sighted player is shown for an enemy that left sight (whether the game keeps drawing it at its last
-seen tile, or only the player's memory has it), how the entry is labelled and when it expires (the
-enemy seen again, killed, or a set number of turns), and whether it is a scanner ring row or part of
-the Enemies ring. User 2026-11-07: approved on the terms below (parity exception).
-
-Research 2026-11-07: the game draws nothing for an enemy that left sight (`UIUnitFlag.uc:376` hides the
-flag with the pawn; no last-known field anywhere), so this is a memory aid, a parity exception for the
-user to approve. If approved: snapshot `{ObjectID, Tile, turn}` for every ring enemy each poll (never the
-`ObjectVisibilityChanged` state, which may hold the unseen destination tile), list stale ones after the
-live ones in the Enemies ring as "<name>, last seen", read nothing live from the unit (tile, health,
-cover, hit chance all leak), keep them out of `IsRingEnemy` and the in-view count, go-there through the
-marker path (`BuildObjectiveSpots`); expire on seen again, dead, mission end, or the tile seen empty.
-About 150-250 lines.
-
-Built 2026-11-07 (`X2AccessLastSeen.uc`, scanner `AddEnemies` / `BuildGoOptions` / `RefreshSelection`,
-vocab `LastSeenEntry`; compiles, 0 errors). What to hear: on a mission with enemies, see an enemy (it is in
-the period ring), then break line of sight to it by moving a soldier so the enemy's tile goes into fog while
-the enemy has not moved (or step back behind a wall). Press period: the live entries first, then "<name>,
-last seen, N tiles <bearing>, M of K" with no health, cover or hit chance. Apostrophe or right bracket on it
-speaks the tile (or the spots toward it) with reach words, never a shooting spot, and Backspace walks there.
-Expires: let the tile go out of sight, then bring it into view again (the entry goes), kill or evacuate the enemy, see it again (live entry
-replaces it), start a new mission. A selected live enemy that drops out of sight is read again as last seen
-on the next slash. Caveats: snapshots are taken only while the visualizer is idle, so after an enemy walks
-off during its own turn the stored tile is where it stood when last idle; the tile-seen expiry needs the
-tile to go out of sight first and then be seen again with the enemy absent, so an enemy that walks out of
-view keeps its entry; the tutorial and replays
-record nothing. The record omits the turn number (nothing expires by turns).
-
-Fog-leak check 2026-11-07 (in-game finding on the last-seen tile): (1) confirmed. `X2AccessHelper.DescribeUnitsOnTile` (cursor line "Enemy: <name>" and the Delete tile readout) gated only on the tile's fog being Seen, never on the unit being visible, so an out-of-sight trooper standing on a seen tile was named. Now a non-friendly unit the squad cannot see (`CanXComSquadSeeTarget`) is skipped. (2) Same leak in `X2AccessTileReader.DescribeTargetPreview`: its list started from the HUD strip's `m_arrTargets`, which can still hold an enemy that just left sight, so "Target Preview: Advent Trooper, not targetable" named it. Units in that list now need `CanXComSquadSeeTarget`. Not leaks: blast victim lists (`DescribeVictims` already filters with `IsNarratable`), `FlankersAtTile`, the position advisor's "N shots" (counts only `IsVisibleHostile` enemies, so a spot beside a last-seen entry counts the OTHER, visible enemies; the stored one is never counted). Uncertain, not changed: nothing found. What to hear: stand the cursor on the last-seen tile of an enemy that has not moved: the cursor line and Delete say nothing about an enemy or a target preview entry (the tile and building words stay); go-there on a last-seen entry may still say "N shots" only when a visible enemy can be shot from that spot; visible enemies, squadsight enemies (via squadsight) and allies read as before.
+User-approved parity exception (2026-11-07): an enemy that left squad sight stays in the Enemies ring as
+"<name>, last seen", the tile captured while it was visible, nothing live read. Heard 2026-11-07 (Campaign 13):
+the entry after the live ones, go-there and walking there, seen-again replaces it, not counted in "N enemies
+in squad view", and the fog-leak fix (the cursor line and Delete no longer name an unseen unit on a seen tile;
+visible enemies and allies still named). Still unheard:
+- Expiry by kill or evac of an enemy that has a last-seen entry.
+- Expiry when the stored tile goes out of sight and is later seen empty.
+- `/` on a selected live enemy that drops out of sight re-reads it as last seen.
+Caveat: snapshots are taken only while the visualizer is idle, so an enemy that walks off during its own turn
+is stored where it stood before that move.
 
 ### NS-124 Build Items resources stop unreachable by pad
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
