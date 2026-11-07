@@ -119,7 +119,9 @@ void Flush()
         if (entry.verbatim)
             TTS::SpeakVerbatim(entry.text);
         else
-            TTS::Speak(entry.text);
+            TTS::Speak(entry.text, (entry.channel == Channel::Focus || entry.channel == Channel::Aid)
+                                        ? TTS::Pace::Immediate
+                                        : TTS::Pace::Queued);
     }
 }
 
@@ -230,6 +232,8 @@ void OnTick()
     // Outside the drain throttle too: a line queued by native code this frame (the tactical HUD,
     // a future recipe) should not wait on the companion's cadence.
     Flush();
+    // After the flush, so everything one frame produced leaves as one utterance under JAWS.
+    TTS::Pump();
 }
 
 void DropPending(const char* why)

@@ -20,6 +20,7 @@ add_executable(GraphTests
     graph/SpeechNormaliseTests.cpp
     graph/DetailStepsTests.cpp
     graph/AimChainTests.cpp
+    graph/SpeechPacerTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp
@@ -28,6 +29,7 @@ add_executable(GraphTests
     ${CMAKE_SOURCE_DIR}/src/flyover_match.cpp
     ${CMAKE_SOURCE_DIR}/src/speech_normalise.cpp
     ${CMAKE_SOURCE_DIR}/src/detail_steps.cpp
+    ${CMAKE_SOURCE_DIR}/src/speech_pacer.cpp
 )
 
 target_include_directories(GraphTests PRIVATE

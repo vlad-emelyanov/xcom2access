@@ -113,6 +113,7 @@ add_library(X2Access SHARED
     src/speech_normalise.cpp
     src/speech_normalise_loader.cpp
     src/detail_steps.cpp
+    src/speech_pacer.cpp
     src/input.cpp
     src/help_pages.cpp
     src/input_arbiter.cpp

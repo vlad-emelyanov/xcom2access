@@ -3,6 +3,14 @@
 
 namespace TTS {
 
+/// How urgently a line must reach the player. Under JAWS only (NS-132: JAWS cuts the line it is
+/// reading when the next arrives) Queued lines are coalesced and paced; every other reader gets
+/// every line at once whatever this says.
+///   Queued    event narration: combat, alerts. May wait ~200 ms to be joined with its neighbours.
+///   Immediate the answer to a key press (focus, an on-demand read): leaves at once, joined behind
+///             anything already pending.
+enum class Pace { Queued, Immediate };
+
 bool Init();
 void Shutdown();
 
@@ -12,7 +20,10 @@ void Shutdown();
 //
 // Every line is run through SpeechNormalise (src/speech_normalise.h) first: full rank names for
 // short ones, title case for ALL-CAPS words. That filter is the ONE place such rules live.
-void Speak(const std::string& text);
+void Speak(const std::string& text, Pace pace = Pace::Queued);
+
+/// Game-tick pump: sends what the JAWS pacer says is due. A no-op for every other reader. Game thread.
+void Pump();
 
 // The same, minus the normaliser. For exactly one caller: the text-entry echo, whose words are
 // what the player typed and must be read as typed (src/text_input.cpp).

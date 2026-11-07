@@ -2,11 +2,13 @@
 #include "dev_server.h"
 #include "log.h"
 #include "speech_normalise.h"
+#include "speech_pacer.h"
 #include "vocab.h"
 
 #include <prism.h>
 
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -27,6 +29,21 @@ bool sAvailable = false;
 bool sEnabled = true;
 std::mutex sMutex;
 std::vector<std::string> sQueue;
+
+// NS-132. JAWS cuts the string it is reading when the next SayString arrives, even with flush =
+// false (Prism's JAWS backend passes our interrupt flag straight through as that flush argument,
+// and NVDA's speakText queues). So under JAWS ONLY, speech goes through this buffer: lines that
+// arrive close together leave as one utterance and a later line waits for the previous one's
+// estimated speaking time. Rules and numbers: src/speech_pacer.h. Guarded by sMutex, drained by
+// Pump() on the game tick. sPaced is true while the bound backend is JAWS.
+SpeechPacer::Pacer sPacer;
+bool sPaced = false;
+
+uint64_t NowMs() {
+    using namespace std::chrono;
+    return static_cast<uint64_t>(
+        duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
+}
 
 // Set from Prism's poll thread when a backend appears or disappears, consumed under sMutex on
 // whichever thread speaks next. The callback must not touch sBackend itself — see above — so it
@@ -71,6 +88,7 @@ bool RebindBackend() {
     }
 
     sBackend = prism_registry_create_best(sCtx);
+    sPaced = sBackend && std::string(prism_backend_name(sBackend)) == "JAWS";
     if (!sBackend) {
         LOG_WARN("No speech backend available (was '%s')",
                  previous.empty() ? "none" : previous.c_str());
@@ -120,6 +138,8 @@ void SpeakRaw(const std::string& text) {
 // (docs/input-map.md). A blank line that flushes is the stop JAWS honours, and Prism leaves the
 // blank alone; an empty one fails its conversion. A line queued right after still plays.
 void StopBackend() {
+    // Whatever was waiting to be said is stopped with what is being said.
+    sPacer.Reset();
     (void)prism_backend_stop(sBackend);
     if (std::string(prism_backend_name(sBackend)) == "JAWS")
         (void)prism_backend_speak(sBackend, " ", /*interrupt*/ true);
@@ -170,6 +190,7 @@ void Shutdown() {
 
     sAvailable = false;
     sQueue.clear();
+    sPacer.Reset();
 
     // ⛔ Do NOT call prism_shutdown() / prism_log_shutdown() here. Our only caller is
     // ShutdownAll() from DllMain(DLL_PROCESS_DETACH), i.e. under the LOADER LOCK, and both of
@@ -195,7 +216,7 @@ namespace {
 
 // The one tail of Speak and SpeakVerbatim. `raw` is what the caller handed over, `text` what goes to
 // the reader (the same line for the verbatim path).
-void SpeakLine(const std::string& raw, const std::string& text) {
+void SpeakLine(const std::string& raw, const std::string& text, Pace pace, bool bypassPacer) {
     if (text.empty()) return;
     std::lock_guard<std::mutex> lock(sMutex);
     if (!sAvailable || !sEnabled) return;
@@ -209,22 +230,47 @@ void SpeakLine(const std::string& raw, const std::string& text) {
     // log line: the ring answers "what did the player hear", not "what did the mod consider
     // saying" — otherwise a muted session would read as a talkative one.
     DevServer::RecordSpeech(text);
+
+    // Take a pending screen-reader change first so the routing below knows the backend.
+    if (sRebindRequested.exchange(false, std::memory_order_relaxed))
+        RebindBackend();
+    if (sPaced && !bypassPacer) {
+        sPacer.Push(text, pace == Pace::Immediate ? SpeechPacer::Kind::Immediate
+                                                  : SpeechPacer::Kind::Paced,
+            NowMs());
+        return; // Pump() sends it
+    }
     SpeakRaw(text);
 }
 
 } // namespace
 
-void Speak(const std::string& text) {
+void Speak(const std::string& text, Pace pace) {
     if (text.empty()) return;
-    SpeakLine(text, SpeechNormalise::Normalise(text));
+    SpeakLine(text, SpeechNormalise::Normalise(text), pace, false);
 }
 
 void SpeakVerbatim(const std::string& text) {
-    SpeakLine(text, text);
+    // A typed character's echo is the answer to a key press and must not wait for company.
+    SpeakLine(text, text, Pace::Immediate, true);
+}
+
+void Pump() {
+    std::lock_guard<std::mutex> lock(sMutex);
+    if (sPacer.Empty()) return;
+    if (!sAvailable || !sEnabled) {
+        sPacer.Reset();
+        return;
+    }
+    const std::string out = sPacer.Take(NowMs());
+    if (out.empty()) return;
+    LOG_DEBUG("TTS out: \"%s\"", out.c_str());
+    SpeakRaw(out);
 }
 
 void Silence() {
     std::lock_guard<std::mutex> lock(sMutex);
+    sPacer.Reset();
     if (!sAvailable || !sBackend) return;
     StopBackend();
 }

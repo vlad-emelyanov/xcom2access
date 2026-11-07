@@ -333,6 +333,15 @@ one and Prism is pinned. A line queued straight after the flush still played in 
 conversion, which is why it is a blank. Meter a reader's session rather than trusting a stop call's
 return.
 
+**JAWS drops a line when the next one arrives (NS-132), so under JAWS only `src/tts.cpp` coalesces
+and paces.** Prism's JAWS backend is `SayString(text, flush)` with our `interrupt = false` as `flush`,
+and JAWS cuts the string it is reading anyway; NVDA's `speakText` queues. `src/speech_pacer.h` holds the
+rules: narration lines within 200 ms are joined into one utterance (each keeps its end punctuation), the
+next utterance waits for the previous one's estimated speaking time (14 chars/s) up to 2.5 s, and
+Focus/Aid lines (key-press answers) go out at once behind whatever is pending. Nothing is dropped or
+reordered; `Silence` clears the buffer. The speech ring and log still record every line individually
+when it is handed over (`TTS: "..."`), the joined send is the DEBUG line `TTS out:`.
+
 **The game must not see a mapped press as well.** `XCom2.exe` imports `XInputGetState` from
 `XINPUT1_3.dll` by ordinal 2, and the filter is a swap of that one IAT slot, found by walking the
 import table at runtime, so it needs no per-build address. While a layer is

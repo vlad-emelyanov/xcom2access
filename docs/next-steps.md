@@ -37,7 +37,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | fixed-unverified | P1 | Area attack lines never name who was hit |
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
-| [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | open | P1 | JAWS cuts a line short when the next arrives |
+| [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -129,15 +129,35 @@ Still unheard: LT+RB with nothing selected in the scanner ("No marker selected";
 
 Round 31 (Wolf Tower): heard 22:15:43.488 "Explosive object burning, 8 tiles south." (a flatbed lit by a zombie explosion) and, next turn, 22:18:48.276 "Explosive object exploded at Sectoid." then "Sectoid, 6 damage, 2 of 8 health." once, no doubling. Not heard: the "beside <soldier>" variant, the scanner row "Burning explosive object" (the scanner's Objects ring held only doors; the flatbed, cars, pump and propane tanks never appeared there, and no soldier's target list offered the burning prop, so the row may need a design decision), the in-blast-range phrase on selection and at turn start (nobody stood in a blast), an xctl shot of the flames (a shot of the burning trucks was taken, flames visible).
 ### NS-132 JAWS cuts a line short when the next arrives
-`open` · `P1` · `tts.cpp`, Prism's JAWS backend (`input-map.md`, speech)
+`fixed-unverified` (speech half) / `open` (commlink half) · `P1` · `tts.cpp`, `speech_pacer.cpp`, Prism's JAWS backend (`input-map.md`, speech)
 
-User 2026-11-07: not just this case, turn-start updates are cut off too (P1). User report 2026-11-06 (JAWS, Wolf Tower): "Explosive object exploded." (23:40:05.619) was cut off by
-"Central: We need to get our people back on their feet, Commander!" (23:40:06.241). The mod always
-speaks with interrupt = false (`tts.cpp` ~101) and only the pad's explicit stops flush, so the cut is
-JAWS's own handling of a second string while one is being read. Investigate Prism's JAWS route (COM
-SayString flush flag, or JAWS's own "interrupt speech on new text" behaviour), compare NVDA, and if
-JAWS cannot queue, consider a short native queue for the combat channel under JAWS only (speak the
-next line when the previous has had time, by text length), without delaying focus moves.
+User 2026-11-06 (JAWS, Wolf Tower): "Explosive object exploded." (23:40:05.619) was cut off by
+"Central: We need to get our people back on their feet, Commander!" (23:40:06.241); 2026-11-07: turn-start
+lines are cut too. Finding: Prism's JAWS backend calls `SayString(text, flush)` with our `interrupt`
+(always false) as `flush`, and JAWS still drops the string it is reading when the next one arrives; NVDA's
+backend calls `nvdaController_speakText`, which queues. Prism has no is-speaking query for JAWS. Measured
+over 3591 spoken lines (X2Access.log, .1.log): 14% of consecutive lines are under 250 ms apart, 21% under
+500 ms, 38% under 1 s; at turn starts "Your Turn", the burn/explosion tick, "N enemies in squad view...",
+the selected-soldier line and the status lines follow each other 4-110 ms and 0.6-1.4 s apart, while a
+50-character line takes about 3.5 s to read.
+
+Fix (JAWS only; `prism_backend_name == "JAWS"`): `TTS::Speak` hands each line to `SpeechPacer`
+(`src/speech_pacer.h`, pure and unit-tested, `tests/graph/SpeechPacerTests.cpp`) and `TTS::Pump()`, run
+after the narrator flush every game tick, sends what is due. Event narration (Combat, Alert) waits 200 ms
+for company and is joined into ONE utterance, each line keeping its end punctuation ("Your Turn. Explosive
+object exploded. ..."); after a send, the next one waits for the previous utterance's estimated speaking
+time (14 chars/s, 0.3-8 s) and never more than 2.5 s from the line's arrival. Focus and Aid lines (answers
+to a key press) leave at the end of the tick they arrive in, with whatever is pending joined ahead of them
+(nothing dropped, same order as before); a focus line less than 150 ms after another send is paced with a
+1.2 s ceiling, because turn-start focus pairs arrive that close. `TTS::Silence` and `SetEnabled(false)`
+clear pending text; the text-entry echo bypasses the pacer. Other readers are untouched.
+What to hear (JAWS): a turn start reads "Your Turn", the explosion and burn lines, the squad-view line and
+the soldier line one after another with nothing cut, in order; the Explosive object line is followed
+(after its speaking time, at most 2.5 s) by the Central line; arrowing through a list is immediate.
+Watch for: a combat line arriving ~200 ms later than before; a long turn-start run slower than the
+reader's real pace is cut at the 2.5 s ceiling; held-key repeat on the keyboard (arrow auto-repeat under
+150 ms) is paced and may read late (the pad's `Silence` clears it).
+
 Also from the same report: the user hears the Chosen and Central commlink lines although they keep
 subtitles off. The commlink reader is gated on the engine's subtitle flag
 (`X2AccessTransientReader.PollCommLink` ~118, `surfaces/strategy.md` "The commlink obeys the game's

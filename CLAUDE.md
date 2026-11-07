@@ -228,6 +228,8 @@ rules** below instead — that is the test for which file a new rule goes in.
   the one being read is the SCREEN READER's decision under the player's own settings, and a mod
   that forced it overrode them on every keypress. The Narrator orders lines; it never cuts or
   discards one (`DropPending` on a hard context change is the single deliberate exception).
+  Under JAWS alone `src/speech_pacer.h` joins and delays lines so JAWS does not cut one with the next
+  (NS-132); it reorders and drops nothing.
   A controller press calls `TTS::Silence` because a reader cannot see it as the keypress it would
   have cut itself off for: that stands in for the player's key, and nothing else may. Its blank
   flush on JAWS is the one `interrupt = true`, because JAWS's own stop does nothing
