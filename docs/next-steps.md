@@ -66,11 +66,11 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-125](#ns-125-engineering-build-items-on-the-pad) | fixed-unverified | P2 | Engineering build items on the pad |
 | [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | fixed-unverified | P2 | Bleed-out countdown is not spoken |
 | [NS-131](#ns-131-lt-rb-before-the-free-aim-starts-reads-free-aim-no-target) | fixed-unverified | P2 | LT+RB before the free aim starts reads "Free aim, no target" |
+| [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | fixed-unverified | P2 | Last known enemy positions in the scanner |
+| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | fixed-unverified | P2 | A shot that detonates an explosive object never says so |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | fixed-unverified | P2 | Last known enemy positions in the scanner |
-| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | fixed-unverified | P2 | A shot that detonates an explosive object never says so |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -104,7 +104,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-124](#ns-124-research-list-stops-after-the-right-stick) | fixed-unverified | P3 | Research list stops after the right stick |
+| [NS-124](#ns-124-build-items-resources-stop-unreachable-by-pad) | open | P3 | Build Items resources stop unreachable by pad |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1128,28 +1128,12 @@ tile to go out of sight first and then be seen again with the enemy absent, so a
 view keeps its entry; the tutorial and replays
 record nothing. The record omits the turn number (nothing expires by turns).
 
-### NS-124 Research list stops after the right stick
-`fixed-unverified` · `P3` · `menu_navigator.cpp` (claims), `KeyGraph` (`MoveStop` skip), `input-map.md`
+### NS-124 Build Items resources stop unreachable by pad
+`open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
 
-Built 2026-11-07 (offline, unheard): on the research list (and the Shadow Chamber's) with the pad in
-controller mode, RB / LB skip the details stop: list, RB, resources, RB, list (wraps); LB the reverse.
-The keyboard's Tab keeps list, details, resources. The right stick still reads the details from the list.
-Pad help (LT + Back) adds "The bumpers jump between the list and your resources."
-To hear (pad, Labs): RB from a project says the resources (supplies first); RB again returns to the
-project you left; LB from a project goes to the resources too; the right stick still steps the details;
-keyboard Tab still visits the details stop between them.
-Open remainder: Build Items' resources stop is still unreachable by pad (its bumpers are category tabs).
-
-User note 2026-11-06, decision deferred by the user: with the right stick reading the details (NS-121),
-the research list's RB / LB still step list, details stop, resources stop. The user likes reaching the
-resources (supplies, intel, ...) by bumper but finds the details stop redundant now. Two options to put
-to the user when they want it: (a) a button the screen leaves free reads the resources (Y is a
-candidate, but Y is the tooltip in the Menu layer today, check what it reads on this list first);
-(b) RB / LB go list to resources directly, skipping the details stop on the pad (the keyboard keeps it,
-it has no right stick). User 2026-11-07: (b), the pad's RB / LB skip the details stop.
-
-Same open question for Build Items (NS-125): its RB / LB now only switch the category tabs, so the pad cannot
-reach the Resources stop there at all (the keyboard still does with Tab); a resources button settles both.
+The research list half (pad RB / LB skip the details stop) was heard 2026-11-07 and removed. Remaining: on Build
+Items (NS-125) RB / LB switch the category tabs, so the pad cannot reach the Resources stop (the keyboard does with
+Tab). Needs a button the screen leaves free; ask the user when it comes up.
 
 ### NS-097 Controller-native menu input
 `open` · `P2` · `gamepad.cpp` (Menu / Hud layers), every menu recipe (`src/recipes/`), `input-map.md` (the controller)
