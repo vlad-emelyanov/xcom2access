@@ -67,10 +67,10 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-129](#ns-129-bleed-out-countdown-is-not-spoken) | fixed-unverified | P2 | Bleed-out countdown is not spoken |
 | [NS-131](#ns-131-lt-rb-before-the-free-aim-starts-reads-free-aim-no-target) | fixed-unverified | P2 | LT+RB before the free aim starts reads "Free aim, no target" |
 | [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | fixed-unverified | P2 | Last known enemy positions in the scanner |
-| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | fixed-unverified | P2 | A shot that detonates an explosive object never says so |
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-136](#ns-136-explosion-lines-name-only-squad-victims) | open | P2 | Explosion lines name only squad victims |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -1071,29 +1071,16 @@ Still unheard (nothing on Save 27's list had them):
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
 
-### NS-135 A shot that detonates an explosive object never says so
-`fixed-unverified` · `P2` · `X2AccessExplosives.uc`, `X2AccessTacticalEvents.uc`
+### NS-136 Explosion lines name only squad victims
+`open` · `P2` · `X2AccessExplosives.uc` (`SpeakBlastOfState`, `AddBlastVictim`), `X2AccessTacticalEvents.uc` (NS-127 multi-target names)
 
-2026-11-07 (Wolf Tower, r31 wip): shooting a propane tank blew it up at once (no burning stage). Spoken:
-"Corporal Matthew White: Fire Sniper Rifle. Psi Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7
-health. Spectral Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7 health." No "Explosive object
-exploded" (the NS-130 line covers fuse props only), and White's damage is said twice: check whether that is
-two tanks chaining (then say both explosions) or one event read twice. The target line had already warned
-"friendly fire, yourself in blast".
-
-Cause (log 04:09:10.273, one send): not a double read. Each blast of a prop is its own
-`XComGameStateContext_AreaDamage` state (environment damage with the tank as `DamageSource`), and a unit's
-damage line sums only the entries ONE context wrote, so White's second "6 damage, 1 of 7" can only be a
-second context: two tanks chain-exploded, each hitting a zombie and White (a bleeding-out unit shows 1 HP,
-hence the same tail). One read would have said 12. Fix: `X2AccessExplosives.SpeakBlastOfState`, called from
-`NarrateDamageOnce` just ahead of the first victim's damage line of an AreaDamage state, speaks "Explosive
-object exploded at <units that state damaged>." once per prop (`ClaimExploded`, shared with the fuse
-route so a lit prop is never spoken twice); each chained tank is its own clause. Not covered: a blast that
-damages no unit stays silent (no event reaches us for it).
-To hear: shoot a propane tank (or a car) with units beside it: "<Shooter>: Fire Sniper Rifle." then
-"Explosive object exploded at Psi Zombie, Corporal Matthew White." then their damage lines; a second tank
-chaining adds its own "Explosive object exploded at ..." clause before its victims; a fused prop still
-speaks once.
+NS-135 heard 2026-11-07 10:34:14 (Wolf Tower, 04:08 autosave): "Corporal Matthew White: Fire Sniper Rifle.
+Explosive object exploded at Corporal Matthew White. Psi Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of
+7 health. Spectral Zombie, 6 damage. Explosive object exploded at Corporal Matthew White. Corporal Matthew White, 6
+damage." The line and the chained second clause work, but the visible zombies the blast hit (their own damage
+lines are spoken) are missing from "exploded at", as the civilian was from the round-31 Spectral Zombie
+explosion line (NS-127). Find why (victim filter, which state holds their damage group) and name every
+visible victim, squad, enemy and civilian alike.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
