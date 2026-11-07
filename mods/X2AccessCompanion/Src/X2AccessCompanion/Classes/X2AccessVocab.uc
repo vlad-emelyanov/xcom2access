@@ -882,6 +882,8 @@ var localized string PosHighGround;
 // The go-there verb on an enemy: the label of a shooting spot, and the refusal when none exists.
 var localized string PosShotOn;
 var localized string NoShotSpot;
+// An enemy that left sight, listed from its last snapshot (NS-133): the name, then the phrase.
+var localized string LastSeenEntry;
 // The go-there verb's two move sets (NS-098): the line for a set with nothing in it, bare and
 // naming the selection.
 var localized string NoOneMoveSpot;

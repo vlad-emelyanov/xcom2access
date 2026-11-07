@@ -93,6 +93,10 @@ struct AccessMarker
 	// the soldier keeps an action), 2 dash, 3 both (no reach cache to tell), -1 neither (out of
 	// reach this turn), -2 the no-shot-spot refusal line.
 	var int MoveSet;
+
+	// An enemy that left sight, listed from its last snapshot (X2AccessLastSeen, NS-133). Only the
+	// Enemies ring sets it; nothing live is read for such an entry.
+	var bool bStale;
 };
 
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
@@ -633,6 +637,35 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		}
 	}
 
+	// An enemy that left sight (NS-133): the marker path toward its last seen tile, never the shooting
+	// spots (it is not a target the squad sees) and nothing read from the unit.
+	if (Category == CAT_ENEMIES && Sel.bStale && Unit != none)
+	{
+		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
+			Labels, Details, Flanks);
+		M.Key = Sel.Key;
+		M.Tile = NearestStandable(UnitState, Sel.Tile, 2, false, bStandable);
+		M.Label = Sel.Label;
+		M.Detail = "";
+		M.Dist = (bStandable != 0) ? 0 : -1;
+		M.bIsDestination = true;
+		GoOptions.AddItem(M);
+		for (i = 0; i < Tiles.Length; i++)
+		{
+			if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
+				continue;
+			M.Key = Sel.Key;
+			M.Tile = Tiles[i];
+			M.Label = Labels[i];
+			M.Detail = Details[i];
+			M.CoverFlags = Flanks[i] != 0 ? class'X2AccessCoverCues'.const.FLANKED_FLAG : 0;
+			M.Dist = 0;
+			M.bIsDestination = false;
+			GoOptions.AddItem(M);
+		}
+		return;
+	}
+
 	// A marker or an object: the marker itself (or the nearest tile a soldier can stand on), then the
 	// spots that gain ground toward it.
 	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
@@ -908,6 +941,15 @@ function RefreshSelection()
 	Idx = IndexOfKey(Entries, SelKeyByCategory[CurCategory]);
 	if (Idx != INDEX_NONE)
 	{
+		// A live enemy that has left sight is the same key now as a last-seen entry: say so rather
+		// than silently moving the cursor to its old tile.
+		if (Entries[Idx].bStale && (SelX != Entries[Idx].Tile.X || SelY != Entries[Idx].Tile.Y
+			|| SelZ != Entries[Idx].Tile.Z))
+		{
+			ScanCategory(CurCategory, 0);
+			return;
+		}
+
 		// Still there: follow it to where it stands now, silently.
 		SelX = Entries[Idx].Tile.X;
 		SelY = Entries[Idx].Tile.Y;
@@ -1118,8 +1160,13 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 	local XComGameState_Unit UnitState, ActiveUnit;
 	local StateObjectReference ShooterRef;
 	local array<StateObjectReference> MineToSee, ViaSquadsight;
+	local array<AccessMarker> Stale;
+	local array<int> StaleIDs;
+	local array<TTile> StaleTiles;
+	local array<string> StaleLabels;
 	local AccessMarker M;
 	local string Hit;
+	local int i;
 
 	History = `XCOMHISTORY;
 	ActiveUnit = class'X2AccessTileReader'.static.ActiveUnitState();
@@ -1183,6 +1230,29 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 
 		InsertByDistance(Origin, M, Entries);
+	}
+
+	// NS-133: enemies that left sight, after the live ones, nearest first among themselves, from the
+	// snapshot X2AccessLastSeen kept (never read off the unit). A parity exception the user approved;
+	// never counted anywhere else (IsRingEnemy and IsVisibleHostile stay live-only).
+	class'X2AccessLastSeen'.static.GetStale(StaleIDs, StaleTiles, StaleLabels);
+	M.bIsDestination = false;
+	M.CoverFlags = 0;
+	M.MoveSet = 0;
+	M.Detail = "";
+	M.bStale = true;
+	for (i = 0; i < StaleIDs.Length; i++)
+	{
+		M.Key = StaleIDs[i];
+		M.Tile = StaleTiles[i];
+		M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.LastSeenEntry,
+			StaleLabels[i]);
+		InsertByDistance(Origin, M, Stale);
+	}
+	for (i = 0; i < Stale.Length; i++)
+	{
+		if (IndexOfKey(Entries, Stale[i].Key) == INDEX_NONE)
+			Entries.AddItem(Stale[i]);
 	}
 }
 

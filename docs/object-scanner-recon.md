@@ -194,6 +194,12 @@ XCOM hands us RT's hard-won statics-latch/units-don't split for free:
   `X2TacticalVisibilityHelpers.CanXComSquadSeeTarget(id)` (`.uc:81`) or
   `GetAllVisibleObjectsForPlayer(playerId, out refs, , , IncludeNonUnits)` (`.uc:169`).
 
+Exception to the units rule, user-approved 2026-11-07 (NS-133, a PARITY EXCEPTION): the game draws
+nothing for an enemy that left sight, yet the Enemies ring lists it after the live entries as "<name>,
+last seen" from a snapshot of its last seen tile (`X2AccessLastSeen`). The snapshot is taken only while
+the visualizer is idle so it never holds an unseen destination, the entry reads nothing live from the
+unit, and it stays out of `IsRingEnemy` and every in-view count. See `surfaces/tactical.md`.
+
 Exception, and it is the game's own: an object carrying an `XComGameState_ObjectiveInfo` component
 is shown regardless (`UIUnitFlag.uc:1568`, `UISimpleFlag.uc:387`). Objectives are never fog-gated.
 
