@@ -159,6 +159,23 @@ the soldier line one after another with nothing cut, in order; the Explosive obj
 Watch for: a combat line arriving ~200 ms later than before; a long turn-start run slower than the
 reader's real pace is cut at the 2.5 s ceiling; a system focus line right after a press-caused one.
 
+Regression found on first deploy (2026-11-07 02:45): "Speech failed on 'JAWS': Internal backend error" on the
+second send, then `RebindBackend` took OneCore for the rest of the session (Prism never reports a change while
+JAWS stays up). Root cause NOT proven offline. The COM-thread hypothesis is only half supported: the first
+JAWS send (the greeting, via `Pump()` on the game tick) worked from a thread other than the binding (init)
+thread, and the pre-pacer build also spoke from the game thread, so cross-thread use alone did not break it.
+What the code does establish: the init thread exits after load and with it the apartment the JAWS proxy was
+made in; the re-bind ran on a thread with no `CoInitializeEx`, where `CoCreateInstance` fails and Prism's
+`create_best` silently falls through to OneCore (that part of the log is explained); the failed send itself is
+one code for any HRESULT or a FALSE from JAWS. Changes: the backend is bound by the first `Pump()` on the game
+thread, which then owns every create/speak/stop (other threads park lines, `Pump` routes them) with an STA
+initialised there; a failed send is retried once on the same backend; a dropped backend is asked for again
+every 5 s on a later line; the failure log now carries thread, apartment HRESULT and JFWUI2 presence.
+To confirm in game (JAWS): `COM on speech thread N: CoInitializeEx = ...`, `Speech backend thread is N`,
+`Speech backend now 'JAWS' (was 'none')` all with the same N and no "Speech failed" lines. If a failure still
+shows, read it: `apartment hr=0x800401F0` means no COM, `type=` MTA/STA tells which; `Speech on 'JAWS'
+recovered on the immediate retry` is a transient; `Speech backend back to 'JAWS'` is the probe winning.
+
 Also from the same report: the user hears the Chosen and Central commlink lines although they keep
 subtitles off. The commlink reader is gated on the engine's subtitle flag
 (`X2AccessTransientReader.PollCommLink` ~118, `surfaces/strategy.md` "The commlink obeys the game's
