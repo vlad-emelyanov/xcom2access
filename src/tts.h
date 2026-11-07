@@ -22,6 +22,10 @@ void Shutdown();
 // short ones, title case for ALL-CAPS words. That filter is the ONE place such rules live.
 void Speak(const std::string& text, Pace pace = Pace::Queued);
 
+/// A key or pad press was seen (any thread, lock-free). Under JAWS a focus line right after one is the
+/// player's own and is never paced (NS-132). Call from every press source.
+void NotePress();
+
 /// Game-tick pump: sends what the JAWS pacer says is due. A no-op for every other reader. Game thread.
 void Pump();
 

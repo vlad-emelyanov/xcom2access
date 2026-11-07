@@ -338,7 +338,7 @@ and paces.** Prism's JAWS backend is `SayString(text, flush)` with our `interrup
 and JAWS cuts the string it is reading anyway; NVDA's `speakText` queues. `src/speech_pacer.h` holds the
 rules: narration lines within 200 ms are joined into one utterance (each keeps its end punctuation), the
 next utterance waits for the previous one's estimated speaking time (14 chars/s) up to 2.5 s, and
-Focus/Aid lines (key-press answers) go out at once behind whatever is pending. Nothing is dropped or
+Focus/Aid lines (key-press answers) go out at once behind whatever is pending; a focus line within 400 ms of a key or pad press (`TTS::NotePress`) is never paced, one with no recent press (system-driven) keeps the pacing. Nothing is dropped or
 reordered; `Silence` clears the buffer. The speech ring and log still record every line individually
 when it is handed over (`TTS: "..."`), the joined send is the DEBUG line `TTS out:`.
 

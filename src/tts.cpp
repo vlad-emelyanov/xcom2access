@@ -39,6 +39,10 @@ std::vector<std::string> sQueue;
 SpeechPacer::Pacer sPacer;
 bool sPaced = false;
 
+// Time of the last key or pad press the mod saw (0 = none). Written from the window procedure and
+// the pad poll, read under sMutex; atomic so neither has to take the mutex.
+std::atomic<uint64_t> sLastPressMs{0};
+
 uint64_t NowMs() {
     using namespace std::chrono;
     return static_cast<uint64_t>(
@@ -235,9 +239,12 @@ void SpeakLine(const std::string& raw, const std::string& text, Pace pace, bool 
     if (sRebindRequested.exchange(false, std::memory_order_relaxed))
         RebindBackend();
     if (sPaced && !bypassPacer) {
+        const uint64_t now = NowMs();
+        const uint64_t press = sLastPressMs.load(std::memory_order_relaxed);
+        if (press) sPacer.NotePress(press);
         sPacer.Push(text, pace == Pace::Immediate ? SpeechPacer::Kind::Immediate
                                                   : SpeechPacer::Kind::Paced,
-            NowMs());
+            now);
         return; // Pump() sends it
     }
     SpeakRaw(text);
@@ -253,6 +260,10 @@ void Speak(const std::string& text, Pace pace) {
 void SpeakVerbatim(const std::string& text) {
     // A typed character's echo is the answer to a key press and must not wait for company.
     SpeakLine(text, text, Pace::Immediate, true);
+}
+
+void NotePress() {
+    sLastPressMs.store(NowMs(), std::memory_order_relaxed);
 }
 
 void Pump() {

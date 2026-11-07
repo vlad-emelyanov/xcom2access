@@ -1,5 +1,6 @@
 #include "input_arbiter.h"
 #include "log.h"
+#include "tts.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -173,6 +174,7 @@ LRESULT CALLBACK ArbiterProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     switch (msg) {
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN: {
+        TTS::NotePress(); // lock-free: lets speech tell a player's own focus line from a system one
         uint8_t vk = static_cast<uint8_t>(wParam & 0xFF);
         if (IsModifierKey(vk)) {
             // Almost always: a modifier is not a chord, it only decorates one. The exception is

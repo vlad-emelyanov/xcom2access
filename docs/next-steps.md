@@ -148,15 +148,15 @@ for company and is joined into ONE utterance, each line keeping its end punctuat
 object exploded. ..."); after a send, the next one waits for the previous utterance's estimated speaking
 time (14 chars/s, 0.3-8 s) and never more than 2.5 s from the line's arrival. Focus and Aid lines (answers
 to a key press) leave at the end of the tick they arrive in, with whatever is pending joined ahead of them
-(nothing dropped, same order as before); a focus line less than 150 ms after another send is paced with a
-1.2 s ceiling, because turn-start focus pairs arrive that close. `TTS::Silence` and `SetEnabled(false)`
+(nothing dropped, same order as before); a focus line within 400 ms of a key or pad press (`TTS::NotePress`, called
+from the window procedure and the pad poll) is never paced; a focus line with no recent press (the
+turn-start auto-selected soldier) less than 150 ms after another send is paced with a 1.2 s ceiling. `TTS::Silence` and `SetEnabled(false)`
 clear pending text; the text-entry echo bypasses the pacer. Other readers are untouched.
 What to hear (JAWS): a turn start reads "Your Turn", the explosion and burn lines, the squad-view line and
 the soldier line one after another with nothing cut, in order; the Explosive object line is followed
 (after its speaking time, at most 2.5 s) by the Central line; arrowing through a list is immediate.
 Watch for: a combat line arriving ~200 ms later than before; a long turn-start run slower than the
-reader's real pace is cut at the 2.5 s ceiling; held-key repeat on the keyboard (arrow auto-repeat under
-150 ms) is paced and may read late (the pad's `Silence` clears it).
+reader's real pace is cut at the 2.5 s ceiling; a system focus line right after a press-caused one.
 
 Also from the same report: the user hears the Chosen and Central commlink lines although they keep
 subtitles off. The commlink reader is gated on the engine's subtitle flag

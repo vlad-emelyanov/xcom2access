@@ -1032,6 +1032,8 @@ void OnTick()
     const bool anyPress = foreground
         && ((snap.buttons & ~sPrevButtons) != 0 || (ltDown && !sPrevLt) || (rtDown && !sPrevRt)
             || (leftDir && sLeft.dir != sPrevLeftDir) || (rightDir && sRight.dir != sPrevRightDir));
+    if (anyPress)
+        TTS::NotePress();
     if (layer != Layer::None && anyPress)
         TTS::Silence();
 

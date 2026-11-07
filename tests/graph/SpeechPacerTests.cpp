@@ -98,3 +98,28 @@ TEST(Pacer_ResetDropsPendingAndBusy)
     p.Push("C", Kind::Immediate, 260);
     CHECK_EQ(true, p.Due(260)); // not rapid: the send history is gone
 }
+
+TEST(Pacer_FocusRightAfterAPressIsNeverPaced)
+{
+    Pacer p;
+    p.Push("Item one", Kind::Immediate, 0);
+    CHECK_EQ(std::string("Item one"), p.Take(0));
+    p.NotePress(60);
+    p.Push("Item two", Kind::Immediate, 90); // rapid, but the player caused it
+    CHECK_EQ(true, p.Due(90));
+    CHECK_EQ(std::string("Item two"), p.Take(90));
+    p.NotePress(100);
+    p.Push("Item three", Kind::Immediate, 100 + 399);
+    CHECK_EQ(true, p.Due(499));
+}
+
+TEST(Pacer_SystemFocusWithoutRecentPressKeepsPacing)
+{
+    Pacer p;
+    p.NotePress(0);
+    p.Push("2 enemies in squad view.", Kind::Immediate, 5000);
+    CHECK_EQ(std::string("2 enemies in squad view."), p.Take(5000));
+    p.Push("Corporal Ann, Ranger.", Kind::Immediate, 5090); // press was 5 s ago
+    CHECK_EQ(false, p.Due(5500));
+    CHECK_EQ(true, p.Due(6290));
+}

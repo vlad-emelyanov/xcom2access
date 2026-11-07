@@ -49,6 +49,12 @@ uint64_t SpeakingMs(size_t chars, const Config& config)
     return std::clamp(estimate, config.minSpeakMs, config.maxSpeakMs);
 }
 
+void Pacer::NotePress(uint64_t ms)
+{
+    mHasPress = true;
+    mLastPressMs = ms;
+}
+
 void Pacer::Push(const std::string& text, Kind kind, uint64_t nowMs)
 {
     if (text.empty())
@@ -63,6 +69,13 @@ void Pacer::Push(const std::string& text, Kind kind, uint64_t nowMs)
 
     if (kind != Kind::Immediate)
         return;
+
+    // Caused by a press (the press may be stamped a few ms after `nowMs` on another thread).
+    const bool pressed = mHasPress && (nowMs < mLastPressMs || nowMs - mLastPressMs < mConfig.pressWindowMs);
+    if (pressed) {
+        mImmediate = true;
+        return;
+    }
 
     const bool rapid = mHasSent && nowMs >= mLastSendMs && nowMs - mLastSendMs < mConfig.rapidMs;
     if (!rapid)

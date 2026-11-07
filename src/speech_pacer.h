@@ -17,7 +17,8 @@
 //             maxHoldMs from the line's arrival.
 // A line that answers a key press (Immediate) skips both and leaves at once, joined behind
 // whatever is already pending. The exception is an Immediate line right on the heels of another
-// send (the turn-start pairs measured 50-110 ms apart): that one is paced with a shorter ceiling.
+// send (the turn-start pairs measured 50-110 ms apart) is paced with a shorter ceiling UNLESS a key
+// or pad press was seen within pressWindowMs: a line the player caused always leaves at once.
 namespace SpeechPacer {
 
 enum class Kind {
@@ -29,6 +30,7 @@ struct Config {
     uint64_t coalesceMs = 200;    // a paced line waits this long for company
     uint64_t rapidMs = 150;       // an Immediate line within this of the last send counts as a burst
     uint64_t rapidHoldMs = 1200;  // ...and waits at most this long
+    uint64_t pressWindowMs = 400; // an Immediate line this soon after a key/pad press is never paced
     uint64_t maxHoldMs = 2500;    // no paced line waits longer than this, whatever is speaking
     double charsPerSecond = 14.0; // slower than any reader's default, so the estimate errs long
     uint64_t minSpeakMs = 300;
@@ -46,6 +48,9 @@ uint64_t SpeakingMs(size_t chars, const Config& config);
 class Pacer {
 public:
     explicit Pacer(const Config& config = Config{}) : mConfig(config) {}
+
+    /// A key or pad press was seen at `ms`. A line the player caused goes out at once.
+    void NotePress(uint64_t ms);
 
     void Push(const std::string& text, Kind kind, uint64_t nowMs);
 
@@ -68,6 +73,8 @@ private:
     uint64_t mForcedAtMs = 0;
     bool mImmediate = false;
     bool mHasSent = false;
+    bool mHasPress = false;
+    uint64_t mLastPressMs = 0;
     uint64_t mLastSendMs = 0;
     uint64_t mBusyUntilMs = 0;
 };
