@@ -41,6 +41,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
+| [NS-140](#ns-140-shooting-spots-offered-to-a-soldier-with-one-action) | open | P1 | Shooting spots offered to a soldier with one action |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1153,6 +1154,15 @@ Hear: Sectoid mind controls a soldier, then Tab through the Fire Weapon targets 
 "... Mind Controller: James Thompson ..." and James reads "... Mind Controlled ..." after health. Same two on the scanner
 enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty word and the suppressor's squad entry
 "Suppression: <enemy>". Not yet compiled or run.
+
+### NS-140 Shooting spots offered to a soldier with one action
+`open` · `P1` · go-there (`X2AccessObjectScanner.BuildShootingSpots`, `X2AccessPositionAdvisor`)
+
+User 2026-11-07 14:07 (live mission, twice): Martinez (Ranger, "1 action") got LT+X "Shot on Hunter, Low Cover,
+... 2 shots, 4 tiles south", walked there and arrived with "No actions left"; Smirnova (Templar, "1 action") the
+same at 14:07:46 ("Shot on Hunter, ... 5 tiles south" then "Smirnova arrived, No actions left"). A move spends the
+last action, so no shot is possible from any spot. Shooting spots must account for the actions left after the
+move (and abilities that grant a shot after moving, if any are in play), and say why when none apply.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
