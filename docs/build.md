@@ -191,6 +191,16 @@ on every push of main.
   beside the game. Prism's error return from `speak` and its debounced availability poll both route
   to `TTS::RebindBackend()`, so a reader that DIED under us (NVDA exited; its RPC endpoint is gone
   and Prism never reconnects an existing instance) costs one line instead of the session.
+  ⛔ **One thread owns the backend, and it is the game thread.** A Prism backend is a COM client
+  (JAWS holds a `CComPtr<IJawsApi>` from `CoCreateInstance` on the thread that bound it), and the
+  init thread exits seconds after load, so `TTS::Init` binds nothing: the first `TTS::Pump()` (the
+  game tick) records its thread id, takes an STA there (`CoInitializeEx`, as `prism_init` does) and
+  binds; lines from any other thread are parked and routed by `Pump`. ⛔ Prism's `create_best`
+  swallows every backend's init error, so a JAWS that fails to bind (no COM on the thread, window
+  not yet up) silently yields the next backend, and a JAWS `SayString` failure of ANY kind is the
+  one code "Internal backend error" with nothing logged; `tts.cpp` logs thread, apartment HRESULT and
+  whether the `JFWUI2` window exists around it. A failed send is retried on the same backend once,
+  and a backend dropped after that is retried (`speech_backend_policy.h`, every 5 s on a later line).
   ⛔ **`TTS::Shutdown` deliberately does NOT call `prism_shutdown()` or `prism_log_shutdown()`.**
   `ShutdownAll()` runs from `DllMain(DLL_PROCESS_DETACH)` under the LOADER LOCK, and at process exit
   the other threads are already dead, so a join never returns. The first call deletes the context,

@@ -2,10 +2,20 @@
 #include "dev_server.h"
 #include "log.h"
 #include "speech_normalise.h"
+#include "speech_backend_policy.h"
 #include "speech_pacer.h"
 #include "vocab.h"
 
 #include <prism.h>
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <objbase.h>
 
 #include <atomic>
 #include <chrono>
@@ -38,6 +48,56 @@ std::vector<std::string> sQueue;
 // Pump() on the game tick. sPaced is true while the bound backend is JAWS.
 SpeechPacer::Pacer sPacer;
 bool sPaced = false;
+
+// ONE thread owns every backend call (create, speak, stop). Prism's JAWS backend holds a COM
+// proxy made by CoCreateInstance on whichever thread bound it, and the init thread that used to do
+// that exits seconds later, taking its apartment with it. The owner is the game thread: it is the
+// first thread to call Pump(), which the frame pump calls every tick. Until then (0) nothing is
+// bound and every line is parked in sDeferred; a line handed over from any other thread afterwards
+// is parked the same way and sent by the next Pump(). Observers and the dev server therefore never
+// touch a backend. The id is atomic so the gates can read it; everything else is under sMutex.
+std::atomic<DWORD> sBackendThread{0};
+struct Deferred {
+    std::string text;
+    SpeechPacer::Kind kind;
+    bool bypassPacer;
+};
+std::vector<Deferred> sDeferred;
+
+// The backend a failed send demoted, and when it is worth asking Prism for it again.
+SpeechBackendPolicy::Upgrade sUpgrade;
+
+bool OnBackendThread() {
+    return sBackendThread.load(std::memory_order_relaxed) == GetCurrentThreadId();
+}
+
+// Prism's own prism_init takes an STA on the thread that calls it and tolerates a thread already
+// in another mode. A backend created on a thread with NO COM at all fails its CoCreateInstance
+// (JAWS' then falls through to the next backend, silently), so the owner thread gets the same
+// treatment once, whatever the game did or did not do with COM.
+void EnsureComOnThisThread() {
+    thread_local bool done = false;
+    if (done) return;
+    done = true;
+    const HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_SPEED_OVER_MEMORY);
+    LOG_INFO("COM on speech thread %lu: CoInitializeEx = 0x%08lX%s", GetCurrentThreadId(),
+             static_cast<unsigned long>(hr),
+             hr == RPC_E_CHANGED_MODE ? " (already initialised in another mode)" : "");
+}
+
+// What Prism's single "Internal backend error" hides: the JAWS backend maps every failed SayString
+// (an HRESULT, or a FALSE result) to the same code and Prism logs nothing. These are the facts
+// around it, which separate "wrong thread / no COM" from "JAWS said no".
+void LogSendFailure(const std::string& what, PrismError err, size_t chars) {
+    APTTYPE type = APTTYPE_CURRENT;
+    APTTYPEQUALIFIER qual = APTTYPEQUALIFIER_NONE;
+    const HRESULT apt = CoGetApartmentType(&type, &qual);
+    LOG_WARN("%s: %s (%zu chars) on thread %lu (owner %lu), apartment hr=0x%08lX type=%d, "
+             "JFWUI2 window %s",
+        what.c_str(), prism_error_string(err), chars, GetCurrentThreadId(),
+        sBackendThread.load(std::memory_order_relaxed), static_cast<unsigned long>(apt),
+        static_cast<int>(type), FindWindowA("JFWUI2", nullptr) ? "present" : "absent");
+}
 
 // Time of the last key or pad press the mod saw (0 = none). Written from the window procedure and
 // the pad poll, read under sMutex; atomic so neither has to take the mutex.
@@ -83,6 +143,7 @@ void PRISM_CALL OnBackendAvailability(void*, PrismBackendId, const char* name, b
 //
 // Caller must hold sMutex. Returns true when a usable backend is held afterwards.
 bool RebindBackend() {
+    EnsureComOnThisThread();
     std::string previous = sBackend ? prism_backend_name(sBackend) : std::string{};
 
     if (sBackend) {
@@ -100,6 +161,7 @@ bool RebindBackend() {
     }
 
     const char* current = prism_backend_name(sBackend);
+    sUpgrade.NoteBound(current);
     if (previous != current) {
         // Not spoken: the player hears the voice change anyway, and announcing it would be
         // speaking for them. The log is what a bug report needs.
@@ -112,6 +174,28 @@ bool RebindBackend() {
 // One utterance, straight to the backend. Caller must hold sMutex and have gated on
 // sAvailable/sEnabled; the /speech ring and the log line are the caller's job so that queued and
 // direct speech both record exactly once.
+// A better backend than the one held, if Prism will hand it over now. The held one is replaced
+// only when the new one IS the backend a failed send demoted, so a probe that lands on the same
+// lower-priority backend again costs one throwaway instance and changes nothing.
+void TryUpgrade() {
+    if (!sBackend || !sUpgrade.ProbeDue(prism_backend_name(sBackend), NowMs())) return;
+    PrismBackend* better = prism_registry_create_best(sCtx);
+    if (!better) return;
+    if (sUpgrade.Preferred() != prism_backend_name(better)) {
+        prism_backend_free(better);
+        return;
+    }
+    const std::string previous = prism_backend_name(sBackend);
+    (void)prism_backend_stop(sBackend);
+    prism_backend_free(sBackend);
+    sBackend = better;
+    sPaced = std::string(prism_backend_name(sBackend)) == "JAWS";
+    sUpgrade.NoteBound(prism_backend_name(sBackend));
+    LOG_INFO("Speech backend back to '%s' (was '%s')", prism_backend_name(sBackend),
+             previous.c_str());
+}
+
+// Caller must be on the backend thread (Pump guarantees it; SpeakLine parks anything else).
 void SpeakRaw(const std::string& text) {
     // A screen reader that came or went since the last line: take the best backend now, BEFORE
     // this utterance rather than after it.
@@ -119,6 +203,7 @@ void SpeakRaw(const std::string& text) {
         RebindBackend();
 
     if (!sBackend) return;
+    TryUpgrade();
 
     // interrupt = false, always. Whether a new line cuts off the one being read is the screen
     // reader's decision (its own queue and the player's settings), never the mod's.
@@ -126,15 +211,25 @@ void SpeakRaw(const std::string& text) {
     PrismError err = prism_backend_speak(sBackend, text.c_str(), kInterrupt);
     if (err == PRISM_OK) return;
 
-    // The failure SRAL could not report: the backend died under us (NVDA exited, its RPC endpoint
-    // is gone, and Prism never reconnects an existing instance). One re-bind and one retry, so a
-    // dead screen reader costs a single line rather than the rest of the session.
-    LOG_WARN("Speech failed on '%s': %s", prism_backend_name(sBackend), prism_error_string(err));
-    if (!RebindBackend()) return;
+    // Two failures look alike: a backend that died under us (NVDA exited, its RPC endpoint is
+    // gone, and Prism never reconnects an existing instance) and a transient one (JAWS answered
+    // FALSE or a COM call hiccuped; NS-132's first in-game run). So the SAME backend gets one
+    // more try before anything is dropped, and a dropped one is remembered so a later line asks
+    // Prism for it again instead of staying on the fallback for good.
+    const std::string failed = prism_backend_name(sBackend);
+    LogSendFailure("Speech failed on '" + failed + "'", err, text.size());
+    err = prism_backend_speak(sBackend, text.c_str(), kInterrupt);
+    if (err == PRISM_OK) {
+        LOG_INFO("Speech on '%s' recovered on the immediate retry", failed.c_str());
+        return;
+    }
+
+    sUpgrade.NoteDemoted(failed, NowMs());
+    if (!RebindBackend()) return; // keeps `failed` preferred unless the bind landed on it again
 
     err = prism_backend_speak(sBackend, text.c_str(), kInterrupt);
     if (err != PRISM_OK)
-        LOG_ERROR("Speech failed after re-bind: %s", prism_error_string(err));
+        LogSendFailure("Speech failed after re-bind", err, text.size());
 }
 
 // Caller must hold sMutex and have checked sBackend. ⛔ JAWS's COM StopSpeech reports success and
@@ -180,10 +275,11 @@ bool Init() {
     // started after the game will raise the availability callback and the next line binds to it.
     // (SRAL had to be given up on here; with Prism there is nothing to give up on.)
     sAvailable = true;
-    if (RebindBackend())
-        LOG_INFO("TTS initialized — backend: %s", prism_backend_name(sBackend));
-    else
-        LOG_WARN("TTS initialized with no backend — waiting for one to appear");
+    // The backend is NOT bound here. This is the init thread, which exits seconds from now and
+    // takes its COM apartment (and a JAWS proxy made in it) with it: the first Pump() on the game
+    // thread binds, and logs "Speech backend now ...".
+    sRebindRequested.store(true, std::memory_order_relaxed);
+    LOG_INFO("TTS initialized — the speech backend binds on the first game tick");
 
     return true;
 }
@@ -218,6 +314,21 @@ void Shutdown() {
 
 namespace {
 
+// Backend thread only, sMutex held. Takes a pending screen-reader change first so the routing
+// knows the backend, then buffers (JAWS) or sends.
+void RouteLine(const std::string& text, SpeechPacer::Kind kind, bool bypassPacer) {
+    if (sRebindRequested.exchange(false, std::memory_order_relaxed))
+        RebindBackend();
+    if (sPaced && !bypassPacer) {
+        const uint64_t now = NowMs();
+        const uint64_t press = sLastPressMs.load(std::memory_order_relaxed);
+        if (press) sPacer.NotePress(press);
+        sPacer.Push(text, kind, now);
+        return; // Pump() sends it
+    }
+    SpeakRaw(text);
+}
+
 // The one tail of Speak and SpeakVerbatim. `raw` is what the caller handed over, `text` what goes to
 // the reader (the same line for the verbatim path).
 void SpeakLine(const std::string& raw, const std::string& text, Pace pace, bool bypassPacer) {
@@ -235,19 +346,15 @@ void SpeakLine(const std::string& raw, const std::string& text, Pace pace, bool 
     // saying" — otherwise a muted session would read as a talkative one.
     DevServer::RecordSpeech(text);
 
-    // Take a pending screen-reader change first so the routing below knows the backend.
-    if (sRebindRequested.exchange(false, std::memory_order_relaxed))
-        RebindBackend();
-    if (sPaced && !bypassPacer) {
-        const uint64_t now = NowMs();
-        const uint64_t press = sLastPressMs.load(std::memory_order_relaxed);
-        if (press) sPacer.NotePress(press);
-        sPacer.Push(text, pace == Pace::Immediate ? SpeechPacer::Kind::Immediate
-                                                  : SpeechPacer::Kind::Paced,
-            now);
-        return; // Pump() sends it
+    const SpeechPacer::Kind kind =
+        pace == Pace::Immediate ? SpeechPacer::Kind::Immediate : SpeechPacer::Kind::Paced;
+    // Not the backend thread (the init thread's greeting, the first lines before any tick):
+    // park it; Pump() routes it on the owner thread, in arrival order.
+    if (!OnBackendThread()) {
+        sDeferred.push_back({text, kind, bypassPacer});
+        return;
     }
-    SpeakRaw(text);
+    RouteLine(text, kind, bypassPacer);
 }
 
 } // namespace
@@ -268,6 +375,22 @@ void NotePress() {
 
 void Pump() {
     std::lock_guard<std::mutex> lock(sMutex);
+    // The first caller is the game thread (Narrator::OnTick) and from then on owns the backend.
+    if (sBackendThread.load(std::memory_order_relaxed) == 0) {
+        sBackendThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+        LOG_INFO("Speech backend thread is %lu (the game tick)", GetCurrentThreadId());
+    }
+    if (!OnBackendThread()) return;
+    // Bind first, so lines parked before the first tick route with the backend known.
+    if (sAvailable && sRebindRequested.exchange(false, std::memory_order_relaxed))
+        RebindBackend();
+    if (!sDeferred.empty()) {
+        std::vector<Deferred> parked;
+        parked.swap(sDeferred);
+        if (sAvailable && sEnabled)
+            for (const auto& d : parked)
+                RouteLine(d.text, d.kind, d.bypassPacer);
+    }
     if (sPacer.Empty()) return;
     if (!sAvailable || !sEnabled) {
         sPacer.Reset();
@@ -282,7 +405,8 @@ void Pump() {
 void Silence() {
     std::lock_guard<std::mutex> lock(sMutex);
     sPacer.Reset();
-    if (!sAvailable || !sBackend) return;
+    sDeferred.clear();
+    if (!sAvailable || !sBackend || !OnBackendThread()) return;
     StopBackend();
 }
 
@@ -301,7 +425,10 @@ void FlushQueue() {
     }
     for (const auto& text : sQueue) {
         DevServer::RecordSpeech(text);
-        SpeakRaw(text);
+        if (OnBackendThread())
+            SpeakRaw(text);
+        else
+            sDeferred.push_back({text, SpeechPacer::Kind::Immediate, true});
     }
     sQueue.clear();
 }
@@ -309,8 +436,12 @@ void FlushQueue() {
 void SetEnabled(bool enabled) {
     std::lock_guard<std::mutex> lock(sMutex);
     sEnabled = enabled;
-    if (!enabled && sBackend)
-        StopBackend();
+    if (!enabled) {
+        sPacer.Reset();
+        sDeferred.clear();
+        if (sBackend && OnBackendThread())
+            StopBackend();
+    }
     LOG_INFO("TTS %s", enabled ? "enabled" : "disabled");
 }
 
