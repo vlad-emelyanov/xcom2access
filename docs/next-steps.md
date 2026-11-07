@@ -105,6 +105,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
+| [NS-134](#ns-134-avenger-report-power-cell-is-a-bare-number) | open | P3 | Avenger Report power cell is a bare number |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -253,7 +254,6 @@ View Soldiers, load list, bonds, squad select, text-entry echo, the tactical swi
 after action ("Kia, Rookie, Chepurnov, Missions, 1, Kills, 0"), the promotion alert ("Squaddie Elisabeth
 Mulder, Sharpshooter"); the sweep's ring (501 lines) has no double space, no `[A-Z]{3,}` run, no short rank.
 - Not heard: the Loot recovery receipt (NS-099), and the Russian pass (user 2026-11-05).
-- Defect: an acronym is flattened too, see NS-115.
 
 ### NS-003 One go-there button with shooting spots
 `fixed-unverified` · `P2` · `X2AccessPositionAdvisor.uc`, `X2AccessObjectScanner`, `object_scanner.cpp`, `gamepad.cpp`
@@ -1085,6 +1085,13 @@ Still unheard (nothing on Save 27's list had them):
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
+
+### NS-134 Avenger Report power cell is a bare number
+`open` · `P3` · `recipe_facility_summary.cpp`
+
+2026-11-07 (Save 27, pad): Commander's Quarters > Avenger Report rows read "Armory, button, -1, Core
+Facility, ..."; the "-1" is the power column, drawn under a POWER header (and likely an icon), so the flat
+reading needs the column word. Check the other cells for the same gap.
 
 ### NS-133 Last known enemy positions in the scanner
 `open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
