@@ -1088,6 +1088,15 @@ seen tile, or only the player's memory has it), how the entry is labelled and wh
 enemy seen again, killed, or a set number of turns), and whether it is a scanner ring row or part of
 the Enemies ring.
 
+Research 2026-11-07: the game draws nothing for an enemy that left sight (`UIUnitFlag.uc:376` hides the
+flag with the pawn; no last-known field anywhere), so this is a memory aid, a parity exception for the
+user to approve. If approved: snapshot `{ObjectID, Tile, turn}` for every ring enemy each poll (never the
+`ObjectVisibilityChanged` state, which may hold the unseen destination tile), list stale ones after the
+live ones in the Enemies ring as "<name>, last seen", read nothing live from the unit (tile, health,
+cover, hit chance all leak), keep them out of `IsRingEnemy` and the in-view count, go-there through the
+marker path (`BuildObjectiveSpots`); expire on seen again, dead, mission end, or the tile seen empty.
+About 150-250 lines.
+
 ### NS-124 Research list stops after the right stick
 `open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
 
