@@ -2144,7 +2144,7 @@ private function AddBurningExplosives(TTile Origin, out array<AccessMarker> Entr
 			continue;
 
 		DestState = XComGameState_Destructible(History.GetGameStateForObjectID(Prop.ObjectID));
-		if (DestState == none || DestState.bRemovedFromPlay)
+		if (DestState == none)
 			continue;
 		if (XComGameState_InteractiveObject(DestState) != none)
 			continue;
