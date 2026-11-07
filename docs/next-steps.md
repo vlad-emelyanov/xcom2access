@@ -68,6 +68,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
+| [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | open | P2 | JAWS cuts a line short when the next arrives |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -127,6 +128,24 @@ Still unheard: LT+RB with nothing selected in the scanner ("No marker selected";
 `fixed-unverified` · `P1` · `X2AccessExplosives.uc`, `X2AccessObjectScanner.uc`, `X2AccessUnitReader.uc`, `X2AccessMissionPoll.uc`
 
 Round 31 (Wolf Tower): heard 22:15:43.488 "Explosive object burning, 8 tiles south." (a flatbed lit by a zombie explosion) and, next turn, 22:18:48.276 "Explosive object exploded at Sectoid." then "Sectoid, 6 damage, 2 of 8 health." once, no doubling. Not heard: the "beside <soldier>" variant, the scanner row "Burning explosive object" (the scanner's Objects ring held only doors; the flatbed, cars, pump and propane tanks never appeared there, and no soldier's target list offered the burning prop, so the row may need a design decision), the in-blast-range phrase on selection and at turn start (nobody stood in a blast), an xctl shot of the flames (a shot of the burning trucks was taken, flames visible).
+### NS-132 JAWS cuts a line short when the next arrives
+`open` · `P2` · `tts.cpp`, Prism's JAWS backend (`input-map.md`, speech)
+
+User report 2026-11-06 (JAWS, Wolf Tower): "Explosive object exploded." (23:40:05.619) was cut off by
+"Central: We need to get our people back on their feet, Commander!" (23:40:06.241). The mod always
+speaks with interrupt = false (`tts.cpp` ~101) and only the pad's explicit stops flush, so the cut is
+JAWS's own handling of a second string while one is being read. Investigate Prism's JAWS route (COM
+SayString flush flag, or JAWS's own "interrupt speech on new text" behaviour), compare NVDA, and if
+JAWS cannot queue, consider a short native queue for the combat channel under JAWS only (speak the
+next line when the previous has had time, by text length), without delaying focus moves.
+Also from the same report: the user hears the Chosen and Central commlink lines although they keep
+subtitles off. The commlink reader is gated on the engine's subtitle flag
+(`X2AccessTransientReader.PollCommLink` ~118, `surfaces/strategy.md` "The commlink obeys the game's
+SUBTITLE SETTING"), so either Show Subtitles is on in the user's options, or the engine flag is true
+while the option reads off (the `XComEngine.ini` `bSubtitlesEnabled=true` vs profile split noted in
+`engine-notes.md`). Check which on the user's machine (is the line drawn on screen?) before changing
+anything.
+
 ### NS-127 Area attack lines never name who was hit
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents`, `BuildAbilityLine` / `MultiTargetNames`), `X2AccessVocab`
 
