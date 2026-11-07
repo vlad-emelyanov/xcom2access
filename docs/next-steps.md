@@ -70,6 +70,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
 | [NS-133](#ns-133-last-known-enemy-positions-in-the-scanner) | open | P2 | Last known enemy positions in the scanner |
+| [NS-135](#ns-135-a-shot-that-detonates-an-explosive-object-never-says-so) | open | P2 | A shot that detonates an explosive object never says so |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -94,6 +95,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
+| [NS-134](#ns-134-avenger-report-power-cell-is-a-bare-number) | fixed-unverified | P3 | Avenger Report power cell is a bare number |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
@@ -105,7 +107,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
-| [NS-134](#ns-134-avenger-report-power-cell-is-a-bare-number) | fixed-unverified | P3 | Avenger Report power cell is a bare number |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1099,6 +1100,16 @@ The sheet cell stays bare (its column heading is read there). The other cells ar
 names, the date or the game's Core Facility label, status, queue), so they are unchanged.
 To hear: walk the Avenger Report rows by Up/Down: each row says the heading word before its power figure
 (a negative one too); Right to the power column says only the figure under its heading, no doubled word.
+
+### NS-135 A shot that detonates an explosive object never says so
+`open` · `P2` · `X2AccessExplosives.uc`, `X2AccessTacticalEvents.uc`
+
+2026-11-07 (Wolf Tower, r31 wip): shooting a propane tank blew it up at once (no burning stage). Spoken:
+"Corporal Matthew White: Fire Sniper Rifle. Psi Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7
+health. Spectral Zombie, 6 damage. Corporal Matthew White, 6 damage, 1 of 7 health." No "Explosive object
+exploded" (the NS-130 line covers fuse props only), and White's damage is said twice: check whether that is
+two tanks chaining (then say both explosions) or one event read twice. The target line had already warned
+"friendly fire, yourself in blast".
 
 ### NS-133 Last known enemy positions in the scanner
 `open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
