@@ -47,7 +47,7 @@ var float MapCheckStart;
 
 // Which MODE the shot HUD is in, reflected out to native next to NativeResult (the same pattern
 // the hacking screen uses for its own NativeState). "freeaim" while a cursor-targeted ability is
-// up, empty otherwise. Rewritten by every PollTargeting call, so a stale value cannot linger.
+// up, "freeaimpending" for a free-aim ability only selected on a pad, empty otherwise. Rewritten by every PollTargeting call, so a stale value cannot linger.
 var string NativeState;
 
 // The authoritative aim tile for free aim. STATE-FIRST for the same reason the tile cursor is:
@@ -171,6 +171,11 @@ function PollTargeting()
 		NativeResult = PollFreeAim(HUD, Action, AbilityState, bEnteringAim);
 		return;
 	}
+
+	// A free-aim ability the pad has only SELECTED (controller mode, no cursor targeting yet): the line
+	// says "A to aim". Native reads this to let LT+RB raise the aim as the second A does (NS-131).
+	if (Action.bFreeAim && HUD.Movie != none && !HUD.Movie.IsMouseActive())
+		NativeState = "freeaimpending";
 
 	// Free aim ended with the shot HUD still raised (the first Back drops the aim, the second lowers
 	// the HUD and earns the cancel word): re-announce the ability, so that press is not silent.

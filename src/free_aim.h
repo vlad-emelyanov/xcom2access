@@ -16,6 +16,8 @@
 // active flag arrives from outside: TacticalHUD's existing 150 ms poll reads it off the
 // companion's NativeState and calls SetActive here, so the whole layer costs one outbound call.
 
+#include <cstdint>
+
 namespace FreeAim {
 
 /// Register key claims. Call during init, BEFORE the game hooks go live.
@@ -42,5 +44,17 @@ void AimAtMarker();
 /// polls); commit=true speaks a changed tile at once. Says nothing when the tile is the one last
 /// heard. Returns true when a line was spoken. Game thread only.
 bool Settle(bool commit);
+
+/// NS-131: LT+RB on a free-aim ability the pad has only SELECTED (the first A). Sends the second A
+/// through the game's own input path and opens a short window; TickAimChain then runs the
+/// aim-at-selection once the free aim is live. Game thread only.
+void BeginAimChain(uint64_t nowMs);
+
+/// Is the chain's window open? Game thread only.
+bool AimChainRunning();
+
+/// Polls the chain from the game tick: fires the aim-at-selection once the free aim is live, or
+/// says the ability line again if it never came up in time. Cheap when idle.
+void TickAimChain(uint64_t nowMs);
 
 } // namespace FreeAim

@@ -49,4 +49,12 @@ bool IsTargeting();
 /// is never silent: the change went unseen, or a one-target ring had nowhere to move. Game thread.
 void NoteTargetCycle();
 
+/// NS-131: is the selected ability a free-aim one the pad has only SELECTED (controller mode, the
+/// cursor targeting not raised yet, the "Free aim, no target. A to aim" state)? From the last poll.
+bool IsFreeAimPending();
+
+/// Say the current target / ability line again (the same read the unanswered-cycle fallback makes).
+/// Game thread.
+void AnnounceCurrent();
+
 } // namespace TacticalHUD

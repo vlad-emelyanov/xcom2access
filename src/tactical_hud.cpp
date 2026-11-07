@@ -34,6 +34,8 @@ bool gTargeting = false;
 // The two gates this module publishes for the rest of the tactical layer (see tactical_hud.h).
 // Both are written by OnTick and read from the window procedure, so they stay plain flag reads.
 bool gUsable = false;
+// NS-131: NativeState "freeaimpending" on the last poll (see IsFreeAimPending).
+bool gFreeAimPending = false;
 bool gMissionActive = false;
 
 // A pending target-cycle press (NoteTargetCycle): when it was pressed, 0 when answered or none.
@@ -97,13 +99,12 @@ bool Call(const char* funcName, Narrator::Channel channel)
 // targeting method's CLASS (only the four cursor-driven families count), and putting that
 // decision next to the data is what keeps a regenerated SDK or a Highlander bump from silently
 // breaking it. PollTargeting rewrites NativeState on every call, so a stale value cannot linger.
-bool ReadFreeAimFlag()
+std::string ReadNativeState()
 {
     void* cdo = GameUI::FindCompanionCDO(kReaderClass);
     if (!cdo)
-        return false;
-    return UE3Reflect::ReadStringProperty(reinterpret_cast<UObject*>(cdo), "NativeState")
-        == "freeaim";
+        return {};
+    return UE3Reflect::ReadStringProperty(reinterpret_cast<UObject*>(cdo), "NativeState");
 }
 
 // A pressed key must never be silent, so the on-demand handlers say so when the companion is
@@ -180,6 +181,16 @@ bool IsTargeting()
     return gTargeting;
 }
 
+bool IsFreeAimPending()
+{
+    return gFreeAimPending;
+}
+
+void AnnounceCurrent()
+{
+    Call("AnnounceTarget", Narrator::Channel::Focus);
+}
+
 void NoteTargetCycle()
 {
     gCycleAtMs = GetTickCount64();
@@ -214,9 +225,12 @@ void OnTick()
             gCycleAtMs = 0;
         // Published from the same poll rather than from a tick of its own: free aim is a mode of
         // this screen, so the whole layer costs one outbound call per interval.
-        FreeAim::SetActive(ReadFreeAimFlag());
+        const std::string state = ReadNativeState();
+        FreeAim::SetActive(state == "freeaim");
+        gFreeAimPending = targeting && state == "freeaimpending";
     } else {
         FreeAim::SetActive(false);
+        gFreeAimPending = false;
     }
 
     // A bumper the poll did not answer: say the target the reticle is on now.
