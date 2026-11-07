@@ -104,7 +104,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-062](#ns-062-camera-bindings-and-the-gog-tutorial) | open | P3 | Camera bindings and the GOG tutorial |
 | [NS-072](#ns-072-distribution-to-the-workshop) | open | P3 | Distribution to the Workshop |
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
-| [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
+| [NS-124](#ns-124-research-list-stops-after-the-right-stick) | fixed-unverified | P3 | Research list stops after the right stick |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1115,7 +1115,16 @@ marker path (`BuildObjectiveSpots`); expire on seen again, dead, mission end, or
 About 150-250 lines.
 
 ### NS-124 Research list stops after the right stick
-`open` · `P3` · `recipe_avenger.cpp` (commodity recipe stops)
+`fixed-unverified` · `P3` · `menu_navigator.cpp` (claims), `KeyGraph` (`MoveStop` skip), `input-map.md`
+
+Built 2026-11-07 (offline, unheard): on the research list (and the Shadow Chamber's) with the pad in
+controller mode, RB / LB skip the details stop: list, RB, resources, RB, list (wraps); LB the reverse.
+The keyboard's Tab keeps list, details, resources. The right stick still reads the details from the list.
+Pad help (LT + Back) adds "The bumpers jump between the list and your resources."
+To hear (pad, Labs): RB from a project says the resources (supplies first); RB again returns to the
+project you left; LB from a project goes to the resources too; the right stick still steps the details;
+keyboard Tab still visits the details stop between them.
+Open remainder: Build Items' resources stop is still unreachable by pad (its bumpers are category tabs).
 
 User note 2026-11-06, decision deferred by the user: with the right stick reading the details (NS-121),
 the research list's RB / LB still step list, details stop, resources stop. The user likes reaching the

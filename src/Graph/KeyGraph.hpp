@@ -12,6 +12,31 @@
 
 namespace X2Access::Graph
 {
+/// NS-124: the stop index a Tab step lands on. `skipStop` is a stop key stepped over when it would
+/// be the destination (never when it is where we stand). Pure, so it is tested alone. Returns `idx`
+/// when nothing else is reachable (one stop, or no wrap at an end).
+inline int NextStopIndex(const std::vector<std::string>& stops, int idx, int dir, bool wrap,
+    const std::string& skipStop)
+{
+    const int count = static_cast<int>(stops.size());
+    if (count <= 1 || idx < 0 || idx >= count)
+        return idx;
+    int ni = idx;
+    for (int tries = 0; tries < count; tries++)
+    {
+        ni += dir;
+        if (wrap)
+            ni = ((ni % count) + count) % count;
+        if (ni < 0 || ni >= count)
+            return idx;
+        if (ni == idx)
+            return idx;
+        if (skipStop.empty() || stops[ni] != skipStop)
+            return ni;
+    }
+    return idx;
+}
+
 
 /// The outcome of a navigation operation, for the caller (navigator) to announce. The kernel
 /// never speaks — it returns what happened. From/To point into the engine's current render and
@@ -76,7 +101,10 @@ public:
     /// Cycle to the next/previous Tab-stop (declaration order), landing on the stop's remembered
     /// position (else its selected member, else its first node). `wrap` continues past the ends;
     /// without it, at the last/first stop the result is not-moved (the caller may blur instead).
-    MoveResult MoveStop(int dir, bool wrap);
+    /// `skipStop` (NS-124): a stop key to step over when it is the neighbour, as if it were not
+    /// there (the pad's RB / LB on the research list skip "details"). Leaving it empty, or standing
+    /// ON that stop, steps normally. See NextStopIndex.
+    MoveResult MoveStop(int dir, bool wrap, const std::string& skipStop = std::string());
 
     /// Jump to the next/previous region within the current stop (declaration order), landing on
     /// the region's first node.

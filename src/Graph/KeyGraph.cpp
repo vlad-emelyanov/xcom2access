@@ -367,7 +367,7 @@ MoveResult KeyGraph::MoveToEdge(GraphDir dir)
     return result;
 }
 
-MoveResult KeyGraph::MoveStop(int dir, bool wrap)
+MoveResult KeyGraph::MoveStop(int dir, bool wrap, const std::string& skipStop)
 {
     MoveResult result{};
     if (!Rerender())
@@ -387,10 +387,9 @@ MoveResult KeyGraph::MoveStop(int dir, bool wrap)
     int idx = IndexOf(stops, node->StopKey);
     if (idx < 0)
         return result;
-    int ni = idx + dir;
-    if (wrap)
-        ni = ((ni % count) + count) % count;
-    if (ni < 0 || ni >= count || ni == idx)
+    (void)count;
+    int ni = NextStopIndex(stops, idx, dir, wrap, skipStop);
+    if (ni == idx)
         return result;
 
     GraphNode* dest = StopLanding(stops[ni]);

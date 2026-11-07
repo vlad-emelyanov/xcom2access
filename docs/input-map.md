@@ -249,8 +249,11 @@ list focus unmoved (`CommodityResearchPadStep`, `recipe_avenger.cpp`; claims in 
 Live at press time, title skipped, cursor reset when the list selection changes and on detach. At
 either end nothing is spoken and the cursor stays (the same silent edge the list's arrows have;
 never a wrap). Controller mode and synthetic keys only: the keyboard's Ctrl+PageDown / PageUp stay
-unclaimed. Right / Left (bare PageDown / PageUp), the triggers and RB (the details stop) are
-unchanged. Every other commodity screen (build items, proving ground, black market) keeps the right
+unclaimed. Right / Left (bare PageDown / PageUp) and the triggers are unchanged. RB / LB go list <-> resources and skip the details
+stop (NS-124): claims on the synthetic Tab / Shift+Tab, registered before the generic stop claims, call
+`MoveStop(dir, wrap, "details")` (`NextStopIndex`): list, RB, resources, RB, list; LB the reverse. The
+keyboard's Tab keeps list, details, resources, and a Tab onto the details stop still steps on normally
+from there. Build Items' bumpers are untouched (NS-125). Every other commodity screen (build items, proving ground, black market) keeps the right
 stick unclaimed until the user has tried it here. The pad help names it (`HelpPadResearch`).
 
 ⛔ **Engineering's Build Items follows the game's pad scheme (NS-125).** On `UIInventory_BuildItems`

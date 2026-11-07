@@ -1350,12 +1350,12 @@ void OnEdgeJump(GraphDir dir)
     }
 }
 
-void OnStop(int dir)
+void OnStop(int dir, const char* skipStop = "")
 {
     if (!gGraph)
         return;
     GeoScanner::DisarmRing(); // a tray input, moved or not
-    MoveResult r = gGraph->MoveStop(dir, /*wrap*/ true);
+    MoveResult r = gGraph->MoveStop(dir, /*wrap*/ true, skipStop);
     if (r.Moved) {
         WriteBackFocus(r.To);
         GameUI::PlayNavSound();
@@ -1618,6 +1618,19 @@ void Init()
     RegisterClaim({VK_TAB, ModShift, buildItemsPad,
         [](const KeyEvent& e) { if (e.down && !e.repeat) OnCommodityTabPad(false); },
         "build items: pad LB (previous category)"});
+    // NS-124: on the research list the pad's RB / LB go list <-> resources, stepping over the details
+    // stop (the right stick reads the details, NS-121). Pad only; the keyboard's Tab keeps all three
+    // stops, and standing on the details stop (reached by Tab) steps on normally. Registered before
+    // the generic claims, the first matching claim wins.
+    auto researchBumpers = []() {
+        return gAttached && gFocused && gActive == &kCommodityRecipe
+            && Recipes::CommodityResearchPadActive() && KeyboardGate::ControllerMode()
+            && InputArbiter::InjectingSynthetic();
+    };
+    RegisterClaim({VK_TAB, ModNone, researchBumpers, onDown([]() { OnStop(1, "details"); }),
+        "research: pad RB (next stop, skips details)"});
+    RegisterClaim({VK_TAB, ModShift, researchBumpers, onDown([]() { OnStop(-1, "details"); }),
+        "research: pad LB (previous stop, skips details)"});
     RegisterClaim({VK_TAB, ModNone, attached, onDown([]() { OnStop(1); }), "menu: next stop"});
     RegisterClaim({VK_TAB, ModShift, attached, onDown([]() { OnStop(-1); }), "menu: previous stop"});
     RegisterClaim({VK_RETURN, ModNone, attached,

@@ -936,3 +936,19 @@ TEST(FocusByReferenceRerendersFirst)
     CHECK_EQ(2, builds);
     CHECK_EQ("late", state.CurKey.StructuralKey);
 }
+
+// NS-124: the research list's pad bumpers step over the details stop; the keyboard's Tab does not.
+TEST(NextStopIndexSkipsTheNamedStopBothWaysWithWrap)
+{
+    const std::vector<std::string> s = {"list", "details", "resources"};
+    CHECK_EQ(2, NextStopIndex(s, 0, +1, true, "details")); // list -> resources
+    CHECK_EQ(0, NextStopIndex(s, 2, +1, true, "details")); // resources -> list (wrap)
+    CHECK_EQ(2, NextStopIndex(s, 0, -1, true, "details")); // LB from the list wraps to resources
+    CHECK_EQ(0, NextStopIndex(s, 2, -1, true, "details")); // resources -> list
+    CHECK_EQ(1, NextStopIndex(s, 0, +1, true, ""));        // keyboard: plain order
+    CHECK_EQ(2, NextStopIndex(s, 1, +1, true, "details")); // standing ON the skipped stop: normal
+    CHECK_EQ(0, NextStopIndex(s, 1, -1, true, "details"));
+    const std::vector<std::string> noRes = {"list", "details"};
+    CHECK_EQ(0, NextStopIndex(noRes, 0, +1, true, "details")); // nothing else reachable: stay
+    CHECK_EQ(2, NextStopIndex(s, 2, +1, false, "details"));    // no wrap past the end: stay
+}
