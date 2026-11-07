@@ -313,6 +313,13 @@ Every word is a RETAINED widget read, no `XCOMHISTORY` and no Flash: `FacilityHe
   trap `UISaveGame.OnAccept` sets. Rows are matched by the GAME's index (padding skipped, never
   renumbered) and re-read at activation, since `DoShowList` respawns every row on a category
   change.
+- ⛔ **The submenu list is shared and refilled LATE, so a room screen on top does not mean its rows
+  are there** (NS-126). `SelectCategoryForFacilityScreen` sets `CurrentCategory` immediately, but
+  `ShowAvengerShortcutList` queues the `DoShowList` respawn until the camera arrives, so the new
+  room can sit over the last room's rows for a second or more. The room probe (`ProbeRoom`,
+  `src/room_ready.h`) waits for `CurrentCategory` to equal `Categories.Find('HotLinkRef',
+  FacilityRef)` and the rows to equal that category's `Messages` labels (offsets: `UIFacility.FacilityRef`
+  0x600, category `Messages` 0x08, `HotLinkRef` 0x18, message stride 0x4C), with a 2.5 s timeout.
 - ⛔ **A room's verbs live in THREE places, and the shortcut submenu is only one.** The others
   are on the room screen: `UIFacility`'s **`m_kRoomContainer`**, a bottom bar of
   `UIFacility_RoomFunc`s added by the subclass's `CreateFacilityButtons()`, and

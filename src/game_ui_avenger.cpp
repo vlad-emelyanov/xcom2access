@@ -5,11 +5,15 @@
 #include "game_ui_avenger.h"
 #include "game_ui_internal.h"
 #include "log.h"
+#include "room_ready.h"
 #include "flash_shadow.h"
 #include "Graph/GraphAnnouncer.hpp" // AppendPhrase — the covert row's slot tooltips are joined here
 
+#include <windows.h>
+
 #include <cstring>
 #include <string>
+#include <vector>
 
 // Hand-rolled ProcessEvent parameter blocks below must match the engine's pack(4) layout.
 #ifdef _MSC_VER
@@ -823,6 +827,85 @@ RoomView ReadRoom(void* screen)
         }
     }
     return v;
+}
+
+namespace {
+constexpr int32_t kFacilityRefOffset = 0x600;      // UIFacility::FacilityRef.ObjectID
+constexpr int32_t kShortcutCatHotLinkRef = 0x18;   // UIAvengerShortcutMessageCategory::HotLinkRef
+constexpr int32_t kShortcutCatMessages = 0x08;     // ::Messages (TArray<UIAvengerShortcutMessage>)
+constexpr int32_t kShortcutMsgStride = 0x4C;       // sizeof(UIAvengerShortcutMessage), packed
+constexpr int32_t kShortcutMsgLabel = 0x00;        // ::Label
+constexpr int kMaxRoomCategories = 16;
+constexpr int kMaxRoomMessages = 16;
+constexpr uint64_t kRoomReadyTimeoutMs = 2500;
+
+RoomReady::Gate gRoomGate(kRoomReadyTimeoutMs);
+} // namespace
+
+bool RoomShortcutsReady(void* screen)
+{
+    const int facilityId = screen ? ReadI32Raw(screen, kFacilityRefOffset) : 0;
+    const uint64_t now = GetTickCount64();
+    bool ready = true;
+    if (screen) {
+        void* hud = FindStackScreenRaw("UIAvengerHUD", ClassMatch::Derived);
+        void* shortcuts = hud ? ReadPtrRaw(hud, kAvengerHudShortcutsOffset) : nullptr;
+        void* list = shortcuts ? ReadPtrRaw(shortcuts, kShortcutsListOffset) : nullptr;
+        int count = 0;
+        const uint8_t* cats
+            = shortcuts ? ArrayData(shortcuts, kShortcutsCategoriesOffset, &count) : nullptr;
+        // Anything unreadable means the check cannot speak for the screen: do not hold it.
+        if (facilityId != 0 && list && cats) {
+            if (count > kMaxRoomCategories)
+                count = kMaxRoomCategories;
+            std::vector<int> hotLinks;
+            for (int i = 0; i < count; i++)
+                hotLinks.push_back(
+                    ReadI32Raw(cats + static_cast<size_t>(i) * kShortcutCatStride,
+                        kShortcutCatHotLinkRef));
+            const int expected = RoomReady::ExpectedCategory(hotLinks, facilityId);
+            const int current = ReadI32Raw(shortcuts, kShortcutsCurrentCategoryOffset);
+
+            std::vector<std::string> rows;
+            void* items[kMaxRoomActions] = {};
+            int n = TakeListItemsRaw("Room: ready rows", list, items, kMaxRoomActions);
+            for (int i = 0; i < n; i++) {
+                if (!items[i])
+                    continue;
+                std::string label = ReadFStringField(items[i], kListItemStringTextOffset);
+                if (!label.empty()) // the padding panel has none
+                    rows.push_back(std::move(label));
+            }
+
+            std::vector<std::string> messages;
+            bool catDisabled = false;
+            if (current >= 0 && current < count) {
+                const uint8_t* cat = cats + static_cast<size_t>(current) * kShortcutCatStride;
+                void* button = ReadPtrRaw(cat, kShortcutCatButton);
+                catDisabled = button
+                    && (ReadU32Raw(button, kButtonFlagsOffset) & kButtonDisabled) != 0;
+                int mc = 0;
+                const uint8_t* msgs = ArrayData(cat, kShortcutCatMessages, &mc);
+                if (mc > kMaxRoomMessages)
+                    mc = kMaxRoomMessages;
+                for (int i = 0; msgs && i < mc; i++)
+                    messages.push_back(ReadFStringField(
+                        msgs + static_cast<size_t>(i) * kShortcutMsgStride, kShortcutMsgLabel));
+            }
+            ready = RoomReady::ListIsRoomsOwn(current, expected, rows, messages, catDisabled);
+        }
+    }
+
+    const uint64_t waited = gRoomGate.WaitedMs(now);
+    using V = RoomReady::Gate::Verdict;
+    V v = gRoomGate.Admit(screen, facilityId, ready, now);
+    if (v == V::AdmitAfterWait)
+        LOG_INFO("Room: the shortcut list is now this room's — attached after a %llu ms wait",
+            static_cast<unsigned long long>(waited));
+    else if (v == V::AdmitTimedOut)
+        LOG_WARN("Room: the shortcut list never matched this room in %llu ms — attaching anyway",
+            static_cast<unsigned long long>(kRoomReadyTimeoutMs));
+    return v != V::Hold;
 }
 
 bool SetRoomActionSelection(const RoomView& view, int index)

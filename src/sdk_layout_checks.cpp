@@ -879,6 +879,13 @@ static_assert(offsetof(AUIAvengerHUD, ToDoWidget) == 0x434, "avenger HUD to-do w
 // The shortcut bar's categories: a TArray of structs walked by stride. bAlert is the bitfield
 // at 0x3C, bracketed by OnItemClicked before it and the struct size after.
 static_assert(offsetof(AUIAvengerShortcuts, Categories) == 0x82C, "shortcut categories");
+// NS-126: the room-ready check reads each category's HotLinkRef and Messages, and each message's
+// Label, against the room screen's own FacilityRef.
+static_assert(offsetof(FUIAvengerShortcutMessageCategory, Messages) == 0x08, "shortcut messages");
+static_assert(offsetof(FUIAvengerShortcutMessageCategory, HotLinkRef) == 0x18, "shortcut hotlink");
+static_assert(sizeof(FUIAvengerShortcutMessage) == 0x4C, "shortcut message stride");
+static_assert(offsetof(FUIAvengerShortcutMessage, Label) == 0x00, "shortcut message label");
+static_assert(offsetof(AUIFacility, FacilityRef) == 0x600, "facility ref");
 static_assert(sizeof(FUIAvengerShortcutMessageCategory) == 0x40, "shortcut category stride");
 static_assert(offsetof(FUIAvengerShortcutMessageCategory, Button) == 0x00, "shortcut category button");
 static_assert(offsetof(FUIAvengerShortcutMessageCategory, OnItemClicked) == 0x1C,

@@ -3031,10 +3031,20 @@ void CommodityResearchPadStep(int delta)
 // recipe declared and never listed is a screen that is silently never probed. Each definition
 // below keeps the sentence that argues where in that order it belongs.
 
+// NS-126: a focused topmost room whose submenu is already ITS OWN. The rows are the HUD's one
+// shared list, refilled after the camera arrives, so a probe that said yes on the screen alone
+// attached to the previous room's rows. A null from here while attached would detach, which is
+// why GameUI::RoomShortcutsReady latches an admitted room.
+void* ProbeRoom()
+{
+    void* screen = ProbeFocused<GameUI::FindRoomScreen>();
+    return GameUI::RoomShortcutsReady(screen) ? screen : nullptr;
+}
+
 // Above the ant farm it is entered from, below anything the room's own verbs push over it
 // (choose-research, the facility summary, a dialog) — which is also why the room probe insists the
 // facility screen is TOPMOST rather than merely present.
-const Recipe kRoomRecipe{"avenger room", ProbeFocused<GameUI::FindRoomScreen>, BuildRoom,
+const Recipe kRoomRecipe{"avenger room", ProbeRoom, BuildRoom,
     RoomName, SetRoomListIndex};
 
 const Recipe kRoomBuildRecipe{

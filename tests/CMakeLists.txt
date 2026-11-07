@@ -22,6 +22,7 @@ add_executable(GraphTests
     graph/AimChainTests.cpp
     graph/SpeechPacerTests.cpp
     graph/SpeechBackendPolicyTests.cpp
+    graph/RoomReadyTests.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphBuilder.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/GraphSheet.cpp
     ${CMAKE_SOURCE_DIR}/src/Graph/KeyGraph.cpp

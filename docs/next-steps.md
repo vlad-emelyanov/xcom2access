@@ -94,6 +94,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-107](#ns-107-small-strategy-fixes-from-the-ns-103-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-103 reports |
 | [NS-108](#ns-108-round-19-batch-ha-small-tactical-fixes) | fixed-unverified | P3 | Round 19 batch HA small tactical fixes |
 | [NS-109](#ns-109-small-strategy-fixes-from-the-ns-088-reports) | fixed-unverified | P3 | Small strategy fixes from the NS-088 reports |
+| [NS-126](#ns-126-armory-room-first-row-reads-view-scientists) | fixed-unverified | P3 | Armory room first row reads View Scientists |
 | [NS-018](#ns-018-targeting-across-floors) | open | P3 | Targeting across floors |
 | [NS-026](#ns-026-path-marker-exact-parity-read) | open | P3 | Path-marker exact-parity read |
 | [NS-027](#ns-027-rooms-partition) | open | P3 | Rooms partition |
@@ -105,7 +106,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-073](#ns-073-third-party-mod-support) | open | P3 | Third-party mod support |
 | [NS-103](#ns-103-small-strategy-reports-from-the-2026-11-05-verification) | open | P3 | Small strategy reports from the 2026-11-05 verification |
 | [NS-124](#ns-124-research-list-stops-after-the-right-stick) | open | P3 | Research list stops after the right stick |
-| [NS-126](#ns-126-armory-room-first-row-reads-view-scientists) | open | P3 | Armory room first row reads View Scientists |
 | [NS-056](#ns-056-my2k-legal-documents) | blocked | P3 | My2K legal documents |
 | [NS-074](#ns-074-gog-build-on-a-gog-machine) | blocked | P3 | GOG build on a GOG machine |
 | [NS-075](#ns-075-install-check-on-non-steam-copies) | blocked | P3 | Install check on non-Steam copies |
@@ -1088,12 +1088,23 @@ Still unheard (nothing on Save 27's list had them):
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
 
 ### NS-126 Armory room first row reads View Scientists
-`open` · `P3` · Avenger room recipe
+`fixed-unverified` · `P3` · Avenger room recipe (`src/room_ready.h`, `ProbeRoom` in `recipes/recipe_avenger.cpp`)
 
-Round 28 (2026-11-06, Save 27, pad): entering the Armory room, its first row spoke "View Scientists,
-button, 1 of 3", which belongs to the Labs room just left. Looks like a stale first row from the
-previous room (a words cache or a write-back racing the room swap). Not investigated: reproduce by
-going Labs, then the Armory, and read the log; check what the screen shows.
+Cause (confirmed in the Highlander source): a room's rows are the HUD shortcut bar's ONE shared list.
+`SelectCategoryForFacilityScreen` sets `CurrentCategory` at once but the respawn (`DoShowList`) is queued
+by `ShowAvengerShortcutList` while the camera is in transit, so for a moment the new room's screen is on
+top over the previous room's rows. Setting `CurrentCategory` alone is therefore not a ready signal. The
+room probe now holds until `CurrentCategory` is the category the room's own `FacilityRef` maps to AND the
+list's rows equal that category's `Messages` labels, with a 2.5 s timeout so a failed check delays and
+never silences.
+
+Hear in game: Labs (or Engineering), back to the grid, straight into the Armory: the first line is
+"Armory. View Photos, button, 1 of 4" (or the first real row), never "View Scientists". Log: `attached to
+avenger room (4 focus targets)` and, when the list had not caught up yet, `Room: the shortcut list is now
+this room's - attached after a N ms wait` just before it. Entering a room right after a long pause must not
+be slower than before; Living Quarters and the Bar (no shortcut category) still attach. A
+`Room: the shortcut list never matched this room in 2500 ms - attaching anyway` warning means the label
+comparison failed and needs a look.
 
 ### NS-133 Last known enemy positions in the scanner
 `open` · `P2` · `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)

@@ -325,6 +325,12 @@ void* FindRoomScreen();
 
 RoomView ReadRoom(void* screen);
 
+/// NS-126: true once the HUD's shared shortcut list holds THIS room's rows (CurrentCategory is
+/// the category the room's FacilityRef maps to and the rows are that category's messages), or
+/// after a 2.5 s timeout so a failed check delays and never silences. The probe's gate; stateful
+/// (an admitted room stays admitted); pass null when no room is current to reset it.
+bool RoomShortcutsReady(void* screen);
+
 /// P11 write-back: UIList::SetSelectedIndex on the submenu. Verified live to fire
 /// OnSelectionChanged, move Navigator's selection and call the row's OnReceiveFocus — so the
 /// game's own highlight follows ours rather than drifting from it. Game thread only.
