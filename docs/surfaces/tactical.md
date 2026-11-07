@@ -371,8 +371,10 @@ sits.
     flanked; a shot is `bVisibleBasic`, or a clear line with squadsight; a flank shot is the
     target-preview test (`TargetCover == CT_None` on a unit that can take cover); high ground is
     `UnitHeightAdvantage` over a target. Shots, flank shots and height are SPOKEN as previewed but
-    SCORED only when an action is left to fire with (own tile: 1 action; one move: 2; never after a
-    dash). Player-side terms the AI lacks: one move over a dash,
+    SCORED only when an action is left to fire with, `X2AccessPositionAdvisor.CanShootAfterMove`: own tile
+    spends none, one move one action, a dash all of them, and the soldier's standard shot ability is read for
+    its own cost (a free shot needs none). A spot with no action left says "N in sight" instead of "N shots"
+    and drops "flanks N" (NS-140). Player-side terms the AI lacks: one move over a dash,
     distance from the nearest squadmate (spread), loot within `LOOT_RANGE` (the `UnitMoveFinished`
     loot trigger) weighted by turns left, `X2AccessHelper.TileBreaksConcealment` while concealed,
     and with no enemy in view, height and progress toward the nearest markers-ring entry. Plain
@@ -1916,7 +1918,10 @@ LT + B are unmapped in free aim as before).
   line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
   shot on <enemy> this turn" (spoken when the key's set is empty, no plant), and the options that follow
   it are the ground toward the enemy (`BuildObjectiveSpots`) when the tile beside the enemy is out of
-  reach this turn. The Lost are enemies and get the same spots.
+  reach this turn. The Lost are enemies and get the same spots. ⛔ **A move spends an action**: a soldier
+  with one action cannot fire after moving, so the list drops every moving spot (a dash never had a shot) and
+  the line says "No action left to shoot after moving" ahead of each step, then offers the tile beside the
+  enemy and the ground toward it, plus the soldier's own tile when it already has the shot (NS-140).
 - **Marker or object** (markers and objects rings): option 1 is the destination, then
   `BuildObjectiveSpots`: the Positions score with the progress term forced on even with enemies in
   view. ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact

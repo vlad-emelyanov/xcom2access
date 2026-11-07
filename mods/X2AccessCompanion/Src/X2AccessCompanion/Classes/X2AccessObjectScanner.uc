@@ -191,6 +191,9 @@ var array<AccessMarker> PosCache;
 // GoIndexOne and GoIndexDash are the two sets' own positions within the set (-1 not stepped yet).
 var int GoCat, GoKey, GoIndexOne, GoIndexDash, GoUnitID, GoHistory, GoMissionID;
 var TTile GoUnitTile;
+// NS-140: the current go-there list is for an enemy and the soldier has no action left to shoot after
+// a move, so its spots are the way toward the enemy and every step says why first.
+var bool bGoNoShotAfterMove;
 var array<AccessMarker> GoOptions;
 var bool bGoReady;
 
@@ -518,6 +521,8 @@ function GoThere(int Delta, int MoveSet)
 	NativeResult = FormatMarker(GoOptions[OptIdx], Origin, Cur + 1, Count, CAT_POSITIONS);
 	if (bDashFallback)
 		NativeResult = class'X2AccessVocab'.default.NoDashSpotOneMove $ "." @ NativeResult;
+	if (bGoNoShotAfterMove)
+		NativeResult = class'X2AccessVocab'.default.NoShotAfterMove $ "." @ NativeResult;
 	// A flanked spot's tone replaces its word; every other spot cancels a tone still queued.
 	class'X2AccessCoverCues'.static.Play(GoOptions[OptIdx].CoverFlags);
 }
@@ -592,6 +597,7 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	local int bStandable;
 
 	GoOptions.Length = 0;
+	bGoNoShotAfterMove = false;
 	if (UnitState != none)
 		Unit = class'X2AccessTileReader'.static.ActiveUnitVisualizer(UnitState);
 
@@ -613,6 +619,25 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 				M.Dist = 0;
 				M.bIsDestination = false;
 				GoOptions.AddItem(M);
+			}
+			// NS-140: no action left to fire after a move (one action left): the shooting spots are
+			// gone but the soldier's own tile, so say why and offer the way toward the enemy as for
+			// an enemy out of range.
+			if (!class'X2AccessPositionAdvisor'.static.CanShootAfterMove(UnitState, false, false))
+			{
+				bGoNoShotAfterMove = true;
+				M.Key = Sel.Key;
+				M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true, bStandable);
+				M.Label = Sel.Label;
+				M.Detail = "";
+				M.CoverFlags = 0;
+				M.Dist = 0;
+				M.bIsDestination = true;
+				M.MoveSet = 0;
+				GoOptions.AddItem(M);
+				if (bStandable == 0 || OutOfReach(Unit, M.Tile))
+					AppendObjectiveSpots(UnitState, Unit, Sel);
+				return;
 			}
 			if (GoOptions.Length > 0)
 				return;

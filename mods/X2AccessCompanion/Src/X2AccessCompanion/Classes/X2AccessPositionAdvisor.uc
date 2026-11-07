@@ -285,6 +285,12 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 				Dropped++;
 				continue;
 			}
+			// A spot is a shooting spot only when an action is left to fire after getting there.
+			if (!CanShootAfterMove(UnitState, C.bDash, C.bOwnTile))
+			{
+				Dropped++;
+				continue;
+			}
 		}
 		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
 			EnemySquadsight, TargetName);
@@ -331,6 +337,56 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		`log("X2Access: positions reach list cut at" @ string(REACH_MAX) @ "of" @ string(Total)
 			@ "reachable tiles", , 'X2Access');
 	}
+}
+
+// Will the soldier have an action that can fire the weapon once there? Staying put spends nothing, a
+// one-move spot spends one action and a dash spends them all (NS-140: a soldier with one action was
+// offered shooting spots and arrived with none). The shot's own cost decides what counts as enough:
+// the soldier's standard shot ability is read for a free cost (nothing needed) or its point cost, and
+// the points counted are the types a move or a shot may spend (X2AbilityCost_ActionPoints defaults).
+// No shot ability found reads as the usual one point.
+static function bool CanShootAfterMove(XComGameState_Unit UnitState, bool bDash, bool bOwn)
+{
+	local XComGameStateHistory History;
+	local XComGameState_Ability Ability;
+	local X2AbilityTemplate Tmpl;
+	local X2AbilityCost_ActionPoints APCost;
+	local int i, j, Need, ThisNeed, Have;
+	local bool bFound;
+
+	if (UnitState == none)
+		return false;
+	History = `XCOMHISTORY;
+	Need = 1;
+	for (i = 0; i < UnitState.Abilities.Length; i++)
+	{
+		Ability = XComGameState_Ability(History.GetGameStateForObjectID(UnitState.Abilities[i].ObjectID));
+		if (Ability == none)
+			continue;
+		Tmpl = Ability.GetMyTemplate();
+		if (Tmpl == none)
+			continue;
+		if (Tmpl.DataName != 'StandardShot' && Tmpl.DataName != 'PistolStandardShot'
+			&& Tmpl.DataName != 'SniperStandardFire')
+			continue;
+		ThisNeed = 0;
+		for (j = 0; j < Tmpl.AbilityCosts.Length; j++)
+		{
+			APCost = X2AbilityCost_ActionPoints(Tmpl.AbilityCosts[j]);
+			if (APCost == none || APCost.bFreeCost)
+				continue;
+			ThisNeed = Max(ThisNeed, APCost.GetPointCost(Ability, UnitState));
+		}
+		if (!bFound || ThisNeed < Need)
+			Need = ThisNeed;
+		bFound = true;
+	}
+
+	Have = UnitState.NumActionPoints('standard') + UnitState.NumActionPoints('runandgun')
+		+ UnitState.NumActionPoints('skirmisherinterrupt');
+	if (!bOwn)
+		Have = bDash ? 0 : Have - 1;
+	return Have >= Need;
 }
 
 // Target mode's has-a-shot test: the tile reader's DescribeTargetPreview clause for clause (itself the
@@ -525,7 +581,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	local TTile T;
 	local vector ShooterPos, TilePos;
 	local float Angle;
-	local int j, Threats, Seen, Flankers, Worst, CoverType, Shots, FlankShots, Kind, ActionPoints;
+	local int j, Threats, Seen, Flankers, Worst, CoverType, Shots, FlankShots, Kind;
 	local bool bEnemies, bSquadsight, bHigh, bBreaks, bCanShoot;
 	local string Label, Detail;
 
@@ -539,11 +595,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	// Will the soldier still have an action to shoot with after getting there? Staying put needs
 	// one action, a single move two, and a dash spends them all. The words still say what the game
 	// previews from the tile; only the RANK stops crediting shots that cannot be taken this turn.
-	ActionPoints = UnitState.NumActionPoints();
-	if (C.bOwnTile)
-		bCanShoot = ActionPoints >= 1;
-	else
-		bCanShoot = !C.bDash && ActionPoints >= 2;
+	bCanShoot = CanShootAfterMove(UnitState, C.bDash, C.bOwnTile);
 
 	for (j = 0; j < EnemyIDs.Length && VisibilityMgr != none; j++)
 	{
@@ -637,10 +689,9 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	}
 	else if (bEnemies)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosOutOfSight);
-	// A dash spends every action, so "2 shots" beside "Dash" promised a shot the soldier cannot take:
-	// a dash spot counts the enemies in sight from the tile instead. One-move and own-tile spots keep
-	// "shots". The count is the same either way.
-	if (Shots > 0 && C.bDash && !C.bOwnTile)
+	// A spot with no action left to fire (a dash, a move with one action, NS-140) promised a shot the
+	// soldier cannot take with "2 shots": it counts the enemies in sight from the tile instead.
+	if (Shots > 0 && !bCanShoot)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Count(Shots,
 			class'X2AccessVocab'.default.PosInSight_One, class'X2AccessVocab'.default.PosInSight_Few,
 			class'X2AccessVocab'.default.PosInSight_Many));
@@ -648,7 +699,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Count(Shots,
 			class'X2AccessVocab'.default.PosShots_One, class'X2AccessVocab'.default.PosShots_Few,
 			class'X2AccessVocab'.default.PosShots_Many));
-	if (FlankShots > 0)
+	if (FlankShots > 0 && bCanShoot)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Fill1(
 			class'X2AccessVocab'.default.PosFlankShots, FlankShots));
 	if (bHigh)
