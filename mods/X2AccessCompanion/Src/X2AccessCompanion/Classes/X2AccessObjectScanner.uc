@@ -1019,6 +1019,7 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 		break;
 	case CAT_INTERACT:
 		AddInteractables(Origin, Entries);
+		AddBurningExplosives(Origin, Entries);
 		break;
 	case CAT_TOWERS:
 		AddTowers(Origin, Entries);
@@ -2112,6 +2113,59 @@ private function AddInteractables(TTile Origin, out array<AccessMarker> Entries)
 		if (Obj.HasLoot())
 			class'X2AccessHelper'.static.AppendComma(M.Detail, class'X2AccessVocab'.default.HasLoot);
 
+		InsertByDistance(Origin, M, Entries);
+	}
+}
+
+// Burning explosive props (NS-130): a car or fuel tank the squad set alight. They are
+// XComDestructibleActor with an XComGameState_Destructible, never an InteractiveObject, so
+// AddInteractables cannot reach them; the fuse effect state names each one, the same walk the
+// blast-range words use (X2AccessExplosives.GetBlastTiles). A lit prop is drawn with flames, so
+// listing it is sighted parity; an unlit one is not listed. The fuse turn count is not spoken.
+// A prop that is also an InteractiveObject is already in the ring through AddInteractables.
+private function AddBurningExplosives(TTile Origin, out array<AccessMarker> Entries)
+{
+	local XComGameStateHistory History;
+	local XComGameState_Effect Effect;
+	local XComGameState_Destructible DestState;
+	local XComDestructibleActor Prop;
+	local XComWorldData WorldData;
+	local AccessMarker M;
+	local int i;
+	local bool bHave;
+
+	History = `XCOMHISTORY;
+	WorldData = `XWORLD;
+
+	foreach History.IterateByClassType(class'XComGameState_Effect', Effect)
+	{
+		Prop = class'X2AccessExplosives'.static.FuseActor(Effect);
+		if (!class'X2AccessExplosives'.static.IsBurningExplosive(Prop))
+			continue;
+
+		DestState = XComGameState_Destructible(History.GetGameStateForObjectID(Prop.ObjectID));
+		if (DestState == none || DestState.bRemovedFromPlay)
+			continue;
+		if (XComGameState_InteractiveObject(DestState) != none)
+			continue;
+
+		bHave = false;
+		for (i = 0; i < Entries.Length; i++)
+		{
+			if (Entries[i].Key == DestState.ObjectID)
+				bHave = true;
+		}
+		if (bHave)
+			continue;
+
+		if (!TileSeen(WorldData, DestState.TileLocation, true))
+			continue;
+
+		M.Key = DestState.ObjectID;
+		M.Tile = DestState.TileLocation;
+		M.bIsDestination = true;
+		M.Label = class'X2AccessVocab'.default.ExplosiveObjectBurning;
+		M.Detail = "";
 		InsertByDistance(Origin, M, Entries);
 	}
 }
