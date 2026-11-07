@@ -33,6 +33,9 @@ namespace MenuNavigator {
 namespace Recipes {
 namespace {
 
+// EFacilitySortType: the power header's index into FacilitySummaryView::columns.
+constexpr int kFacilityPowerColumn = 2;
+
 // The direction word for a header that is the sort column. Every comparator on the screen has the
 // same shape — `A < B` answers 1 (keep) unflipped — so unflipped is ascending for all five.
 std::string SortHeaderLine(const GameUI::FacilitySummaryView& view, int sortType)
@@ -156,10 +159,19 @@ std::unique_ptr<GraphRender> BuildFacilitySummary()
         }
         // The row's other cells on the PRIMARY as value parts, left to right as drawn: this is
         // what keeps the flat reading and the tabular one the same graph.
+        // The power cell is a bare signed figure under the POWER header (-1, 5): said with the
+        // header's own word, since the flat reading has no heading above it. The sheet's cell
+        // stays bare — its column heading is already read there. Staff names, the date (or the
+        // game's Core Facility label), status and queue are words and read fine alone.
         for (const std::string& cell : cells) {
             if (cell.empty())
                 continue;
-            primary.Announcements.emplace_back(NodeAnnouncement::Static(cell));
+            std::string spoken = cell;
+            if (&cell == &cells[1] && !view.columns[kFacilityPowerColumn].empty()) {
+                spoken = view.columns[kFacilityPowerColumn];
+                AppendPhrase(spoken, cell);
+            }
+            primary.Announcements.emplace_back(NodeAnnouncement::Static(spoken));
             primary.Announcements.back().Kind = AnnouncementKinds::Value;
         }
         // Enter goes to the room, through the row's own handler — which refuses the Commander's
