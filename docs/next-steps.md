@@ -37,6 +37,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-127](#ns-127-area-attack-lines-never-name-who-was-hit) | fixed-unverified | P1 | Area attack lines never name who was hit |
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
+| [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | open | P1 | JAWS cuts a line short when the next arrives |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -68,7 +69,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-060](#ns-060-physical-pad-on-the-directinput-path) | needs-pad | P2 | Physical pad on the DirectInput path |
 | [NS-057](#ns-057-mouse-mode-run-past-the-shell) | open | P2 | Mouse-mode run past the shell |
 | [NS-097](#ns-097-controller-native-menu-input) | open | P2 | Controller-native menu input |
-| [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | open | P2 | JAWS cuts a line short when the next arrives |
 | [NS-017](#ns-017-tile-cursor-first-passes) | fixed-unverified | P3 | Tile cursor first passes |
 | [NS-020](#ns-020-object-scanner-rings-residual-checks) | fixed-unverified | P3 | Object scanner rings residual checks |
 | [NS-021](#ns-021-tactical-readouts-first-passes) | fixed-unverified | P3 | Tactical readouts first passes |
@@ -129,9 +129,9 @@ Still unheard: LT+RB with nothing selected in the scanner ("No marker selected";
 
 Round 31 (Wolf Tower): heard 22:15:43.488 "Explosive object burning, 8 tiles south." (a flatbed lit by a zombie explosion) and, next turn, 22:18:48.276 "Explosive object exploded at Sectoid." then "Sectoid, 6 damage, 2 of 8 health." once, no doubling. Not heard: the "beside <soldier>" variant, the scanner row "Burning explosive object" (the scanner's Objects ring held only doors; the flatbed, cars, pump and propane tanks never appeared there, and no soldier's target list offered the burning prop, so the row may need a design decision), the in-blast-range phrase on selection and at turn start (nobody stood in a blast), an xctl shot of the flames (a shot of the burning trucks was taken, flames visible).
 ### NS-132 JAWS cuts a line short when the next arrives
-`open` · `P2` · `tts.cpp`, Prism's JAWS backend (`input-map.md`, speech)
+`open` · `P1` · `tts.cpp`, Prism's JAWS backend (`input-map.md`, speech)
 
-User report 2026-11-06 (JAWS, Wolf Tower): "Explosive object exploded." (23:40:05.619) was cut off by
+User 2026-11-07: not just this case, turn-start updates are cut off too (P1). User report 2026-11-06 (JAWS, Wolf Tower): "Explosive object exploded." (23:40:05.619) was cut off by
 "Central: We need to get our people back on their feet, Commander!" (23:40:06.241). The mod always
 speaks with interrupt = false (`tts.cpp` ~101) and only the pad's explicit stops flush, so the cut is
 JAWS's own handling of a second string while one is being read. Investigate Prism's JAWS route (COM
