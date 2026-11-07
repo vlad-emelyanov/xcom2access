@@ -41,7 +41,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
-| [NS-140](#ns-140-shooting-spots-offered-to-a-soldier-with-one-action) | open | P1 | Shooting spots offered to a soldier with one action |
+| [NS-140](#ns-140-shooting-spots-offered-to-a-soldier-with-one-action) | fixed-unverified | P1 | Shooting spots offered to a soldier with one action |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1156,7 +1156,7 @@ enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty wor
 "Suppression: <enemy>". Not yet compiled or run.
 
 ### NS-140 Shooting spots offered to a soldier with one action
-`open` · `P1` · go-there (`X2AccessObjectScanner.BuildShootingSpots`, `X2AccessPositionAdvisor`)
+`fixed-unverified` · `P1` · go-there (`X2AccessObjectScanner.BuildShootingSpots`, `X2AccessPositionAdvisor`)
 
 User 2026-11-07 14:07 (live mission, twice): Martinez (Ranger, "1 action") got LT+X "Shot on Hunter, Low Cover,
 ... 2 shots, 4 tiles south", walked there and arrived with "No actions left"; Smirnova (Templar, "1 action") the
@@ -1164,7 +1164,14 @@ same at 14:07:46 ("Shot on Hunter, ... 5 tiles south" then "Smirnova arrived, No
 last action, so no shot is possible from any spot. Shooting spots must account for the actions left after the
 move (and abilities that grant a shot after moving, if any are in play), and say why when none apply.
 
-### NS-133 Last known enemy positions in the scanner
+### NS-133 Last known enemy
+Fixed 2026-11-07, compiled-unverified (game was running, companion not compiled): `X2AccessPositionAdvisor.
+CanShootAfterMove` (actions after the move against the standard shot's own cost, free shots included)
+filters moving spots out of target mode and gates every "N shots" / "flanks N" word; a soldier with one
+action hears "No action left to shoot after moving" then the tile beside the enemy / toward it. To hear:
+with a 1-action soldier, LT+X and LT+B on a seen enemy say that sentence and no "Shot on"; with 2 actions
+LT+X still gives "Shot on ... 2 shots" and LT+B spots say "in sight", never "shots".
+ positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
 
 User-approved parity exception (2026-11-07): an enemy that left squad sight stays in the Enemies ring as
