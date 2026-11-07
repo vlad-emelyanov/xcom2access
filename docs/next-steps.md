@@ -118,82 +118,23 @@ differ. Doc paths below are relative to `docs/`.
 ## Tactical
 
 ### NS-131 LT+RB before the free aim starts reads "Free aim, no target"
-`fixed-unverified` · `P2` · `src/gamepad.cpp` (LT+RB in the Targeting layer), `src/free_aim.cpp` (aim chain), `src/aim_chain.h`, `src/tactical_hud.cpp`, `X2AccessTacticalReader.uc` (`freeaimpending`), `src/tactical_hud.cpp` (target-cycle fallback)
+`fixed-unverified` · `P2` · `src/gamepad.cpp`, `src/free_aim.cpp`, `src/aim_chain.h`, `X2AccessTacticalReader.uc` (`freeaimpending`)
 
-Heard 2026-11-06 (run log `X2Access.1.log`, 18:18:27-30): the player selected the Frag Grenade ("Free aim: Launch Frag Grenade ... Free aim, no target. A to aim"), then pressed LT+RB twice (virtual press cmd 331, 18:18:28 and 18:18:29) and heard "Free aim, no target. A to aim" each time. The aim itself only started at 18:18:37 (cmd 300, A): "FreeAim: active", layer `targeting -> freeaim`.
+Round 31 (2026-11-06, Campaign 8 Wolf Tower): heard and passed. Grenade selected (A: "Free aim, no target. A to aim"), scanner selection set, LT+RB: 22:13:28.564 "FreeAim: LT+RB raised the aim (A sent)", 22:13:28.601 "FreeAim: active", "Aiming. On your own tile. Warning: friendly fire ...", layer `targeting -> freeaim`, then 22:13:28.621 "aim is live, aiming at the scanner selection" and "Aiming. 3 tiles west. Warning: friendly fire, Corporal Matthew White in blast". With an out-of-range enemy selected (22:08:17) the aim came up and said "Out of range". On a shot with a target list LT+RB still cycles (22:15:31 Sectoid, 22:15:34 Spectral Zombie).
 
-Cause (clear from the log, no code fault in the aim handler): on a pad the first A only SELECTS a free-aim ability and a second A raises the cursor targeting, so until then the layer is Targeting, not FreeAim. `FreeAim::IsActive` (published from the poll once `CursorMethod` is live) is false, the LT+RB claim to `/` exists only in the FreeAim layer (`gamepad.cpp` kMap), and in Targeting `LtPassThrough` hands LT+RB to the game as a target-cycle bumper. `gamepad.cpp` ~1041 notes the cycle press, the poll has nothing to say, and after `kCycleAnswerMs` the fallback reads the target ("target cycle unanswered by the poll"), which for a free-aim ability is the selection line. `FreeAimGoToMarker` was never reached (it would have said "No marker selected" or the aim). The scanner selection was intact. Pressing A first and then LT+RB is the working order.
-
-Fix (lead's decision: LT+RB does what the player meant), built offline and unverified. In Targeting, on a free-aim ability the pad has only selected, LT+RB sends the second A through the game's input path (`FXS_BUTTON_A`, the same send the Enter claim makes) and `FreeAim::TickAimChain` (pure window logic in `src/aim_chain.h`, unit-tested) polls on the game tick, up to 1.5 s, for the free aim to go live (`FreeAim::IsActive`, published by the targeting poll once the cursor targeting method exists). Then it runs the same aim-at-selection as `/` once (`ObjectScanner::AimAtSelection`). The pending state is a new `NativeState` value `freeaimpending` that `X2AccessTacticalReader.PollTargeting` writes for a free-aim action in controller mode with no cursor targeting yet (uncompiled `.uc` edit, three lines). An ability with a real target list keeps the target cycle; the cycle fallback is skipped for the chained press. RB itself still reaches the game, which has no target list to cycle there. Help: `HelpPadTarget1` (.int and .rus) and `docs/input-map.md`.
-
-What to hear (pad, new game with Gatecrasher, a soldier with a grenade, an enemy in view): select the grenade with A ("Free aim: Launch Frag Grenade ... Free aim, no target. A to aim"), pick a target in the scanner with the right stick, press LT+RB once: the aim line ("Aiming ..." with the tile) for that target, and the layer log goes `targeting -> freeaim`. With nothing selected in the scanner: the aim comes up, then "No marker selected". On a shot with a target list (rifle, several enemies): LT+RB still cycles the target. If the aim never comes up inside 1.5 s the ability line is read again and the log says "aim chain gave up". Check too that the extra RB reaching the game does not do anything audible or visible on the grenade.
-
+Still unheard: LT+RB with nothing selected in the scanner ("No marker selected"; the selection persists in the process, so needs a fresh launch straight into a mission), the aim line at an in-range ENEMY, and the 1.5 s "aim chain gave up" path.
 ### NS-130 Burning explosive objects are silent
-`fixed-unverified` · `P1` · `X2AccessExplosives.uc` (new), `X2AccessObjectScanner.uc`, `X2AccessUnitReader.uc`, `X2AccessMissionPoll.uc`
+`fixed-unverified` · `P1` · `X2AccessExplosives.uc`, `X2AccessObjectScanner.uc`, `X2AccessUnitReader.uc`, `X2AccessMissionPoll.uc`
 
-User question 2026-11-06: a damaged car catches fire and explodes. Game (SrcOrig): a destructible whose
-DamagedEvents carry `XComDestructibleActor_Action_DamageOverTime` gets an `X2Effect_DelayedDestruction`
-effect state (target = the prop, `iTurnsRemaining = NumTurns`, default 1) while it sits in `_Damaged`;
-the effect ticks at turn begin, the prop goes `_DestructionStarted` / `_Destroyed` and its
-`XComDestructibleActor_Action_RadialDamage` fires (it caches the units in the blast in `CachedUnits`
-before it fires, and `GetRadialDamageTiles` gives the blast tiles from the action's own radius).
-
-Built, all uncompiled and unverified. The mission poll (`X2AccessExplosives.Poll`, every 5th poll scans
-the fuse effects) speaks "Explosive object burning, beside <soldier>" (else the offset from the selected
-soldier) once, when the squad sees the prop's tile. The turn count is NOT spoken: the effect holds it and
-the game draws it nowhere. The scanner row and the targeting line say "Burning explosive object" while it
-burns (`ExplosiveLabel`). A soldier inside the blast tiles hears "in blast range of a burning explosive
-object" on the selection line, and the turn-start brief says "<names> in blast range of a burning
-explosive object". When the prop leaves the burning state into destruction: "Explosive object exploded at
-<victims>" (the cached units, squad units always, others only while seen, only when the blast deals unit
-damage; no numbers, the damage lines carry them). The tile cursor does not name plain destructibles, so
-there is no tile line to change.
-
-Round 30 (2026-11-06): compiled clean and loaded in game, but "sweep base 1" (Gatecrasher plaza, Turns 1-8 played, squad cleared the enemies and reached the monument) shows no explosive object, car or fuel tank in the scanner's Objects category (doors only), so nothing here was heard. Needs a mission with cars (a city street or Wolf Tower style map).
-
-What to hear: shoot a car until it burns (a first hit may only damage it): one "Explosive object burning"
-line, the scanner row reads "Burning explosive object"; end the turn: "Explosive object exploded at ..."
-once with the damage lines after or before it, never doubled. A soldier next to it: the blast phrase on
-selection and at turn start. Gaps: the blast area is drawn only while the prop is aimed at, so the
-blast-range phrase is a softer parity claim than the rest; an object destroyed straight from pristine
-(never burning) is not announced here; a prop that burned out of sight and explodes out of sight is silent.
-
+Round 31 (Wolf Tower): heard 22:15:43.488 "Explosive object burning, 8 tiles south." (a flatbed lit by a zombie explosion) and, next turn, 22:18:48.276 "Explosive object exploded at Sectoid." then "Sectoid, 6 damage, 2 of 8 health." once, no doubling. Not heard: the "beside <soldier>" variant, the scanner row "Burning explosive object" (the scanner's Objects ring held only doors; the flatbed, cars, pump and propane tanks never appeared there, and no soldier's target list offered the burning prop, so the row may need a design decision), the in-blast-range phrase on selection and at turn start (nobody stood in a blast), an xctl shot of the flames (a shot of the burning trucks was taken, flames visible).
 ### NS-127 Area attack lines never name who was hit
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents`, `BuildAbilityLine` / `MultiTargetNames`), `X2AccessVocab`
 
-Heard 2026-11-06 (Campaign 8, Wolf Tower, Warlock): "Advent MEC: Micro Missiles at Corporal Matthew White, Hit; Sergeant Tatyana Smirnova, Critical Hit; Corporal Brit Karlsen, Critical Hit."; "Spectral Zombie in view, 13 tiles west, beside Squaddie Mary Ryan."; "Spectral Zombie: Trigger Self Destruct at Squaddie Mary Ryan, Corporal Maricruz Martinez." A grenade with a primary target reads unchanged ("Launch Grenade at Advent Stun Lancer, Hit." and the friendly victim only in the damage lines).
-
-Cause found (2026-11-06 offline): the death explosions are SelfTarget abilities (`X2Ability_Death`, `X2Ability_ChosenWarlock.PsiDeathExplosion`, `X2Ability_AdvPurifier`), so `InputContext.PrimaryTarget` is the dying unit itself and `BuildAbilityLine` took it for a primary target and skipped `MultiTargetNames` (the multi targets were there all along; the game's own visualization reads them). Fix: a primary target equal to the source counts as none, so the victims are listed (unverified in game: blow up a zombie next to the squad, expect "Spectral Zombie: Explosion at <names>."). Still unheard: the Purifier's death explosion; the Warlock's cast line reads "Warlock: Spectral Zombie." (that is this Chosen's ability name, not "Spectral Army").
-
+Round 31: the Spectral Zombie death explosion passed (22:15:43.229): "Spectral Zombie: Explosion at Squaddie Mary Ryan, Corporal Maricruz Martinez." followed by the damage lines. Observation: a civilian also hit in the same blast ("Julie Dumont, 4 damage.", then killed) is not named in the explosion line (only squad units were); decide whether that is intended. Still unheard: the Advent Purifier's death explosion; the Warlock's cast line reads "Warlock: Spectral Zombie." (this Chosen's ability name).
 ### NS-128 Fire on the ground and paths through it are silent
 `fixed-unverified` · `P1` · combat log (`X2AccessTacticalEvents.FireLineOnce`), melee targeting line (`X2AccessTacticalReader.DescribeAttackPath`), `X2AccessHelper.PathHazardWords`
 
-User report 2026-11-06 (same mission): Tatyana Smirnova burned to bleed-out. Log: "Advent Purifier:
-Flamethrower at Sergeant Tatyana Smirnova, Miss." (17:02), then on her turn Rend on a Sectoid ("Hit
-100 percent ... 13 tiles west"), "Smirnova arrived ..." and at once "Tatyana Smirnova is burning."
-(17:04). Burn ticks: 3 damage at 17:09 and 17:12 (to 1 of 9, bleeding out).
-
-Findings: (a) fire an ability lights is a NEW `XComGameState_WorldEffectTileData` (`WorldEffectClassName`
-`X2Effect_ApplyFireToWorld`) created in the ability's own state by `X2Effect_ApplyFireToWorld.SharedApplyFireToTiles`
-(SrcOrig line ~150), the object the scanner's hazards ring already reads, so a miss counts. (b) The path preview's
-hazard markers are filled by the NATIVE `XComPathingPawn.UpdateHazardMarkerInfo` (private `HazardMarkers`), so the
-test cannot be read, only mirrored; the cursor's move preview already mirrors it (`PathHazards`, "path crosses
-fire", fire / poison / acid, minus `IsImmuneToWorldHazard`) and the go-there spots never end on a hazard tile
-(`X2AccessPositionAdvisor` drops them with the AI's `TileContainsHazard`), their commit press being that same
-preview. The gap was the melee move-attack: the attack tile and route are the game's (`X2TargetingMethod_MeleePath`).
-
-Done: (a) one line per ability after its damage and cover lines, "Fire on 6 tiles, around <unit>" (a unit
-within 2 tiles of the middle of the new fire) or "Fire on 6 tiles, 5 tiles north-west" from the selected soldier;
-only tiles the squad sees now, only fire the ability created (an update of burning fire is skipped).
-(b) `PathHazardWords` now says "path crosses fire" for the way and "ends in fire" for the stop tile, in the move
-preview and, new, in the melee targeting line via `X2TargetingMethod.GetPreAbilityPath`.
-
-To hear: after a Purifier flamethrower (even a miss) "Fire on 5 tiles, around Sergeant Tatyana Smirnova."; Rend on
-a target across burning ground reads "..., 13 tiles west, path crosses fire, ends in fire." Uncompiled and unheard:
-check that the melee path is already updated for the new target when the line is spoken (it is read straight off
-the method), and that the fire state is in the ability frame for incendiary grenades and explosions. Smoke is
-still not spoken. Not done: the move line "walk N tiles" for non-cursor moves other than these.
-
+Round 31: the move preview says "Dash, ends in Fire, Seen by 1. walk 7 tiles" (22:11:01) and, for a dash, "Dash, path crosses Fire. walk 14 tiles" (turn 1, go-there on the objective marker). Still unheard: "Fire on N tiles, around <unit> / <direction>" after a Purifier flamethrower, burning car or incendiary (no Purifier or incendiary reached), and "path crosses fire" / "ends in fire" on a melee move-attack (Rend / Slash). Smoke is still not spoken.
 ### NS-129 Bleed-out countdown is not spoken
 `fixed-unverified` · `P2` · `X2AccessHelper.BleedOutWords`
 
