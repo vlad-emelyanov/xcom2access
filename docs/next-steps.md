@@ -40,6 +40,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
+| [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | open | P1 | The mind controller is not identified when targeting |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1136,6 +1137,18 @@ To hear: a Neutralize Field Commander (also any mission whose Kismet places an A
 line when the transport timer starts, the sentence in every turn brief, `B` markers ring, go-there toward it, the
 cursor on the footprint. If nothing is ever said, the zone is not an Alien-team `XComGameState_EvacZone` and
 the log needs the zone class dumped.
+
+### NS-139 The mind controller is not identified when targeting
+`open` · `P1` · target lines (`X2AccessTacticalReader.uc`), scanner Enemies ring, unit reader
+
+User 2026-11-07 13:44:54 (live mission): "Sectoid moved, 10 tiles south. Sectoid: Mindspin at Lieutenant James
+Thompson, Hit." then "James Thompson is Mind Controlled." With several enemies (more than one Sectoid possible)
+in the target list, nothing says which one holds the control, so the player cannot pick the target whose death
+frees the soldier. Find what the game draws for the controller (sustained-effect icon on its unit flag, a psi
+tether, the target tooltip) and say it on its target line and scanner entry ("controlling James Thompson"),
+and on the controlled soldier's lines ("mind controlled by Sectoid, N tiles <bearing>") if drawn. Also check
+other sustained links of the same kind (Chosen Warlock / Avatar / Gatekeeper mind control, Sectoid
+reanimation, Codex/Warlock stasis-type holds).
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
