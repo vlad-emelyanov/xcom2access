@@ -647,6 +647,13 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	AppendComma(Result, DescribeTargetCover(TargetUnit, AbilityState.OwnerStateObject));
 	AppendComma(Result, DescribeTargetHealth(TargetUnit));
 
+	// NS-139: the holds the game draws on this unit's flag. A holder (the Sectoid whose Mindspin
+	// controls a soldier) carries the Mind Controller buff, and the player picking which enemy to
+	// shoot needs it named, with the soldier it holds. A held unit (your own controlled soldier,
+	// now hostile) carries the penalty word. Same words as the scanner's enemy entry.
+	AppendComma(Result, class'X2AccessHelper'.static.SourceLinkWords(TargetUnit));
+	AppendComma(Result, class'X2AccessHelper'.static.HeldLinkWords(TargetUnit));
+
 	// How far and which way, FROM THE SHOOTER, last among the target's own facts: two troopers in a
 	// pod read identically up to here and differed only by the index, and the strip's heads carry
 	// this very pair (BuildEnemyRecords, dist and bearing). The words are RangeWords', the

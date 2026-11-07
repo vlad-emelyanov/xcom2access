@@ -1230,6 +1230,14 @@ private function AddEnemies(TTile Origin, out array<AccessMarker> Entries)
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 
+		// NS-139: the Mind Controller buff on this enemy's flag with the unit it holds, and the penalty
+		// word on a unit that is held (a controlled soldier of yours is on this ring while hostile).
+		// The Targets stop says the same two clauses.
+		class'X2AccessHelper'.static.AppendComma(M.Detail,
+			class'X2AccessHelper'.static.SourceLinkWords(UnitState));
+		class'X2AccessHelper'.static.AppendComma(M.Detail,
+			class'X2AccessHelper'.static.HeldLinkWords(UnitState));
+
 		InsertByDistance(Origin, M, Entries);
 	}
 
@@ -1363,6 +1371,10 @@ private function AddSquad(TTile Origin, out array<AccessMarker> Entries)
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessTacticalReader'.static.DescribeTargetOverwatch(UnitState));
 		class'X2AccessHelper'.static.AppendComma(M.Detail, StatusWords(UnitState));
+		// NS-139: your own Mind Controller buff, with the enemy it holds (StatusWords already carries
+		// the penalty half for a unit of yours that is held).
+		class'X2AccessHelper'.static.AppendComma(M.Detail,
+			class'X2AccessHelper'.static.SourceLinkWords(UnitState));
 
 		// The cover shield on a soldier's own flag: flanked from the shared flank test
 		// (X2AccessTileReader.FlankersAtTile, visible enemies only), said by the flanked tone when

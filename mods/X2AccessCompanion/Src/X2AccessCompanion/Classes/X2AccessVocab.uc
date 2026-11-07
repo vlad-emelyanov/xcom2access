@@ -440,6 +440,8 @@ var localized string ReachOutOfRange;
 var localized string ReachYourTile;
 
 var localized string ViaSquadsight;
+// A source-displayed hold: the game's source word, then the unit it holds (Mind Controller: James Thompson).
+var localized string SustainLink;
 var localized string Flanked;
 
 // A bearing from the soldier or the scan origin: ONE distance and ONE direction ("7 tiles west"),

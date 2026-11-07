@@ -707,6 +707,92 @@ static function string UnlistedPenaltyWords(XComGameState_Unit UnitState)
 	return Result;
 }
 
+// ---------------------------------------------------------------------------
+// Sustained holds: who holds whom (NS-139)
+// ---------------------------------------------------------------------------
+//
+// Two effect families draw BOTH ends of a link, because X2StatusEffects.CreateMindControlStatusEffect
+// and the Grenadier's Suppression call SetSourceDisplayInfo as well as SetDisplayInfo. The SOURCE half
+// lands in the holder's own Bonus list (XComGameState_Unit.GetUISummary_UnitEffectsByCategory walks
+// AppliedEffects for bSourceDisplayInUI), so the holder's unit flag draws a buff icon, the enemy strip
+// marks it as carrying a bonus, and the buffs tooltip names it ("Mind Controller"). The TARGET half is
+// the ordinary penalty ("Mind Controlled"). What the game does NOT draw anywhere is WHICH unit sits on
+// the other end: no tether, and neither effect description names the partner. So the holder's line
+// says the drawn word and, because the player has no other way to pick the right target, the partner's
+// name (the user asked for it, NS-139). The held unit's line says only the drawn penalty word.
+// Viper Bind, Zombie sire links and the rest draw no source half, so they are not covered.
+
+// "Mind Controller: James Thompson" for each source-displayed Bonus effect this unit applied that is
+// still relevant, in the game's own source word. Empty for a unit that holds nothing.
+static function string SourceLinkWords(XComGameState_Unit UnitState)
+{
+	local XComGameStateHistory History;
+	local StateObjectReference EffectRef;
+	local XComGameState_Effect EffectState;
+	local X2Effect_Persistent Persist;
+	local XComGameState_Unit HeldUnit;
+	local string Result;
+
+	if (UnitState == none)
+		return "";
+
+	History = `XCOMHISTORY;
+	foreach UnitState.AppliedEffects(EffectRef)
+	{
+		EffectState = XComGameState_Effect(History.GetGameStateForObjectID(EffectRef.ObjectID));
+		if (EffectState == none)
+			continue;
+		Persist = EffectState.GetX2Effect();
+		if (Persist == none || !Persist.bSourceDisplayInUI || Persist.SourceFriendlyName == ""
+			|| Persist.SourceBuffCategory != ePerkBuff_Bonus
+			|| !Persist.IsEffectCurrentlyRelevant(EffectState, UnitState))
+			continue;
+		HeldUnit = XComGameState_Unit(History.GetGameStateForObjectID(
+			EffectState.ApplyEffectParameters.TargetStateObjectRef.ObjectID));
+		if (HeldUnit == none || HeldUnit.ObjectID == UnitState.ObjectID)
+			continue;
+		AppendComma(Result, class'X2AccessVocab'.static.FillS2(
+			class'X2AccessVocab'.default.SustainLink, Persist.SourceFriendlyName,
+			HeldUnit.GetName(eNameType_Full)));
+	}
+	return Result;
+}
+
+// "Mind Controlled" for each penalty on this unit that has a drawn source half, or is a mind control
+// (the hacked-robot variant sets no source half but is the same hold). The game's own penalty word.
+// These words are also in X2AccessObjectScanner.StatusWords, so a line that already says the status
+// list must not call this; the enemy target line and the enemy ring entry say no status list.
+static function string HeldLinkWords(XComGameState_Unit UnitState)
+{
+	local XComGameStateHistory History;
+	local StateObjectReference EffectRef;
+	local XComGameState_Effect EffectState;
+	local X2Effect_Persistent Persist;
+	local string Result;
+
+	if (UnitState == none)
+		return "";
+
+	History = `XCOMHISTORY;
+	foreach UnitState.AffectedByEffects(EffectRef)
+	{
+		EffectState = XComGameState_Effect(History.GetGameStateForObjectID(EffectRef.ObjectID));
+		if (EffectState == none)
+			continue;
+		Persist = EffectState.GetX2Effect();
+		if (Persist == none || !Persist.bDisplayInUI || Persist.FriendlyName == ""
+			|| Persist.BuffCategory != ePerkBuff_Penalty
+			|| !Persist.IsEffectCurrentlyRelevant(EffectState, UnitState))
+			continue;
+		if (!Persist.bSourceDisplayInUI && X2Effect_MindControl(Persist) == none)
+			continue;
+		if (InStr(Caps(Result), Caps(Persist.FriendlyName)) != INDEX_NONE)
+			continue;
+		AppendComma(Result, Persist.FriendlyName);
+	}
+	return Result;
+}
+
 // "Bleeding Out: 2" — the game's own status word and the turns the unit has left, which the unit flag
 // draws as its critical-wound counter (UIUnitFlag.RealizeCriticallyWounded: m_nCriticallyWoundedTurns,
 // set from GetBleedingOutTurnsRemaining, the bleed-out effect's iTurnsRemaining). Same shape as the
