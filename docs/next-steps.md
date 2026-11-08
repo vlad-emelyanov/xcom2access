@@ -42,6 +42,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
 | [NS-141](#ns-141-recommended-spots-ignore-a-pending-reinforcement-drop) | fixed-unverified | P1 | Recommended spots ignore a pending reinforcement drop |
+| [NS-142](#ns-142-recommended-spots-ignore-where-an-enemy-was-last-seen) | fixed-unverified | P1 | Recommended spots ignore where an enemy was last seen |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1176,6 +1177,26 @@ To hear: a mission with a reinforcement flare (an ADVENT call-in or a Gatecrashe
 Positions (`'` or LT + B) and the go-there spots on a marker: spots with cover say the new phrase, and spots open to
 the drop rank below covered ones, so the best spot has its cover toward the flare. After the drop lands the phrase
 disappears.
+
+### NS-142 Recommended spots ignore where an enemy was last seen
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`PointAdjust`), `X2AccessLastSeen.GetStale`
+
+User 2026-11-08: the last known position of enemies we no longer see should feed the Positions recommendation;
+the enemy is at least in that direction, so tiles exposing us to it rank lower. Built: every live entry of the
+NS-133 memo (`GetStale`, which already leaves out enemies in view, so nobody counts twice; static class, same
+access the scanner uses) is a second kind of POINT threat next to the NS-141 drops, through one generalised
+`PointAdjust` (parallel arrays `PointTiles`, `PointTurns`, `PointKinds`; drop behaviour unchanged). The tile is a
+fact the game drew when the enemy was seen, inside the approved Positions exception. Same geometry and 24-tile
+range as drops. Score: open to a last-seen enemy -20 each (a real unit that can shoot next turn, a little under
+the 1-turn drop -25 because the tile is a memory), capped at -40; drops keep their -40 cap; the two together are
+capped at -50; covered against everything in range +6 (drops keep +8 or +4, the larger bonus applies). Words:
+after the flank and shot clauses a spot with cover says "covered from last seen enemies" or "open to last seen
+enemies", next to the drop phrase when both apply. With no visible enemy and every point covered, the cover word
+names the edge facing the most imminent point (a last-seen enemy ranks as 1 turn out).
+
+To hear: an enemy breaks sight (it walks behind cover), then open Positions (`'` or LT + B): spots whose cover
+does not face its last-seen tile rank lower and say "open to last seen enemies"; spots with cover toward it say
+"covered from last seen enemies". Kill it or see it again and the phrase disappears.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)

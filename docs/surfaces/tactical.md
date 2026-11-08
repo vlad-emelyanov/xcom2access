@@ -393,7 +393,8 @@ sits.
     destination (cover shield and its flanked colour, the target preview, the dash highlight, the
     loot waypoint, the red detection overlay), from enemies the squad can see and from reinforcement
     drop markers the game draws (NS-141: a drop is a point threat, cover facing it is scored and worded,
-    no enemy is named or counted); only the RANKING
+    no enemy is named or counted) and from the last-seen tile of an enemy that left sight (NS-142: the tile the squad
+    was shown, a point threat of the same kind, never a live read); only the RANKING
     is ours. Unmeasured live: the weights, the stage-one cut, and the cost of the traces on a
     big map — shape-count the ring after the first run (an always-"not flanked" or
     always-"0 shots" distribution is the argument order of a query being wrong).
