@@ -38,7 +38,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-128](#ns-128-fire-on-the-ground-and-paths-through-it-are-silent) | fixed-unverified | P1 | Fire on the ground and paths through it are silent |
 | [NS-130](#ns-130-burning-explosive-objects-are-silent) | fixed-unverified | P1 | Burning explosive objects are silent |
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
-| [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
 | [NS-141](#ns-141-recommended-spots-ignore-a-pending-reinforcement-drop) | fixed-unverified | P1 | Recommended spots ignore a pending reinforcement drop |
@@ -1074,36 +1073,6 @@ Still unheard (nothing on Save 27's list had them):
 - A project with requirements: the requirements line after the time.
 - Optional: the Shadow Chamber list, and the Proving Ground right stick staying silent.
 (Round 28: the Labs list was re-walked, 10 projects, none short and none with requirements; the same lines were heard on Build Items, NS-125.)
-
-### NS-137 Pending two-turn attack zones are not announced
-`fixed-unverified` · `P1` · combat log, `X2AccessUnitReader.uc` (turn-start brief, selection), scanner
-
-User 2026-11-07 12:39:55 (live mission): "Codex moved, 6 tiles east, up. Codex: Psionic Bomb at Sergeant Brit
-Karlsen, Sergeant James Thompson." Then the turn start and every soldier selection said nothing about the
-pending blast. The cast line reads like a hit, not "detonates next turn", and nothing tells the player who is
-still inside the zone, whether a move took them out, or where the zone is. The game draws the zone on the
-ground until it goes off. Same family (`TwoTurnAttackAbility`): Codex Psi Bomb (`PsiBombStage1/2`), Archon and
-Archon King Blazing Pinions, Sectopod Wrath Cannon, Avatar Dimensional Rift, Spectral Zombie and SPARK
-self-destruct triggers.
-
-Built; compiles clean 2026-11-07, unheard (no saved mission has the trigger). Mechanism:
-stage one leaves an `X2Effect_DelayedAbilityActivation` on the caster whose effect state keeps the stage-one
-`AbilityInputContext` (`TargetLocations`); stage two's multi-target style (`GetValidTilesForLocation`) gives the zone
-tiles (`X2AccessHelper.GetPendingArea`, generalised from the Psi-Bomb-only query; the Pinions keep the Archon's
-landing point in location 0, so their impact points start at 1). The game draws a warning effect at the location and
-no turn count, so none is spoken. Covered: Codex Psi Bomb, Avatar Dimensional Rift, Archon and Archon King Blazing
-Pinions. Not covered: Sectopod Wrath Cannon (a line, no zone drawn after the cast; its cast line stays the old one)
-and the Spark and Warlock self-destruct triggers (no delayed effect). Words (`X2AccessPendingBlast.uc`):
-- cast line "Codex: Psionic Bomb will detonate. Sergeant X, Sergeant Y in the zone." (`BuildPendingLine`);
-- soldier selection: "..., in the blast zone of a pending Psionic Bomb"; turn-start brief: "X, Y in the blast zone
-  of a pending Psionic Bomb" (after the burning-explosive sentence);
-- move preview: "ends in Psionic Bomb zone" (through `PathHazardWords`); the tile cursor and the scanner's hazards
-  ring already said "Psionic Bomb attack area" and now cover the other attacks too;
-- detonation: stage two has no localized name, so its line borrows stage one's: "Codex: Psionic Bomb detonated at X,
-  Y." then the damage lines. The zone vanishes when the effect is removed (stage two fires) or the caster dies.
-To hear: a Codex casts Psi Bomb on soldiers; the cast line, then at the next turn start the brief and each
-selection naming the zone, a move out of it (selection and move preview change), the scanner ring entry, and the
-detonation line. Same for an Avatar Rift and an Archon.
 
 ### NS-138 Enemy extraction point is never located
 `fixed-unverified` · `P1` · `X2AccessEnemyEvac.uc`, turn-start brief, scanner markers ring
