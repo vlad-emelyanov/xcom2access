@@ -544,7 +544,8 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	local XComGameState_Unit TargetUnit, ShooterUnit;
 	local ShotBreakdown Breakdown;
 	local WeaponDamageValue MinDamage, MaxDamage;
-	local int AllowsShield;
+	local int AllowsShield, k;
+	local bool bSelfOnly;
 	local string Result;
 
 	if (Action.bFreeAim)
@@ -575,7 +576,18 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	// describes cover the game draws no reticle over. The ability name is the whole readout.
 	// What it does say is the press still owed: the game itself takes two (select, then confirm),
 	// and the first one read back only the name, which sounded like a refusal (journey 2026-11-04).
-	if (TargetRef.ObjectID == AbilityState.OwnerStateObject.ObjectID)
+	// NS-143: only when the acting soldier is the ONLY target. Medikit and Aid Protocol list the
+	// soldier among several allies, and the soldier then reads like every other entry in the ring.
+	bSelfOnly = true;
+	for (k = 0; k < Action.AvailableTargets.Length; k++)
+	{
+		if (Action.AvailableTargets[k].PrimaryTarget.ObjectID != AbilityState.OwnerStateObject.ObjectID)
+		{
+			bSelfOnly = false;
+			break;
+		}
+	}
+	if (TargetRef.ObjectID == AbilityState.OwnerStateObject.ObjectID && bSelfOnly)
 	{
 		if (Action.AvailableCode != 'AA_Success')
 			return "";
@@ -659,7 +671,7 @@ private function string DescribeTarget(UITacticalHUD HUD, AvailableAction Action
 	// this very pair (BuildEnemyRecords, dist and bearing). The words are RangeWords', the
 	// scanner's, so the three surfaces cannot disagree. Units only: a destructible has no tile
 	// of its own to measure to. The blast sentence, when there is one, follows as its own sentence.
-	if (TargetUnit != none)
+	if (TargetUnit != none && TargetRef.ObjectID != AbilityState.OwnerStateObject.ObjectID)
 	{
 		ShooterUnit = XComGameState_Unit(
 			`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
