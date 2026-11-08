@@ -41,6 +41,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-137](#ns-137-pending-two-turn-attack-zones-are-not-announced) | fixed-unverified | P1 | Pending two-turn attack zones are not announced |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
+| [NS-141](#ns-141-recommended-spots-ignore-a-pending-reinforcement-drop) | fixed-unverified | P1 | Recommended spots ignore a pending reinforcement drop |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1153,6 +1154,28 @@ Hear: Sectoid mind controls a soldier, then Tab through the Fire Weapon targets 
 "... Mind Controller: James Thompson ..." and James reads "... Mind Controlled ..." after health. Same two on the scanner
 enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty word and the suppressor's squad entry
 "Suppression: <enemy>". Compiles clean 2026-11-07, unheard (no saved mission has the trigger).
+
+### NS-141 Recommended spots ignore a pending reinforcement drop
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`DropAdjust`), `X2AccessObjectScanner.CollectDrawnDrops`
+
+User 2026-11-08 (live mission, 00:49 to 00:52): the scanner said "Reinforcements Incoming, in 1 turn, 11 tiles
+east", then with nothing in view the Positions ring recommended "High Cover, 3 tiles north" and "High Cover, 1 tile
+north-west"; the drop landed and flanked the squad. The advisor scored only enemies the squad sees now. Built: a
+pending drop the game DRAWS (the same spawners and flare guard as the Reinforcements ring, now one shared
+collector, `CollectDrawnDrops`) is a POINT threat for every advisor mode (Positions, go-there objective spots,
+shooting spots), through the shared stage one and `PriceFull` paths. The marker is a drawn fact, so it stays inside
+the approved Positions exception; the spawn tiles are unknown, so nothing names or counts an enemy. For each tile,
+`DropAdjust` asks whether it has cover on the edge facing the drop (north and east components through the shared
+compass, larger component picks the edge, an exact diagonal counts as covered if either edge is). Drops further than
+24 tiles are ignored. Score: open to a drop due in 1 turn -25 (the visible-flanker figure), 2+ turns -10, the sum
+capped at -40; covered against every drop in range +8 (1 turn) or +4. Words: after the flank and shot clauses a spot
+with cover says "covered from reinforcements" or "open to reinforcements"; with no visible enemy and every drop
+covered, the cover word names the edge facing the most imminent drop. No drop, no change.
+
+To hear: a mission with a reinforcement flare (an ADVENT call-in or a Gatecrasher alert), nothing in view. Open
+Positions (`'` or LT + B) and the go-there spots on a marker: spots with cover say the new phrase, and spots open to
+the drop rank below covered ones, so the best spot has its cover toward the flare. After the drop lands the phrase
+disappears.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)

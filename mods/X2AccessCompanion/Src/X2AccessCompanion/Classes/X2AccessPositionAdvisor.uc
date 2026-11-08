@@ -21,6 +21,13 @@
 // enemy ring would not. Never-seen tiles are not candidates (the cover ring's latch), and a hazard
 // is only tested on a tile the squad sees now.
 //
+// REINFORCEMENT DROPS (NS-141). The one other threat source is a pending drop the game DRAWS (the
+// scanner's Reinforcements ring entries, through X2AccessObjectScanner.CollectDrawnDrops, the same
+// guard). Its marker is a drawn fact and stays inside the approved exception, but the exact spawn
+// tiles are not known, so the marker is a POINT threat: DropAdjust asks only whether the tile has
+// cover on the edge facing that point, never names an enemy and never counts one. A live mission
+// (2026-11-08) took the advisor to cover facing the wrong way while a drop was one turn out.
+//
 // COST. Two stages, both bounded. Stage one prices every reachable tile cheaply (no traces) and
 // keeps the best SCORE_MAX (80). Stage two runs the visibility queries and the concealment test on
 // those alone. A reach list longer than REACH_MAX is cut and the cut is logged with its counts
@@ -57,6 +64,7 @@ struct PosCandidate
 	var bool bHasCover;
 	var bool bFlanked;   // a visible enemy goes around the cover: spoken as the flanked tone
 	var int Edge;       // best cover on any edge: 0 none, 1 half, 2 full
+	var int CoverFlags; // the cover point's flags when the tile has cover, else 0 (the drop test)
 	var string Label;
 	var string Detail;
 };
@@ -67,6 +75,18 @@ const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
 const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-shot query
+
+// Reinforcement drop weights. A drop due in one turn (Countdown 1) lands before the soldier acts
+// again, so an open tile costs about what one visible flanker costs (25, see PriceFull). Further
+// out the drop is a smaller worry. Distance is kept simple: a drop further than DROP_RANGE tiles
+// (max axis) from the candidate is ignored, because the group could not cover that ground and
+// shoot in the turn it lands. Several open drops add up to DROP_PENALTY_MAX at most.
+const DROP_RANGE = 24;
+const DROP_OPEN_NEAR = 25;
+const DROP_OPEN_FAR = 10;
+const DROP_COVER_NEAR = 8;
+const DROP_COVER_FAR = 4;
+const DROP_PENALTY_MAX = 40;
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -119,8 +139,8 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	local XComPresentationLayer Pres;
 	local UITacticalHUD HUD;
 	local UITacticalHUD_EnemyPreview Preview;
-	local array<TTile> AllTiles, EnemyTiles, SquadTiles;
-	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns;
+	local array<TTile> AllTiles, EnemyTiles, SquadTiles, DropTiles;
+	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns, DropIDs, DropTurns;
 	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
 	local array<PosCandidate> Pool, Ranked;
@@ -220,11 +240,14 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		LootTurns.AddItem(Drop.LootExpirationTurnsRemaining);
 	}
 
+	// The drawn reinforcement drops, once per build (NS-141).
+	class'X2AccessObjectScanner'.static.CollectDrawnDrops(DropIDs, DropTiles, DropTurns);
+
 	// Stage one. The soldier's own tile is always a candidate: staying put can be the best answer,
 	// and a list that never said so would push every soldier off good cover.
 	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, bForceObjective,
 		ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
-		LootTurns, C))
+		LootTurns, DropTiles, DropTurns, C))
 	{
 		Priced++;
 		InsertBounded(Pool, C, PoolMax);
@@ -243,7 +266,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		Considered++;
 		if (PriceCheap(UnitState, Unit, T, Origin, false, bHaveObjective, bForceObjective,
 			ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
-			LootTurns, C))
+			LootTurns, DropTiles, DropTurns, C))
 		{
 			Priced++;
 			InsertBounded(Pool, C, PoolMax);
@@ -262,7 +285,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	}
 	if (!bOwnInPool && PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective,
 		bForceObjective, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
-		LootPos, LootTurns, C))
+		LootPos, LootTurns, DropTiles, DropTurns, C))
 		Pool.AddItem(C);
 
 	// Stage two, then best first. In target mode the has-a-shot test comes first and is a hard
@@ -293,7 +316,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 			}
 		}
 		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
-			EnemySquadsight, TargetName);
+			EnemySquadsight, DropTiles, DropTurns, TargetName);
 		InsertBounded(Ranked, C, Pool.Length + 1, true);
 	}
 
@@ -434,14 +457,14 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	TTile Origin, bool bOwn, bool bHaveObjective, bool bForceObjective, TTile ObjectiveTile,
 	bool bTarget, TTile TargetTile, int SightTiles, out array<vector> EnemyPos,
 	out array<TTile> SquadTiles, out array<vector> LootPos, out array<int> LootTurns,
-	out PosCandidate C)
+	out array<TTile> DropTiles, out array<int> DropTurns, out PosCandidate C)
 {
 	local XComWorldData WorldData;
 	local XComCoverPoint CP;
 	local FOWTileStatus FOW;
 	local byte GameplayFlags;
 	local vector EPos;
-	local int j, Nearest, D, Progress;
+	local int j, Nearest, D, Progress, DropState, DropFacing;
 	local bool bEnemies, bFlankProxy;
 	local PosCandidate Empty;
 
@@ -486,6 +509,7 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	C.Edge = C.bHasCover ? EdgeCover(CP.Flags) : 0;
 	// A cover point with no cover edge is open ground (the shared flank test reads it the same way).
 	C.bHasCover = C.Edge > 0;
+	C.CoverFlags = C.bHasCover ? CP.Flags : 0;
 	bEnemies = EnemyPos.Length > 0;
 
 	// One move over a dash: a dash spends the turn, so with an enemy in view it also spends the shot.
@@ -538,6 +562,9 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	// The proxy for stage one: the tile's best edge, less a step when any visible enemy would flank
 	// its cover point (DoesFlankCover, the AI's own test), with no line-of-sight traces.
 	C.Score = C.Base + C.Edge * 10;
+	// A drawn reinforcement drop shifts the proxy the same way it shifts the final score, so tiles
+	// that turn their back on a near drop do not fill the stage-two pool (NS-141).
+	C.Score += DropAdjust(C.CoverFlags, T, DropTiles, DropTurns, DropState, DropFacing);
 	if (bEnemies)
 	{
 		if (!C.bHasCover)
@@ -574,7 +601,7 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate C,
 	out array<int> EnemyIDs, out array<TTile> EnemyTiles, out array<vector> EnemyPos,
 	out array<int> EnemyCanCover, out array<float> EnemySightSq, out array<int> EnemySquadsight,
-	string TargetName)
+	out array<TTile> DropTiles, out array<int> DropTurns, string TargetName)
 {
 	local X2GameRulesetVisibilityManager VisibilityMgr;
 	local GameRulesCache_VisibilityInfo Info, EmptyInfo;
@@ -582,6 +609,7 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	local vector ShooterPos, TilePos;
 	local float Angle;
 	local int j, Threats, Seen, Flankers, Worst, CoverType, Shots, FlankShots, Kind;
+	local int DropState, DropFacing;
 	local bool bEnemies, bSquadsight, bHigh, bBreaks, bCanShoot;
 	local string Label, Detail;
 
@@ -643,6 +671,9 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	else
 		C.Score += C.Edge * 10;
 
+	// Reinforcement drops: cover on the edge facing a drawn drop point, or the lack of it (NS-141).
+	C.Score += DropAdjust(C.CoverFlags, T, DropTiles, DropTurns, DropState, DropFacing);
+
 	if (bEnemies && bCanShoot)
 		C.Score += 12 * Min(Shots, 3) + 8 * Min(FlankShots, 2) + (bHigh ? 10 : 0);
 
@@ -659,6 +690,10 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	// The words, in the order the request asked for: cover, flank, shots, height, loot, the rest.
 	if (Threats > 0 && Flankers == 0)
 		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(Worst));
+	else if (Threats == 0 && DropState == 1)
+		// No visible threat and every drop in range is covered against: name the cover the tile gives
+		// toward the most imminent drop, the way Worst names the cover against a visible enemy.
+		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(DropFacing));
 	else
 		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(C.Edge));
 
@@ -702,6 +737,11 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	if (FlankShots > 0 && bCanShoot)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.static.Fill1(
 			class'X2AccessVocab'.default.PosFlankShots, FlankShots));
+	// After the flank and shot words. A spot with no cover already says "No cover" and needs no more.
+	if (C.bHasCover && DropState == 1)
+		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosDropCovered);
+	else if (C.bHasCover && DropState == 2)
+		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosDropOpen);
 	if (bHigh)
 		class'X2AccessHelper'.static.AppendComma(Detail, class'X2AccessVocab'.default.PosHighGround);
 	if (C.bLoot)
@@ -738,6 +778,103 @@ private static function int EdgeCover(int Flags)
 		Best = 1;
 	}
 	return Best;
+}
+
+// Score change for the drawn reinforcement drops, and the facts the words need. StateOut is 0 when no
+// drop is within DROP_RANGE, 1 when the tile has cover facing every drop in range, 2 when at least one
+// faces open ground. FacingOut is the cover on the edge facing the most imminent drop in range (0 none,
+// 1 half, 2 full).
+//
+// The geometry is the cardinal-arc idea the game uses for flanking: an edge covers shooters in its
+// quadrant. The drop point is turned into north and east components with the shared compass
+// (X2AccessTileReader.CardinalDelta); the larger component picks the facing edge, and an exact
+// diagonal counts as covered when either of the two edges has cover (the game calls the diagonal
+// ambiguous too, and a false alarm there is worse than a quiet miss). The game exposes no query that
+// takes a shooter POSITION and a cover point (DoesFlankCover is the AI geometry and disagreed with
+// the game's draw live, see FlankersAtTile), so this reads the flag bits directly.
+//
+// Open tile: all drops in range count as open. A tile on the drop point itself is open.
+private static function int DropAdjust(int Flags, TTile T, out array<TTile> DropTiles,
+	out array<int> DropTurns, out int StateOut, out int FacingOut)
+{
+	local int i, NDX, NDY, EDX, EDY, DX, DY, NorthAmt, EastAmt, AN, AE, Face, FaceNS, FaceEW;
+	local int Pen, Bonus, OpenCount, CoverCount, BestTurns, DirNS, DirEW;
+	local bool bNear;
+
+	StateOut = 0;
+	FacingOut = 0;
+	if (DropTiles.Length == 0)
+		return 0;
+	if (!class'X2AccessTileReader'.static.CardinalDelta(class'X2AccessTileReader'.const.DIR_NORTH, NDX, NDY)
+		|| !class'X2AccessTileReader'.static.CardinalDelta(class'X2AccessTileReader'.const.DIR_EAST, EDX, EDY))
+		return 0;
+
+	for (i = 0; i < DropTiles.Length; i++)
+	{
+		DX = DropTiles[i].X - T.X;
+		DY = DropTiles[i].Y - T.Y;
+		NorthAmt = DX * NDX + DY * NDY;
+		EastAmt = DX * EDX + DY * EDY;
+		AN = (NorthAmt < 0) ? -NorthAmt : NorthAmt;
+		AE = (EastAmt < 0) ? -EastAmt : EastAmt;
+		if (Max(AN, AE) > DROP_RANGE)
+			continue;
+
+		DirNS = (NorthAmt >= 0) ? class'X2AccessTileReader'.const.DIR_NORTH
+			: class'X2AccessTileReader'.const.DIR_SOUTH;
+		DirEW = (EastAmt >= 0) ? class'X2AccessTileReader'.const.DIR_EAST
+			: class'X2AccessTileReader'.const.DIR_WEST;
+		FaceNS = EdgeFacing(Flags, DirNS);
+		FaceEW = EdgeFacing(Flags, DirEW);
+		if (AN == 0 && AE == 0)
+			Face = 0;
+		else if (AN > AE)
+			Face = FaceNS;
+		else if (AE > AN)
+			Face = FaceEW;
+		else
+			Face = Max(FaceNS, FaceEW);
+
+		bNear = DropTurns[i] <= 1;
+		if (Face > 0)
+		{
+			CoverCount++;
+			Bonus = Max(Bonus, bNear ? DROP_COVER_NEAR : DROP_COVER_FAR);
+		}
+		else
+		{
+			OpenCount++;
+			Pen += bNear ? DROP_OPEN_NEAR : DROP_OPEN_FAR;
+		}
+
+		if (BestTurns == 0 || DropTurns[i] < BestTurns)
+		{
+			BestTurns = DropTurns[i];
+			FacingOut = Face;
+		}
+	}
+
+	if (OpenCount > 0)
+	{
+		StateOut = 2;
+		return -Min(Pen, DROP_PENALTY_MAX);
+	}
+	if (CoverCount > 0)
+	{
+		StateOut = 1;
+		return Bonus;
+	}
+	return 0;
+}
+
+// Cover on one edge of a cover point by the compass cardinal: 0 none, 1 half, 2 full.
+private static function int EdgeFacing(int Flags, int Dir)
+{
+	if ((Flags & (class'XComWorldData'.const.COVER_North << Dir)) == 0)
+		return 0;
+	if ((Flags & (class'XComWorldData'.const.COVER_NLow << Dir)) == 0)
+		return 2;
+	return 1;
 }
 
 // Keep Pool sorted best first and at most MaxLen long. bBySortKey orders by the stage-two key

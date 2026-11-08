@@ -420,7 +420,7 @@ path-API survey, the field maps, screen lifetime — is `docs/engine-notes.md`.*
     recommended places to stand, standing in for a sighted player's glance over the map. It is
     allowed because every word on an entry (cover, flank, shots, high ground, loot, dash) is a
     fact the game draws for that tile; only the ORDER is ours, and it is labelled as a
-    recommendation. It counts only enemies the squad can see now. Do not extend it to facts the
+    recommendation. It counts only enemies the squad can see now and drawn reinforcement drop markers. Do not extend it to facts the
     game draws nowhere.
 - **A recipe is the RULE; game-native narrate-only is the EXCEPTION, and the test is
   destruction.** Recipes buy focus tracking, a stable reading order, and stops on panels the game

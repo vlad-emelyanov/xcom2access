@@ -1562,17 +1562,43 @@ private function AddLoot(TTile Origin, out array<AccessMarker> Entries)
 // "1 action" would read as an invitation.
 private function AddReinforcements(TTile Origin, out array<AccessMarker> Entries)
 {
+	local array<int> DropIDs, DropTurns;
+	local array<TTile> DropTiles;
+	local AccessMarker M;
+	local int i;
+
+	// The drawn drops, through the one collector the Positions advisor also uses (NS-141), so the
+	// ring and the position scoring can never disagree about which drops exist.
+	CollectDrawnDrops(DropIDs, DropTiles, DropTurns);
+	for (i = 0; i < DropIDs.Length; i++)
+	{
+		M.Key = DropIDs[i];
+		M.Tile = DropTiles[i];
+		M.bIsDestination = false;
+		M.Label = ReinforcementsLabel();
+		M.Detail = TurnWords(DropTurns[i]);
+		InsertByDistance(Origin, M, Entries);
+	}
+}
+
+// Every pending reinforcement drop the game DRAWS: object id, marker tile and turns left, three
+// parallel arrays. The one source for the Reinforcements ring entries and for the Positions
+// advisor's drop threat (NS-141). Countdown 0 means the group has already landed (or was told to
+// spawn at once); the HUD counter hides itself on exactly this test. The flare test is the game's
+// own guard, below.
+static function CollectDrawnDrops(out array<int> IDs, out array<TTile> Tiles, out array<int> Turns)
+{
 	local XComGameStateHistory History;
 	local XComGameState_AIReinforcementSpawner Spawner;
-	local AccessMarker M;
 	local vector SpawnPos;
 
+	IDs.Length = 0;
+	Tiles.Length = 0;
+	Turns.Length = 0;
 	History = `XCOMHISTORY;
 
 	foreach History.IterateByClassType(class'XComGameState_AIReinforcementSpawner', Spawner)
 	{
-		// Countdown 0 means the group has already landed (or was told to spawn at once); the HUD
-		// counter hides itself on exactly this test.
 		if (Spawner.Countdown <= 0)
 			continue;
 		if (!HasSpawnFlare(Spawner.SpawnVisualizationType))
@@ -1580,13 +1606,9 @@ private function AddReinforcements(TTile Origin, out array<AccessMarker> Entries
 
 		// Via a local: GetTileCoordinatesFromPosition takes its vector as `out`.
 		SpawnPos = Spawner.SpawnInfo.SpawnLocation;
-
-		M.Key = Spawner.ObjectID;
-		M.Tile = `XWORLD.GetTileCoordinatesFromPosition(SpawnPos);
-		M.bIsDestination = false;
-		M.Label = ReinforcementsLabel();
-		M.Detail = TurnWords(Spawner.Countdown);
-		InsertByDistance(Origin, M, Entries);
+		IDs.AddItem(Spawner.ObjectID);
+		Tiles.AddItem(`XWORLD.GetTileCoordinatesFromPosition(SpawnPos));
+		Turns.AddItem(Spawner.Countdown);
 	}
 }
 
@@ -1595,7 +1617,7 @@ private function AddReinforcements(TTile Origin, out array<AccessMarker> Entries
 // no flare, no psi gate and no revealed area on the ground — nothing for a sighted player to see,
 // and so nothing for the ring to name. (The Lost swarm is the one that matters: it announces itself
 // with noise and a banner, not with a mark on the map.)
-private function bool HasSpawnFlare(name VisType)
+private static function bool HasSpawnFlare(name VisType)
 {
 	return VisType != ''
 		&& VisType != 'TheLostSwarm'

@@ -391,7 +391,9 @@ sits.
     FIRING-gear refusal below still stands for what it names (*where can I shoot THAT enemy
     from*, ranked by hit chance). This ring was asked for by the user and is a labelled aid: every WORD on an entry is something the game draws for a path
     destination (cover shield and its flanked colour, the target preview, the dash highlight, the
-    loot waypoint, the red detection overlay), from enemies the squad can see; only the RANKING
+    loot waypoint, the red detection overlay), from enemies the squad can see and from reinforcement
+    drop markers the game draws (NS-141: a drop is a point threat, cover facing it is scored and worded,
+    no enemy is named or counted); only the RANKING
     is ours. Unmeasured live: the weights, the stage-one cut, and the cost of the traces on a
     big map — shape-count the ring after the first run (an always-"not flanked" or
     always-"0 shots" distribution is the argument order of a query being wrong).
