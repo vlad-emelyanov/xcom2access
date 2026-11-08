@@ -40,8 +40,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
-| [NS-141](#ns-141-recommended-spots-ignore-a-pending-reinforcement-drop) | fixed-unverified | P1 | Recommended spots ignore a pending reinforcement drop |
-| [NS-142](#ns-142-recommended-spots-ignore-where-an-enemy-was-last-seen) | fixed-unverified | P1 | Recommended spots ignore where an enemy was last seen |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1123,55 +1121,8 @@ Viper Bind, Zombie sire links, Chosen and Codex holds draw no source half, so th
 Hear: Sectoid mind controls a soldier, then Tab through the Fire Weapon targets with another soldier: the Sectoid reads
 "... Mind Controller: James Thompson ..." and James reads "... Mind Controlled ..." after health. Same two on the scanner
 enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty word and the suppressor's squad entry
-"Suppression: <enemy>". Compiles clean 2026-11-07, unheard (no saved mission has the trigger).
-
-### NS-141 Recommended spots ignore a pending reinforcement drop
-`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`DropAdjust`), `X2AccessObjectScanner.CollectDrawnDrops`
-
-User 2026-11-08 (live mission, 00:49 to 00:52): the scanner said "Reinforcements Incoming, in 1 turn, 11 tiles
-east", then with nothing in view the Positions ring recommended "High Cover, 3 tiles north" and "High Cover, 1 tile
-north-west"; the drop landed and flanked the squad. The advisor scored only enemies the squad sees now. Built: a
-pending drop the game DRAWS (the same spawners and flare guard as the Reinforcements ring, now one shared
-collector, `CollectDrawnDrops`) is a POINT threat for every advisor mode (Positions, go-there objective spots,
-shooting spots), through the shared stage one and `PriceFull` paths. The marker is a drawn fact, so it stays inside
-the approved Positions exception; the spawn tiles are unknown, so nothing names or counts an enemy. For each tile,
-`DropAdjust` asks whether it has cover on the edge facing the drop (north and east components through the shared
-compass, larger component picks the edge, an exact diagonal counts as covered if either edge is). Drops further than
-24 tiles are ignored. Score: open to a drop due in 1 turn -25 (the visible-flanker figure), 2+ turns -10, the sum
-capped at -40; covered against every drop in range +8 (1 turn) or +4. Words: after the flank and shot clauses a spot
-with cover says "covered from reinforcements" or "open to reinforcements"; with no visible enemy and every drop
-covered, the cover word names the edge facing the most imminent drop. No drop, no change.
-
-To hear: a mission with a reinforcement flare (an ADVENT call-in or a Gatecrasher alert), nothing in view. Open
-Positions (`'` or LT + B) and the go-there spots on a marker: spots with cover say the new phrase, and spots open to
-the drop rank below covered ones, so the best spot has its cover toward the flare. After the drop lands the phrase
-disappears.
-
-Heard 2026-11-08 (Campaign 8 Mission 14 Turn 22, drop 23 tiles south-west, enemies in view): Positions and
-LT+X / LT+B entries say "covered from reinforcements" with no doubled phrase. Still unheard: an "open to
-reinforcements" spot and its lower rank, and the facing-edge cover word with no enemy in view. Check the facing
-side deliberately: the cursor once read "north side. east side." near a spot called covered from a south-west
-drop (probably a neighbouring tile).
-
-### NS-142 Recommended spots ignore where an enemy was last seen
-`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`PointAdjust`), `X2AccessLastSeen.GetStale`
-
-User 2026-11-08: the last known position of enemies we no longer see should feed the Positions recommendation;
-the enemy is at least in that direction, so tiles exposing us to it rank lower. Built: every live entry of the
-NS-133 memo (`GetStale`, which already leaves out enemies in view, so nobody counts twice; static class, same
-access the scanner uses) is a second kind of POINT threat next to the NS-141 drops, through one generalised
-`PointAdjust` (parallel arrays `PointTiles`, `PointTurns`, `PointKinds`; drop behaviour unchanged). The tile is a
-fact the game drew when the enemy was seen, inside the approved Positions exception. Same geometry and 24-tile
-range as drops. Score: open to a last-seen enemy -20 each (a real unit that can shoot next turn, a little under
-the 1-turn drop -25 because the tile is a memory), capped at -40; drops keep their -40 cap; the two together are
-capped at -50; covered against everything in range +6 (drops keep +8 or +4, the larger bonus applies). Words:
-after the flank and shot clauses a spot with cover says "covered from last seen enemies" or "open to last seen
-enemies", next to the drop phrase when both apply. With no visible enemy and every point covered, the cover word
-names the edge facing the most imminent point (a last-seen enemy ranks as 1 turn out).
-
-To hear: an enemy breaks sight (it walks behind cover), then open Positions (`'` or LT + B): spots whose cover
-does not face its last-seen tile rank lower and say "open to last seen enemies"; spots with cover toward it say
-"covered from last seen enemies". Kill it or see it again and the phrase disappears.
+"Suppression: <enemy>". Compiles clean 2026-11-07, unheard (no saved mission has the trigger). User decision
+2026-11-08: keep the held soldier's name in the line ("Mind Controller: James Thompson").
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
