@@ -1194,6 +1194,7 @@ the soldier (0 tiles to itself). Enemy targeting is untouched. Not compiled or h
 To hear: a specialist with a Medikit or Aid Protocol and two hurt allies in reach. Cycle the target ring (bumpers):
 every entry, the specialist's own included, says name, "N of M", health. A lone self-target ability (Overwatch,
 Reload) still says only "Press A again to use".
+
 ### NS-142 Recommended spots ignore where an enemy was last seen
 `fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`PointAdjust`), `X2AccessLastSeen.GetStale`
 
