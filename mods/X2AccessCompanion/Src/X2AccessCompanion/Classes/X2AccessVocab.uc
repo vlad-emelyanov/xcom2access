@@ -878,6 +878,8 @@ var localized string PosNotFlanked;
 var localized string PosOutOfSight;
 var localized string PosDropCovered;
 var localized string PosDropOpen;
+var localized string PosSeenCovered;
+var localized string PosSeenOpen;
 var localized string PosShots_One;
 var localized string PosShots_Few;
 var localized string PosShots_Many;
