@@ -42,7 +42,6 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
 | [NS-141](#ns-141-recommended-spots-ignore-a-pending-reinforcement-drop) | fixed-unverified | P1 | Recommended spots ignore a pending reinforcement drop |
-| [NS-143](#ns-143-medikit-and-aid-protocol-skip-the-acting-soldiers-own-entry) | fixed-unverified | P2 | Medikit and Aid Protocol skip the acting soldier's own entry |
 | [NS-142](#ns-142-recommended-spots-ignore-where-an-enemy-was-last-seen) | fixed-unverified | P1 | Recommended spots ignore where an enemy was last seen |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
@@ -1179,21 +1178,11 @@ Positions (`'` or LT + B) and the go-there spots on a marker: spots with cover s
 the drop rank below covered ones, so the best spot has its cover toward the flare. After the drop lands the phrase
 disappears.
 
-### NS-143 Medikit and Aid Protocol skip the acting soldier's own entry
-`fixed-unverified` · `P2` · `X2AccessTacticalReader.uc` (`DescribeTarget`)
-
-User 2026-11-08: cycling the allies a Medikit or Aid Protocol can reach reads name and health for every unit except the
-specialist doing it, which only says "Press A again to use". Log evidence: the ability line reads "Aid Protocol, 5 of
-9" and "Gremlin Heal, x1, 6 of 9" (04:44:31), and the self branch of `DescribeTarget` returns `PressAAgain`
-("Press A again to use", seen at 04:44:46.926 for Reload). That branch (the NS self-target guard added for Overwatch,
-Reload, Hunker Down) tested only `TargetRef == OwnerStateObject`, so a heal ring that lists the soldier among several
-allies hit it too. Fixed: the guard now applies only when every entry of `Action.AvailableTargets` is the owner; in a
-mixed ring the soldier reads like any ally (name, position, health, armor, cover). The range clause is skipped for
-the soldier (0 tiles to itself). Enemy targeting is untouched. Not compiled or heard.
-
-To hear: a specialist with a Medikit or Aid Protocol and two hurt allies in reach. Cycle the target ring (bumpers):
-every entry, the specialist's own included, says name, "N of M", health. A lone self-target ability (Overwatch,
-Reload) still says only "Press A again to use".
+Heard 2026-11-08 (Campaign 8 Mission 14 Turn 22, drop 23 tiles south-west, enemies in view): Positions and
+LT+X / LT+B entries say "covered from reinforcements" with no doubled phrase. Still unheard: an "open to
+reinforcements" spot and its lower rank, and the facing-edge cover word with no enemy in view. Check the facing
+side deliberately: the cursor once read "north side. east side." near a spot called covered from a south-west
+drop (probably a neighbouring tile).
 
 ### NS-142 Recommended spots ignore where an enemy was last seen
 `fixed-unverified` · `P1` · `X2AccessPositionAdvisor.uc` (`PointAdjust`), `X2AccessLastSeen.GetStale`
