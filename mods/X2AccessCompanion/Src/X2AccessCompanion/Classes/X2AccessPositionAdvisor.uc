@@ -50,6 +50,11 @@
 //
 // OBJECTIVE MODE (BuildObjectiveSpots, the go-there verb on a marker). The progress term applies
 // with enemies in view as well, so the spots are the ones that gain ground toward that marker.
+// The ranked spots weigh cover and threats against progress, and with an enemy in view a dash
+// costs 25, so all five could sit within one move and barely closer (live 2026-11-09: a Ranger
+// 38 tiles from an Andromedon heard the refusal on LT+B and "4 tiles south" on LT+X). So the list
+// also leads with the FURTHEST spot in one move and the furthest with a dash: the most tiles
+// taken off the straight distance, a cover level worth one tile (FURTHEST_COVER).
 //
 // GC rule: static functions only; nothing here holds an object across calls.
 
@@ -80,6 +85,7 @@ const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
 const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-shot query
+const FURTHEST_COVER = 1;  // objective mode: tiles of progress one cover level is worth
 
 // Reinforcement drop weights. A drop due in one turn (Countdown 1) lands before the soldier acts
 // again, so an open tile costs about what one visible flanker costs (25, see PriceFull). Further
@@ -164,13 +170,14 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns, DropIDs, PointTurns, PointKinds, StaleIDs;
 	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
-	local array<PosCandidate> Pool, Ranked;
-	local PosCandidate C;
+	local array<PosCandidate> Pool, Ranked, Furthest;
+	local PosCandidate C, BestOne, BestDash;
 	local TTile T, Origin, CacheOrigin, LootTile, TargetTile;
 	local float MaxCost, Radius;
-	local string TargetName;
+	local string TargetName, FurthestLabel;
 	local int i, j, Total, Considered, Priced, PoolMax, Dropped, SightTiles, Probed;
-	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped;
+	local int StartDist, Key, BestOneKey, BestDashKey;
+	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped, bDashKeepsShot;
 
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
@@ -277,11 +284,19 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		PointKinds.AddItem(POINT_SEEN);
 	}
 
+	// Asked once here, not per tile: whether a dash leaves a point to shoot with.
+	bDashKeepsShot = CanShootAfterMove(UnitState, true, false);
+
+	// The furthest spots (objective mode): no spot at all until one gains ground.
+	StartDist = TileDistance(Origin, ObjectiveTile);
+	BestOneKey = 0;
+	BestDashKey = 0;
+
 	// Stage one. The soldier's own tile is always a candidate: staying put can be the best answer,
 	// and a list that never said so would push every soldier off good cover.
 	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, bForceObjective,
-		ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
-		LootTurns, PointTiles, PointTurns, PointKinds, C))
+		bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
+		LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 	{
 		Priced++;
 		InsertBounded(Pool, C, PoolMax);
@@ -299,11 +314,26 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		}
 		Considered++;
 		if (PriceCheap(UnitState, Unit, T, Origin, false, bHaveObjective, bForceObjective,
-			ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles, LootPos,
-			LootTurns, PointTiles, PointTurns, PointKinds, C))
+			bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
+			LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 		{
 			Priced++;
 			InsertBounded(Pool, C, PoolMax);
+			if (bForceObjective && StartDist - TileDistance(T, ObjectiveTile) > 0)
+			{
+				Key = (StartDist - TileDistance(T, ObjectiveTile)) * 10
+					+ C.Edge * FURTHEST_COVER * 10;
+				if (C.bDash && Key > BestDashKey)
+				{
+					BestDash = C;
+					BestDashKey = Key;
+				}
+				else if (!C.bDash && Key > BestOneKey)
+				{
+					BestOne = C;
+					BestOneKey = Key;
+				}
+			}
 		}
 	}
 	bEvicted = Priced > PoolMax;
@@ -318,8 +348,8 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		}
 	}
 	if (!bOwnInPool && PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective,
-		bForceObjective, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
-		LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
+		bForceObjective, bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos,
+		SquadTiles, LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 		Pool.AddItem(C);
 
 	// Stage two, then best first. In target mode the has-a-shot test comes first and is a hard
@@ -354,9 +384,28 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		InsertBounded(Ranked, C, Pool.Length + 1, true);
 	}
 
+	// The furthest spots lead, priced in full for their words; a dash spot scoring no better than the
+	// one-move spot is no reason to dash and is left out.
+	if (BestOneKey > 0)
+		Furthest.AddItem(BestOne);
+	if (BestDashKey > BestOneKey)
+		Furthest.AddItem(BestDash);
+	for (i = 0; i < Furthest.Length; i++)
+	{
+		C = Furthest[i];
+		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
+			EnemySquadsight, PointTiles, PointTurns, PointKinds, TargetName);
+		OutTiles.AddItem(C.Tile);
+		FurthestLabel = class'X2AccessVocab'.default.PosFurthest;
+		class'X2AccessHelper'.static.AppendComma(FurthestLabel, C.Label);
+		OutLabels.AddItem(FurthestLabel);
+		OutDetails.AddItem(C.Detail);
+		OutFlanked.AddItem(C.bFlanked ? 1 : 0);
+	}
+
 	// Greedy pick with a spacing rule, so five entries are five places and not one cover line
 	// read five times.
-	for (i = 0; i < Ranked.Length && OutTiles.Length < TOP_N; i++)
+	for (i = 0; i < Ranked.Length && OutTiles.Length < TOP_N + Furthest.Length; i++)
 	{
 		bFar = true;
 		for (j = 0; j < OutTiles.Length; j++)
@@ -397,18 +446,23 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 }
 
 // Will the soldier have an action that can fire the weapon once there? Staying put spends nothing, a
-// one-move spot spends one action and a dash spends them all (NS-140: a soldier with one action was
-// offered shooting spots and arrived with none). The shot's own cost decides what counts as enough:
-// the soldier's standard shot ability is read for a free cost (nothing needed) or its point cost, and
-// the points counted are the types a move or a shot may spend (X2AbilityCost_ActionPoints defaults).
-// No shot ability found reads as the usual one point.
+// one-move spot spends one point and a dash two (NS-140: a soldier with one action was offered
+// shooting spots and arrived with none). A move spends its points most specific type first
+// (X2AbilityCost_ActionPoints.ApplyCost walks AllowedTypes from the end, and the move ability adds
+// the 'move' type last), so 'move' points (Implacable and the like) go before any that could shoot.
+// Run and Gun's extra point is one a shot may spend, so a dash with it still leaves the shot (live
+// 2026-11-09: a Ranger with three points after Run and Gun was offered no dash spot with a shot).
+// The shot's own cost decides what counts as enough: the soldier's standard shot ability is read for
+// a free cost (nothing needed) or its point cost, and the points counted are the types a move or a
+// shot may spend (X2AbilityCost_ActionPoints defaults). No shot ability found reads as the usual one
+// point.
 static function bool CanShootAfterMove(XComGameState_Unit UnitState, bool bDash, bool bOwn)
 {
 	local XComGameStateHistory History;
 	local XComGameState_Ability Ability;
 	local X2AbilityTemplate Tmpl;
 	local X2AbilityCost_ActionPoints APCost;
-	local int i, j, Need, ThisNeed, Have;
+	local int i, j, Need, ThisNeed, Have, Spent;
 	local bool bFound;
 
 	if (UnitState == none)
@@ -442,7 +496,11 @@ static function bool CanShootAfterMove(XComGameState_Unit UnitState, bool bDash,
 	Have = UnitState.NumActionPoints('standard') + UnitState.NumActionPoints('runandgun')
 		+ UnitState.NumActionPoints('skirmisherinterrupt');
 	if (!bOwn)
-		Have = bDash ? 0 : Have - 1;
+	{
+		Spent = bDash ? 2 : 1;
+		Spent -= UnitState.NumActionPoints(class'X2CharacterTemplateManager'.default.MoveActionPoint);
+		Have -= Max(Spent, 0);
+	}
 	return Have >= Need;
 }
 
@@ -488,7 +546,8 @@ private static function bool HasShotFrom(XComGameState_Unit UnitState, TTile T, 
 // False when the tile is not a place to stand this turn. Otherwise C holds the tile, its cover
 // point summary and its Base score, and C.Score is Base plus a trace-free cover proxy.
 private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Unit, TTile T,
-	TTile Origin, bool bOwn, bool bHaveObjective, bool bForceObjective, TTile ObjectiveTile,
+	TTile Origin, bool bOwn, bool bHaveObjective, bool bForceObjective, bool bDashKeepsShot,
+	TTile ObjectiveTile,
 	bool bTarget, TTile TargetTile, int SightTiles, out array<vector> EnemyPos,
 	out array<TTile> SquadTiles, out array<vector> LootPos, out array<int> LootTurns,
 	out array<TTile> PointTiles, out array<int> PointTurns, out array<int> PointKinds,
@@ -547,9 +606,10 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	C.CoverFlags = C.bHasCover ? CP.Flags : 0;
 	bEnemies = EnemyPos.Length > 0;
 
-	// One move over a dash: a dash spends the turn, so with an enemy in view it also spends the shot.
+	// One move over a dash: a dash spends the turn, so with an enemy in view it also spends the shot,
+	// unless a point that can shoot is left after it (Run and Gun).
 	if (C.bDash)
-		C.Base -= bEnemies ? 25 : 15;
+		C.Base -= (bEnemies && !bDashKeepsShot) ? 25 : 15;
 
 	// Spread, the AI's term in reverse: far from everyone is alone, on top of someone is one grenade.
 	Nearest = MaxInt;

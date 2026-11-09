@@ -353,7 +353,8 @@ function GoThere(int Delta, int MoveSet)
 	local XComGameState_BattleData BattleData;
 	local string SelName;
 	local int Idx, HistoryIndex, MissionID, Count, Cat, Key, i, Cur, OptIdx;
-	local bool bFresh, bDashFallback, bRefusal;
+	local string RefusalText;
+	local bool bFresh, bDashFallback;
 
 	NativeResult = "";
 	bGoReady = false;
@@ -448,24 +449,26 @@ function GoThere(int Delta, int MoveSet)
 	}
 	// An empty dash set with a one-move set behind it (a crate every spot of which is within one move):
 	// a bare "No dash spot" read as unreachable. Speak the one-move set's spot, as LT+X would, behind
-	// words that say why. An enemy's no-shot-spot refusal stays the more precise answer.
+	// words that say why. An enemy's no-shot-spot refusal leads those words: the refusal alone left a
+	// soldier far from the enemy with nowhere to go on LT+B (live 2026-11-09) while LT+X had spots.
 	if (Count == 0 && MoveSet == 2)
 	{
-		bRefusal = false;
+		RefusalText = "";
 		for (i = 0; i < GoOptions.Length; i++)
 		{
 			if (GoOptions[i].MoveSet == -2)
-				bRefusal = true;
+			{
+				RefusalText = GoOptions[i].Label;
+				AppendComma(RefusalText, GoOptions[i].Detail);
+			}
 			else if (InMoveSet(GoOptions[i], 1))
 				Count++;
 		}
-		if (Count > 0 && !bRefusal)
+		if (Count > 0)
 		{
 			MoveSet = 1;
 			bDashFallback = true;
 		}
-		else
-			Count = 0;
 	}
 	if (Count == 0)
 	{
@@ -522,6 +525,8 @@ function GoThere(int Delta, int MoveSet)
 	NativeResult = FormatMarker(GoOptions[OptIdx], Origin, Cur + 1, Count, CAT_POSITIONS);
 	if (bDashFallback)
 		NativeResult = class'X2AccessVocab'.default.NoDashSpotOneMove $ "." @ NativeResult;
+	if (bDashFallback && RefusalText != "")
+		NativeResult = RefusalText $ "." @ NativeResult;
 	if (bGoNoShotAfterMove)
 		NativeResult = class'X2AccessVocab'.default.NoShotAfterMove $ "." @ NativeResult;
 	// A flanked spot's tone replaces its word; every other spot cancels a tone still queued.
