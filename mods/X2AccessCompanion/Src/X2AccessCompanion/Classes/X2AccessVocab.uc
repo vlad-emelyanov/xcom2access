@@ -884,7 +884,6 @@ var localized string PositionOf;
 // The Positions ring (X2AccessPositionAdvisor): the clauses an entry adds after its cover word.
 var localized string PosNotFlanked;
 var localized string PosOutOfSight;
-var localized string PosFurthest;
 var localized string PosDropCovered;
 var localized string PosDropOpen;
 var localized string PosSeenCovered;

@@ -50,11 +50,9 @@
 //
 // OBJECTIVE MODE (BuildObjectiveSpots, the go-there verb on a marker). The progress term applies
 // with enemies in view as well, so the spots are the ones that gain ground toward that marker.
-// The ranked spots weigh cover and threats against progress, and with an enemy in view a dash
-// costs 25, so all five could sit within one move and barely closer (live 2026-11-09: a Ranger
-// 38 tiles from an Andromedon heard the refusal on LT+B and "4 tiles south" on LT+X). So the list
-// also leads with the FURTHEST spot in one move and the furthest with a dash: the most tiles
-// taken off the straight distance, a cover level worth one tile (FURTHEST_COVER).
+// The go-there verbs step a one-move set and a dash set apart, so in target and objective mode a
+// dash costs nothing in the rank and each set gets its own TOP_N (live 2026-11-09: one cut over
+// both, with a dash ranked 25 under, left a Ranger 38 tiles from an Andromedon nothing on LT+B).
 //
 // GC rule: static functions only; nothing here holds an object across calls.
 
@@ -85,7 +83,6 @@ const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
 const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-shot query
-const FURTHEST_COVER = 1;  // objective mode: tiles of progress one cover level is worth
 
 // Reinforcement drop weights. A drop due in one turn (Countdown 1) lands before the soldier acts
 // again, so an open tile costs about what one visible flanker costs (25, see PriceFull). Further
@@ -170,14 +167,14 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	local array<int> EnemyIDs, EnemyCanCover, EnemySquadsight, LootTurns, DropIDs, PointTurns, PointKinds, StaleIDs;
 	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
-	local array<PosCandidate> Pool, Ranked, Furthest;
-	local PosCandidate C, BestOne, BestDash;
+	local array<PosCandidate> Pool, Ranked;
+	local PosCandidate C;
 	local TTile T, Origin, CacheOrigin, LootTile, TargetTile;
 	local float MaxCost, Radius;
-	local string TargetName, FurthestLabel;
+	local string TargetName;
 	local int i, j, Total, Considered, Priced, PoolMax, Dropped, SightTiles, Probed;
-	local int StartDist, Key, BestOneKey, BestDashKey;
-	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped, bDashKeepsShot;
+	local int OneCount, DashCount;
+	local bool bTruncated, bOwnInPool, bFar, bTargetSeen, bEvicted, bStopped, bDashKeepsShot, bPerSet;
 
 	OutTiles.Length = 0;
 	OutLabels.Length = 0;
@@ -287,11 +284,6 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	// Asked once here, not per tile: whether a dash leaves a point to shoot with.
 	bDashKeepsShot = CanShootAfterMove(UnitState, true, false);
 
-	// The furthest spots (objective mode): no spot at all until one gains ground.
-	StartDist = TileDistance(Origin, ObjectiveTile);
-	BestOneKey = 0;
-	BestDashKey = 0;
-
 	// Stage one. The soldier's own tile is always a candidate: staying put can be the best answer,
 	// and a list that never said so would push every soldier off good cover.
 	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, bForceObjective,
@@ -319,21 +311,6 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		{
 			Priced++;
 			InsertBounded(Pool, C, PoolMax);
-			if (bForceObjective && StartDist - TileDistance(T, ObjectiveTile) > 0)
-			{
-				Key = (StartDist - TileDistance(T, ObjectiveTile)) * 10
-					+ C.Edge * FURTHEST_COVER * 10;
-				if (C.bDash && Key > BestDashKey)
-				{
-					BestDash = C;
-					BestDashKey = Key;
-				}
-				else if (!C.bDash && Key > BestOneKey)
-				{
-					BestOne = C;
-					BestOneKey = Key;
-				}
-			}
 		}
 	}
 	bEvicted = Priced > PoolMax;
@@ -361,6 +338,10 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		{
 			// Best first by the stage-one score, and enough is enough: stop probing once SCORE_MAX
 			// tiles have the shot, so one key press never pays for the whole probe pool.
+			// A tile with the line but no action left to fire once there (a dash, a move with one
+			// action) stays: dashing to cover the enemy can be shot from next turn is the player's
+			// call (user 2026-11-09), so its words say there is no shot this turn and the rank gives
+			// it no shot credit, instead of the list leaving it out.
 			if (Ranked.Length >= SCORE_MAX)
 			{
 				bStopped = true;
@@ -372,41 +353,29 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 				Dropped++;
 				continue;
 			}
-			// A spot is a shooting spot only when an action is left to fire after getting there.
-			if (!CanShootAfterMove(UnitState, C.bDash, C.bOwnTile))
-			{
-				Dropped++;
-				continue;
-			}
 		}
 		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
 			EnemySquadsight, PointTiles, PointTurns, PointKinds, TargetName);
 		InsertBounded(Ranked, C, Pool.Length + 1, true);
 	}
 
-	// The furthest spots lead, priced in full for their words; a dash spot scoring no better than the
-	// one-move spot is no reason to dash and is left out.
-	if (BestOneKey > 0)
-		Furthest.AddItem(BestOne);
-	if (BestDashKey > BestOneKey)
-		Furthest.AddItem(BestDash);
-	for (i = 0; i < Furthest.Length; i++)
-	{
-		C = Furthest[i];
-		PriceFull(UnitState, C, EnemyIDs, EnemyTiles, EnemyPos, EnemyCanCover, EnemySightSq,
-			EnemySquadsight, PointTiles, PointTurns, PointKinds, TargetName);
-		OutTiles.AddItem(C.Tile);
-		FurthestLabel = class'X2AccessVocab'.default.PosFurthest;
-		class'X2AccessHelper'.static.AppendComma(FurthestLabel, C.Label);
-		OutLabels.AddItem(FurthestLabel);
-		OutDetails.AddItem(C.Detail);
-		OutFlanked.AddItem(C.bFlanked ? 1 : 0);
-	}
-
 	// Greedy pick with a spacing rule, so five entries are five places and not one cover line
-	// read five times.
-	for (i = 0; i < Ranked.Length && OutTiles.Length < TOP_N + Furthest.Length; i++)
+	// read five times. The go-there verbs (target and objective mode) step a one-move set and a
+	// dash set apart, so each set gets its own TOP_N: one cut over both let the one-move spots,
+	// which a dash is ranked under, fill all five and leave LT+B nothing (live 2026-11-09). The
+	// Positions ring keeps its single five.
+	bPerSet = TargetID != 0 || bForceObjective;
+	for (i = 0; i < Ranked.Length; i++)
 	{
+		if (bPerSet)
+		{
+			if (OneCount >= TOP_N && DashCount >= TOP_N)
+				break;
+			if ((Ranked[i].bDash ? DashCount : OneCount) >= TOP_N)
+				continue;
+		}
+		else if (OutTiles.Length >= TOP_N)
+			break;
 		bFar = true;
 		for (j = 0; j < OutTiles.Length; j++)
 		{
@@ -422,6 +391,10 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		OutLabels.AddItem(Ranked[i].Label);
 		OutDetails.AddItem(Ranked[i].Detail);
 		OutFlanked.AddItem(Ranked[i].bFlanked ? 1 : 0);
+		if (Ranked[i].bDash)
+			DashCount++;
+		else
+			OneCount++;
 	}
 
 	`log("X2Access: positions reach" @ string(Total) @ "priced" @ string(Considered)
@@ -607,8 +580,10 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 	bEnemies = EnemyPos.Length > 0;
 
 	// One move over a dash: a dash spends the turn, so with an enemy in view it also spends the shot,
-	// unless a point that can shoot is left after it (Run and Gun).
-	if (C.bDash)
+	// unless a point that can shoot is left after it (Run and Gun). Positions ring only: the go-there
+	// verbs (target and objective mode) keep a one-move set and a dash set apart and never weigh one
+	// against the other, and there the penalty only pushed dash tiles out of the bounded pools.
+	if (C.bDash && !bTarget && !bForceObjective)
 		C.Base -= (bEnemies && !bDashKeepsShot) ? 25 : 15;
 
 	// Spread, the AI's term in reverse: far from everyone is alone, on top of someone is one grenade.
@@ -717,9 +692,9 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 	TilePos = C.Pos;
 	Worst = CT_Standing;
 
-	// Will the soldier still have an action to shoot with after getting there? Staying put needs
-	// one action, a single move two, and a dash spends them all. The words still say what the game
-	// previews from the tile; only the RANK stops crediting shots that cannot be taken this turn.
+	// Will the soldier still have an action to shoot with after getting there (CanShootAfterMove)?
+	// The words still say what the game previews from the tile; the RANK stops crediting shots that
+	// cannot be taken this turn, and in target mode the label says there is no shot this turn.
 	bCanShoot = CanShootAfterMove(UnitState, C.bDash, C.bOwnTile);
 
 	for (j = 0; j < EnemyIDs.Length && VisibilityMgr != none; j++)
@@ -797,8 +772,14 @@ private static function PriceFull(XComGameState_Unit UnitState, out PosCandidate
 		Label = class'X2AccessTacticalReader'.static.CoverWords(ECoverType(C.Edge));
 
 	// Target mode names the enemy the spot is FOR in front of its cover word: "Shot on Trooper,
-	// Full cover".
-	if (TargetName != "")
+	// Full cover". A spot with no action left to fire says that instead of promising the shot.
+	if (TargetName != "" && !bCanShoot)
+	{
+		Detail = class'X2AccessVocab'.default.NoShotAfterMove;
+		class'X2AccessHelper'.static.AppendComma(Detail, Label);
+		Label = Detail;
+	}
+	else if (TargetName != "")
 	{
 		Detail = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.PosShotOn,
 			TargetName);

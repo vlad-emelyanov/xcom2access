@@ -1942,19 +1942,18 @@ LT + B are unmapped in free aim as before).
   it are the ground toward the enemy (`BuildObjectiveSpots`) when the tile beside the enemy is out of
   reach this turn. An empty dash set with that refusal and one-move spots behind it speaks the refusal,
   "No dash spot, in one move" and the first one-move spot, never the refusal alone (live 2026-11-09: a
-  Ranger 38 tiles from an Andromedon heard only the refusal on LT+B). The Lost are enemies and get the same spots. ⛔ **A move spends an action**: a soldier
-  with one action cannot fire after moving, so the list drops every moving spot (a dash spends two points, so
-  it keeps the shot only with a third that can fire, Run and Gun's; 'move' points are spent first) and
-  the line says "No action left to shoot after moving" ahead of each step, then offers the tile beside the
-  enemy and the ground toward it, plus the soldier's own tile when it already has the shot (NS-140).
+  Ranger 38 tiles from an Andromedon heard only the refusal on LT+B). The Lost are enemies and get the same spots. ⛔ **A spot with no shot this turn is
+  kept and says so**: a move spends one point and a dash two ('move' points first; Run and Gun's extra point
+  can fire), and a spot with the line on the enemy but no action left to fire once there is labelled "No
+  action left to shoot after moving, <cover>" with "N in sight" for its shots, ranked without shot credit.
+  Dashing to cover the enemy can be shot from next turn is the player's call (user 2026-11-09); the list
+  used to drop those spots, and with one action left it offered only the way toward the enemy (NS-140).
 - **Marker or object** (markers and objects rings): option 1 is the destination, then
   `BuildObjectiveSpots`: the Positions score with the progress term forced on even with enemies in
-  view. ⛔ **Those spots lead with the furthest ones** ("Furthest, <cover>..."): the reachable tile that
-  takes the most tiles off the straight distance in one move, then with a dash when a dash gets further,
-  one cover level counting as one tile (`FURTHEST_COVER`). The ranked five weigh cover and threats, and
-  with an enemy in view a dash costs 25, so on their own all five sat within one move and barely closer
-  (live 2026-11-09, "4 tiles south" toward an enemy 38 tiles west), and LT+B toward a far target had
-  nothing. ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact
+  view. ⛔ **Each move set gets its own five, and a dash costs nothing in their rank**
+  (target and objective mode only; the Positions ring keeps one five and its dash penalty). One cut over both,
+  with a dash ranked 25 under, filled all five with one-move spots and left LT+B toward a far target with
+  nothing (live 2026-11-09, a Ranger 38 tiles from an Andromedon). ⛔ **The destination of an INTERACTIVE object is a tile the game lets the soldier interact
   from, never merely the nearest standable one** (`NearestInteractSpot`): a crate offers its action
   from one side only, and a tile beside it by distance lacked MARK SUPPLIES (Supply Raid, Operation
   Potent Widow, 2026-11-05). The test is the game's own `X2Condition_UnitInteractions.

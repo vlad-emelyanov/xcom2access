@@ -42,7 +42,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
 | [NS-145](#ns-145-evac-go-there-lands-outside-the-zone-and-no-evac-spot-finder) | fixed-unverified | P1 | Evac go-there lands outside the zone, and no evac spot finder |
 | [NS-146](#ns-146-go-there-toward-a-far-enemy-offers-no-dash-and-barely-closes-in) | fixed-unverified | P1 | Go-there toward a far enemy offers no dash and barely closes in |
-| [NS-147](#ns-147-run-and-gun-dash-spots-are-never-shooting-spots) | fixed-unverified | P1 | Run and Gun dash spots are never shooting spots |
+| [NS-147](#ns-147-dash-spots-toward-an-enemy-are-dropped-when-they-leave-no-shot) | fixed-unverified | P1 | Dash spots toward an enemy are dropped when they leave no shot |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1144,31 +1144,33 @@ again steps to a different spot, Shift goes back, and A places it; on a grenade 
 only; the log's `evac spots N` line and no visible hitch on the press.
 
 ### NS-146 Go-there toward a far enemy offers no dash and barely closes in
-`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.BuildCore` (objective mode), `X2AccessObjectScanner.GoThere`
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.BuildCore` / `PriceCheap`, `X2AccessObjectScanner.GoThere`
 
 User 2026-11-09 (Sabotage Alien Facility, Klein with 2 actions, Andromedon 38 tiles west, no shot this turn):
 LT+B said only "No spot with a shot on Andromedon this turn"; LT+X offered "High Cover, out of sight of visible
-enemies, 4 tiles south". The objective spots were all one-move tiles ranked by cover (a dash costs 25 with an
-enemy in view), and the dash set's refusal blocked the one-move fallback. Built: objective spots lead with
-"Furthest" in one move and with a dash; an empty dash set behind the refusal falls back to the one-move set.
+enemies, 4 tiles south". One top-five cut over both move sets, with a dash ranked 25 under, filled all five with
+one-move spots, and the dash set's refusal blocked the one-move fallback. Built: in target and objective mode
+each set gets its own five and a dash costs nothing in their rank; an empty dash set behind the refusal falls
+back to the one-move set. Checked live (Turn 18 autosave, Klein, a ladder 15 tiles west): LT+B gave "High
+Cover, out of sight of visible enemies, Dash, 13 tiles west" among four dash spots.
 
-Checked live 2026-11-09 (Turn 17 autosave, Klein, a ladder 15 tiles west): LT+X led with "Furthest, No cover, 8
-tiles west, 1 of 4"; the log said `spoken 7`. The furthest dash spot was not heard there: it sat within 2 tiles of
-the out-of-range ladder entry and the near-destination rule dropped it, so LT+B read the ladder and then "High Cover,
-Dash, 13 tiles west". Hear: a far enemy with no shot, LT+B gives "Furthest, ..., Dash" or the refusal followed by a
-one-move spot, never the refusal alone.
+Hear: the far-enemy case itself, LT+B walks well toward the enemy in cover.
 
-### NS-147 Run and Gun dash spots are never shooting spots
-`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.CanShootAfterMove` / `PriceCheap`
+### NS-147 Dash spots toward an enemy are dropped when they leave no shot
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.BuildCore` / `PriceFull` / `CanShootAfterMove`, `X2AccessObjectScanner.BuildGoOptions`
 
-User 2026-11-09 (Captain Lucy Quinn, Run and Gun used, 3 actions, Andromedon 19 tiles west): LT+B said "No dash
-spot, in one move" and offered only the two open one-move shots. `CanShootAfterMove` took a dash as spending every
-point. Built: a move spends one point and a dash two, 'move' points first, so Run and Gun's third point keeps the
-shot; the dash's ranking penalty drops to the no-enemy 15 when the dash keeps the shot.
+User 2026-11-09 (Captain Lucy Quinn, Run and Gun used, 3 actions): LT+B offered only open one-move shots; the
+list dropped every spot with no action left to fire. User decision the same day: keep such spots (a hurt
+soldier may rather dash to cover and shoot next turn) and say there is no shot. Built: target mode keeps every
+tile with the line on the enemy; one with no action left to fire reads "No action left to shoot after moving,
+<cover>, ..., N in sight" and gets no shot credit in the rank. A move spends one point and a dash two, 'move'
+points first, so Run and Gun dash spots keep "Shot on <enemy>". The one-action branch (NS-140) is gone: those
+moves come with the same words.
 
-Checked live 2026-11-09 against a dropped test trooper (Quinn): before Run and Gun LT+B said "No dash spot, in one
-move" and the one-move shots; after it LT+B offered "Shot on Advent Trooper, High Cover, ..., Dash, 5 tiles south".
-Hear in real play: A on such a spot moves there and Fire Weapon is still available on arrival.
+Checked live 2026-11-09 against a dropped test trooper (Quinn, 2 actions): LT+B gave five "No action left to
+shoot after moving, High Cover, ..., 1 in sight, Dash" spots and LT+X the one-move "Shot on Advent Trooper"
+spots; after Run and Gun the dash spots read "Shot on Advent Trooper, ..., Dash". Hear in real play: a soldier
+with one action, and Fire Weapon still available after a Run and Gun dash.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
