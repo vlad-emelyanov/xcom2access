@@ -501,6 +501,14 @@ var localized string EvacZone;
 var localized string EvacZoneNoClearance;
 var localized string EvacSize;
 var localized string EvacInside;
+var localized string EvacNoFreeTile;
+var localized string EvacSpotOf;
+var localized string NoEvacSpot;
+var localized string EvacSpotOnlyEvac;
+var localized string AvengerRamp;
+var localized string RampOnCount;
+var localized string RampNoFreeTile;
+var localized string RampNotOn;
 
 var localized string DetectionZone;
 var localized string TowerDetection;

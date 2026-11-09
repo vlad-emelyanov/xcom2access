@@ -89,6 +89,14 @@ void FloorCall(int32_t delta)
     Call("FreeAimFloor", &params);
 }
 
+void EvacSpotCall(int32_t delta)
+{
+    struct {
+        int32_t delta;
+    } params{delta};
+    Call("FreeAimEvacSpot", &params);
+}
+
 // Once per press, no auto-repeat — the same discipline as the tile cursor, and for the same
 // reason: a held key would out-run the reader and blur which tile is actually aimed at.
 std::function<void(const InputArbiter::KeyEvent&)> OnPress(std::function<void()> fn)
@@ -133,6 +141,15 @@ void Init()
         "free aim: floor down"});
     RegisterClaim({VK_OEM_PERIOD, ModCtrl, active, OnPress([] { FloorCall(1); }),
         "free aim: floor up"});
+
+    // ] / Shift+]: while Call Skyranger is aimed, the aim jumps to the nearest tile the game accepts
+    // the zone on, then the next one out (or back). World mode's ] (the one-move go-there set,
+    // object_scanner.cpp) is gated worldOnly, and the game binds the key nowhere, so the Shift
+    // chord has no bare binding to double-fire. Pad: LT + X / LT + B in the FreeAim layer.
+    RegisterClaim({VK_OEM_6, ModNone, active, OnPress([] { EvacSpotCall(1); }),
+        "free aim: next evac spot"});
+    RegisterClaim({VK_OEM_6, ModShift, active, OnPress([] { EvacSpotCall(-1); }),
+        "free aim: previous evac spot"});
 
     // Enter on a PAD (A in this layer arrives as Enter, gamepad.cpp): the game's confirm refuses a
     // blocked point with a negative sound and nothing else, so the companion runs the same OnAccept

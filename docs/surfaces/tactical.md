@@ -489,9 +489,22 @@ sits.
   `Terror` mission, where `X2UnitRadiusManager` draws the same circle dynamically
   without writing that radius. The tile reader and civilian ring distinguish that
   person from an ordinary civilian.
-- ⛔ **`ground.evac` speaks the origin CLAMPED into the zone bounds**, not
-  `CenterLocation` — a rectangle's centre gives the wrong distance, the wrong bearing
-  and a plant you may not be able to stand on.
+- ⛔ **The evac entry's tile, and its go-there option, is a tile the soldier counts as INSIDE on**
+  (`X2AccessHelper.EvacStandTile`: the `GetEvacMinMax` box, free and standable, and
+  `ValidateEvacTile` — `IsUnitInEvacZone`'s own tests), nearest first, reachable first. Never
+  `CenterLocation` (wrong distance and bearing) and never the generic nearest-standable search:
+  live 2026-11-08 the clamped tile was taken by a soldier, the search slid one column OUTSIDE the
+  footprint, and two soldiers walked there to hear "Not inside EVAC zone". The footprint also
+  covers roofed tiles (placement needs only half of it open), and those fail the test. No such
+  tile: the go-there list holds only the refusal ("No free tile inside the evac zone"), and the
+  ring entry falls back to the origin clamped into the footprint.
+- **The Avenger's ramp (Avenger Defense) is a markers entry and a tile-line word** (`X2AccessAvengerRamp`). It is
+  no game state: a level `Volume` tagged by `X2TargetingMethod_LiftOffAvenger.DropzoneTag`, and the lift-off takes
+  the units whose tile CENTRE it encompasses (a carried unit where its carrier stands). Every test here is that
+  one, the volume looked up per call (no reference is kept); its tiles come from the volume's bounding box. The
+  entry and its go-there use a free standable tile inside it, as the evac zone does, never a nearest-standable
+  search. ⛔ The count leaves out cosmetic units (Gremlins, the BIT), as the squad ring does: the game's warning
+  set includes them, and live 2026-11-09 a squad of nine read "10 of 13". Who is still off is named.
 - ⛔ **`objects.towers` gates on ANY XCom unit concealed**, not the player state's
   `bSquadIsConcealed`: a lone Phantom ranger ahead of a revealed squad is when a
   detection radius matters most. Its empty text names the GATE ("Towers shown only
@@ -1165,6 +1178,12 @@ panels do.
   zone is announced by the ability's own flyover ("<soldier>: Call Skyranger."); the Skyranger node leaves the
   Commands stop, and EVAC joins the bar ("Not inside EVAC zone." until the soldier stands in the 3x3). Live: the
   first valid tile in the test mission was 7 tiles east (the building roof or interior invalidates the rest).
+  **Evac spots (NS-145, unverified live).** `]` / `Shift+]` (pad LT + X / LT + B) while Call Skyranger is aimed:
+  `FreeAimEvacSpot` searches square rings out from the shooter (up to 20), snaps each column to its floor as an
+  arrow step does, keeps a tile `EvacCode` accepts and at least 3 tiles from every spot kept, up to 6, and pushes
+  the aim there through `PushAim` (a spot past the cursor range is skipped). The line is "Evac spot N of M" and the
+  step line. Parity: the verdict is the one the zone mesh draws red or green on every tile; only the sweep is ours.
+  The list is rebuilt when the ability, the shooter's tile or the history index changes.
   Selecting a no-target ability (Reload, Hunker Down, Overwatch, Evac) takes two presses by the game's own design
   (select, then confirm; the mouse's `DirectConfirmAbility` is the same two clicks): the select line ends
   "Press A again to use" (pad) or "Press Enter again" (mouse and keyboard), appended in `DescribeTarget`'s

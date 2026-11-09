@@ -40,6 +40,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-132](#ns-132-jaws-cuts-a-line-short-when-the-next-arrives) | fixed-unverified | P1 | JAWS cuts a line short when the next arrives |
 | [NS-138](#ns-138-enemy-extraction-point-is-never-located) | fixed-unverified | P1 | Enemy extraction point is never located |
 | [NS-139](#ns-139-the-mind-controller-is-not-identified-when-targeting) | fixed-unverified | P1 | The mind controller is not identified when targeting |
+| [NS-145](#ns-145-evac-go-there-lands-outside-the-zone-and-no-evac-spot-finder) | fixed-unverified | P1 | Evac go-there lands outside the zone, and no evac spot finder |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1123,6 +1124,22 @@ Hear: Sectoid mind controls a soldier, then Tab through the Fire Weapon targets 
 enemy ring. Soldier with Suppression: the suppressed enemy reads the penalty word and the suppressor's squad entry
 "Suppression: <enemy>". Compiles clean 2026-11-07, unheard (no saved mission has the trigger). User decision
 2026-11-08: keep the held soldier's name in the line ("Mind Controller: James Thompson").
+
+### NS-145 Evac go-there lands outside the zone, and no evac spot finder
+`fixed-unverified` · `P1` · `X2AccessHelper.EvacStandTile`, `X2AccessObjectScanner.AddEvac` / `BuildGoOptions`, `X2AccessTacticalReader.FreeAimEvacSpot`, `free_aim.cpp`, `gamepad.cpp`
+
+User 2026-11-08 (live, zone at 71,18,1): White and the Spark took the scanner's go-there to the evac zone and
+heard "Not inside EVAC zone". The nearest zone tile was taken, so the generic nearest-standable search moved
+one column outside (69,19,1; the tile line had no "Evac zone"). Built: the evac entry and its go-there pick a
+free tile that passes `IsUnitInEvacZone`'s own tests, or say "No free tile inside the evac zone". User-approved
+aid the same day: `]` / `Shift+]` (pad LT + X / LT + B) while Call Skyranger is aimed jumps to the nearest
+tile the game accepts the zone on, then the next spot out or back ("Evac spot N of M" plus the step line).
+
+Hear: with one soldier already in the zone, another's `B` evac entry and LT + X walk end inside (tile line says
+"Evac zone", the Evac ability is available); a zone partly under a roof sends nobody onto a roofed tile; a
+full zone says the refusal. Call Skyranger from inside a building: `]` lands on a "Valid" tile outdoors,
+again steps to a different spot, Shift goes back, and A places it; on a grenade `]` says it is for the Skyranger
+only; the log's `evac spots N` line and no visible hitch on the press.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)

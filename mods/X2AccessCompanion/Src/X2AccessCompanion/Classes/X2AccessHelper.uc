@@ -677,6 +677,74 @@ static function string DescribeEvacZone(TTile Tile)
 	return class'X2AccessVocab'.default.EvacZone;
 }
 
+// The tile a soldier walks to in order to BE in the evac zone, asked of the same box and the same
+// tile test as IsUnitInEvacZone, so a tile this returns is one the Evac ability accepts. Nearest to
+// From (Chebyshev plus height, the scanner's distance), a tile the soldier can reach this turn ahead
+// of a nearer one it cannot when Unit is given, free and standable by the game's own pair of tests.
+// The soldier's own tile when it already counts as inside. bFound is 0, and From comes back, when no
+// tile of the zone qualifies (every one taken, roofed or without footing).
+//
+// ⛔ Never a "nearest standable tile" near the zone: live 2026-11-08 the scanner's go-there sent two
+// soldiers one column OUTSIDE the zone, because its tile was already taken and the generic search
+// slid sideways, and "Not inside EVAC zone" was the first anyone heard of it. The footprint also
+// counts tiles under a roof (the placement needs only half of them open), and those fail the test.
+static function TTile EvacStandTile(XComGameState_Unit UnitState, XGUnit Unit, TTile From,
+	out int bFound)
+{
+	local XComGameState_EvacZone Evac;
+	local XComWorldData WorldData;
+	local TTile MinT, MaxT, T, Best;
+	local int X, Y, Z, DX, DY, DZ, D, BestD, IsOnFloor;
+
+	Best = From;
+	bFound = 0;
+	Evac = class'XComGameState_EvacZone'.static.GetEvacZone(eTeam_XCom);
+	WorldData = `XWORLD;
+	if (Evac == none || WorldData == none)
+		return Best;
+	if (UnitState != none && Evac.IsUnitInEvacZone(UnitState))
+	{
+		bFound = 1;
+		return UnitState.TileLocation;
+	}
+
+	class'XComGameState_EvacZone'.static.GetEvacMinMax(Evac.CenterLocation, MinT, MaxT);
+	BestD = MaxInt;
+	for (X = MinT.X; X <= MaxT.X; X++)
+	{
+		for (Y = MinT.Y; Y <= MaxT.Y; Y++)
+		{
+			for (Z = MinT.Z; Z <= MaxT.Z; Z++)
+			{
+				if (X < 0 || Y < 0 || X >= WorldData.NumX || Y >= WorldData.NumY)
+					continue;
+				T.X = X;
+				T.Y = Y;
+				T.Z = Z;
+				DX = (X > From.X) ? X - From.X : From.X - X;
+				DY = (Y > From.Y) ? Y - From.Y : From.Y - Y;
+				DZ = (Z > From.Z) ? Z - From.Z : From.Z - Z;
+				D = Max(DX, DY) + DZ;
+				if (Unit != none && Unit.m_kReachableTilesCache != none
+					&& Unit.m_kReachableTilesCache.GetPathCostToTile(T) < 0)
+					D += 1000;
+				if (D >= BestD)
+					continue;
+				if (!WorldData.IsFloorTileAndValidDestination(T, UnitState)
+					|| !WorldData.CanUnitsEnterTile(T))
+					continue;
+				if (!class'X2TargetingMethod_EvacZone'.static.ValidateEvacTile(T, IsOnFloor,
+					Evac.bMissionPlaced))
+					continue;
+				Best = T;
+				BestD = D;
+				bFound = 1;
+			}
+		}
+	}
+	return Best;
+}
+
 // ---------------------------------------------------------------------------
 // The two conditions the unit effect summary CANNOT report
 // ---------------------------------------------------------------------------

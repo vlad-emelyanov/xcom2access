@@ -57,6 +57,21 @@ var int AimX, AimY, AimZ;
 var bool bAimPlanted;
 var int AimAbilityID;
 
+// The evac spots `]` steps while Call Skyranger is aimed (FreeAimEvacSpot): aim tiles the game
+// accepts, nearest the shooter first, rebuilt when the ability, the shooter's tile or the history
+// changes. Value types only (CDO rule).
+var array<TTile> EvacSpots;
+var int EvacSpotIdx;
+var int EvacSpotAbilityID;
+var int EvacSpotHistory;
+var TTile EvacSpotHome;
+// How far the search reaches (tiles, square rings round the shooter), how many spots it keeps, and
+// how far apart two kept spots must be: neighbouring valid tiles give almost the same zone, so the
+// next press moves somewhere that is actually different.
+const EVAC_SPOT_RADIUS = 20;
+const EVAC_SPOT_MAX = 6;
+const EVAC_SPOT_GAP = 3;
+
 // Change detection for the "it does not land where you aimed" report, so a blocked throw is
 // announced once rather than several times a second.
 var int LastLandX, LastLandY;
@@ -1802,6 +1817,121 @@ function FreeAimGoToMarker()
 	bAimPlanted = true;
 	AimAbilityID = AbilityState.ObjectID;
 	NativeResult = class'X2AccessVocab'.default.Aiming @ DescribeAim(AbilityState, Shooter, Method, AimTile(), false);
+}
+
+// `]` (pad LT + X) while Call Skyranger is aimed: put the aim on the nearest tile where the game
+// accepts the zone, measured from the shooter; Delta +1 steps to the next spot out, -1 back. A
+// sighted player sweeps the mouse until the zone mesh turns from red to green; this is that sweep,
+// asked of the same verdict DescribeAim speaks on every step (EvacCode: the game's own
+// ValidateEvacArea, soldiers included, and the squadsight rule), so nothing is offered that the
+// game draws nowhere. Spots past the cursor range are skipped at the push, as an arrow step is.
+function FreeAimEvacSpot(int Delta)
+{
+	local UITacticalHUD HUD;
+	local X2TargetingMethod Method;
+	local XComGameState_Ability AbilityState;
+	local XComGameState_Unit Shooter;
+	local XCom3DCursor Cursor;
+	local XComWorldData WorldData;
+	local int HistoryIndex, Tries, Idx;
+
+	NativeResult = "";
+	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
+		return;
+	if (!Method.IsA('X2TargetingMethod_EvacZone'))
+	{
+		NativeResult = class'X2AccessVocab'.default.EvacSpotOnlyEvac;
+		return;
+	}
+
+	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (EvacSpotAbilityID != AbilityState.ObjectID || EvacSpotHistory != HistoryIndex
+		|| !class'X2AccessTileReader'.static.SameTile(EvacSpotHome, Shooter.TileLocation))
+	{
+		BuildEvacSpots(AbilityState, Shooter, WorldData);
+		EvacSpotAbilityID = AbilityState.ObjectID;
+		EvacSpotHistory = HistoryIndex;
+		EvacSpotHome = Shooter.TileLocation;
+		EvacSpotIdx = -1;
+	}
+	if (EvacSpots.Length == 0)
+	{
+		NativeResult = class'X2AccessVocab'.default.NoEvacSpot;
+		return;
+	}
+
+	// A jump from a stale activation must not restore that activation's tile (FreeAimGoToMarker).
+	if (AimAbilityID != AbilityState.ObjectID)
+		ResetAim();
+
+	Idx = EvacSpotIdx;
+	for (Tries = 0; Tries < EvacSpots.Length; Tries++)
+	{
+		if (Idx < 0)
+			Idx = (Delta < 0) ? EvacSpots.Length - 1 : 0;
+		else
+		{
+			Idx = (Idx + Delta) % EvacSpots.Length;
+			if (Idx < 0)
+				Idx += EvacSpots.Length;
+		}
+		if (PushAim(Cursor, WorldData, EvacSpots[Idx]))
+		{
+			EvacSpotIdx = Idx;
+			bAimPlanted = true;
+			AimAbilityID = AbilityState.ObjectID;
+			NativeResult = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.EvacSpotOf,
+				Idx + 1, EvacSpots.Length);
+			AppendPart(NativeResult, DescribeAim(AbilityState, Shooter, Method, AimTile(), false));
+			return;
+		}
+	}
+	NativeResult = class'X2AccessVocab'.default.NoEvacSpot;
+}
+
+// Fill EvacSpots: square rings out from the shooter, each column snapped to its floor the way an
+// arrow step snaps it, kept when EvacCode accepts it and it is at least EVAC_SPOT_GAP tiles from
+// every spot already kept. Stops at EVAC_SPOT_MAX spots or EVAC_SPOT_RADIUS rings.
+private function BuildEvacSpots(XComGameState_Ability AbilityState, XComGameState_Unit Shooter,
+	XComWorldData WorldData)
+{
+	local TTile Home, T;
+	local int R, DX, DY, AX, AY, i;
+	local bool bNear;
+
+	EvacSpots.Length = 0;
+	Home = Shooter.TileLocation;
+	for (R = 0; R <= EVAC_SPOT_RADIUS && EvacSpots.Length < EVAC_SPOT_MAX; R++)
+	{
+		for (DX = -R; DX <= R && EvacSpots.Length < EVAC_SPOT_MAX; DX++)
+		{
+			for (DY = -R; DY <= R && EvacSpots.Length < EVAC_SPOT_MAX; DY++)
+			{
+				AX = (DX < 0) ? -DX : DX;
+				AY = (DY < 0) ? -DY : DY;
+				if (Max(AX, AY) != R)
+					continue;
+				T.X = Home.X + DX;
+				T.Y = Home.Y + DY;
+				T.Z = Home.Z;
+				if (T.X < 0 || T.Y < 0 || T.X >= WorldData.NumX || T.Y >= WorldData.NumY)
+					continue;
+				ResolveAimFloor(WorldData, T);
+				bNear = false;
+				for (i = 0; i < EvacSpots.Length && !bNear; i++)
+				{
+					AX = (T.X > EvacSpots[i].X) ? T.X - EvacSpots[i].X : EvacSpots[i].X - T.X;
+					AY = (T.Y > EvacSpots[i].Y) ? T.Y - EvacSpots[i].Y : EvacSpots[i].Y - T.Y;
+					bNear = Max(AX, AY) < EVAC_SPOT_GAP;
+				}
+				if (bNear)
+					continue;
+				if (EvacCode(AbilityState, T) == 'AA_Success')
+					EvacSpots.AddItem(T);
+			}
+		}
+	}
+	`log("X2Access: evac spots" @ EvacSpots.Length @ "from" @ Home.X @ Home.Y @ Home.Z, , 'X2Access');
 }
 
 // A on a pad in free aim. The game's confirm is OnAccept -> ConfirmAbility, and a refused point

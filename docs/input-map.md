@@ -181,12 +181,12 @@ mode the pad is the mod's under `UIFinalShell` (Menu) and nowhere else, so mouse
 | B | the game's | Escape (leave the HUD layer) | the game's | the game's (cancel) | the game's (cancel) | the game's |
 | LT + D-pad Up / Down | | | Ctrl+Period / Ctrl+Comma: floor up / down | | Up / Down arrow: aim one tile north / south | |
 | LT + D-pad Left / Right | | | `C` recenter / `O` re-announce selection | | Left / Right arrow: aim one tile west / east | |
-| LT + A / X / Y | | | Delete re-announce tile / `]` go there, ONE-MOVE set (object scanner, NS-098) / Left Alt target preview | LT + Y: `H` hit breakdown | LT + Y: `H` hit breakdown | |
+| LT + A / X / Y | | | Delete re-announce tile / `]` go there, ONE-MOVE set (object scanner, NS-098) / Left Alt target preview | LT + Y: `H` hit breakdown | LT + X: `]` next evac spot (Call Skyranger only) / LT + Y: `H` hit breakdown | |
 | LT + L3 | Ctrl+X objectives, on the Geoscape and any Menu screen over a HUD with a list (NS-113) | same | Ctrl+X objectives (moved here from LT + X; L3 alone stays the game's Show Character Details) | hidden (NS-113) | hidden (NS-113) | hidden (NS-113) |
 | LT + RB | F14: next soldier on the armory family (below) | | `'` go there: alias of LT + B, the DASH set (`object_scanner.cpp`) | the game's target cycle; on a free-aim ability only SELECTED ("Free aim, no target. A to aim") it raises the aim as the second A does, then aims at the scanner's selection (NS-131) | `/` aim at the scanner's selection | |
 | LT + LB | F13: previous soldier on the armory family (below) | | `I` squad brief, or the tutorial message re-read | | the game's (LB cycles target) | |
 | LT + RT | | | `;` selected-soldier readout | | the game's (RT cancels) | |
-| LT + B | | | `'` go there, DASH set: next dash option for the scanner's selection (object scanner) | | | |
+| LT + B | | | `'` go there, DASH set: next dash option for the scanner's selection (object scanner) | | Shift+`]` previous evac spot (Call Skyranger only) | |
 | LT + Back | Shift+`/` (`?`, context help) | same | same | same | same | same |
 
 ⛔ **The pad's soldier switch is LT + RB / LT + LB in the Menu layer**, because the game's own
@@ -224,6 +224,8 @@ Entering free aim is still the game's (choosing a cursor-targeted ability); insi
   there (no target list to cycle). An ability with a real target list keeps the bumper's target cycle.
 - **LT + D-pad** is the arrows: one tile per press, each with the usual readout. Plain D-pad stays the
   game's (camera yaw, ability cycling). Floor changes stay on Ctrl+comma / Ctrl+period.
+- **LT + X / LT + B** are `]` / `Shift+]`: on Call Skyranger, the next / previous evac spot (nearest the
+  shooter first, each one a tile the game's own `ValidateEvacArea` accepts). On any other ability they say so.
 - LT tap (Delete), LT + Y (`H`) and LT + Back (help) work as in Targeting.
 
 ⛔ **RT's hide mask is chord-aware.** A trigger used to be hidden from the game in a layer whenever any
@@ -556,8 +558,10 @@ its own "N of M"; an option out of reach this turn is in neither; an empty set s
 spot", "No dash spot", naming the selection) and never falls back to the other; a changed selection,
 soldier tile or history state resets both. Modes: world mode (the tile cursor, mouse or keyboard
 mode alike, since the keys read the scanner and not the pointer) has both keys; **free aim keeps
-`'` as the plain Positions cycle with no plant and leaves `]` unclaimed (the scanner aims there, and
-the pad's LT + X and LT + B are unmapped in free aim too)**. `]` (VK_OEM_6, `RightBracket`) is
+`'` as the plain Positions cycle with no plant, and gives `]` / `Shift+]` (pad LT + X / LT + B) to the
+evac spots: while Call Skyranger is aimed, the aim jumps to the nearest tile the game accepts the zone
+on, then the next one out or back (`free_aim.cpp`, `X2AccessTacticalReader.FreeAimEvacSpot`); on any
+other free-aim ability it says it is for the Skyranger only**. `]` (VK_OEM_6, `RightBracket`) is
 free: no `Bindings=` entry names it in any section of the game's `DefaultInput.ini` (its only
 mentions are the commented `XboxTypeS_RightShoulder=RightBracket` line and the
 `[Engine.UIInputConfiguration]` key-list the controls screen draws, which bind nothing) or in the

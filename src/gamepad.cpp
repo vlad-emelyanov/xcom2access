@@ -244,6 +244,11 @@ const Mapping kMap[] = {
     {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget | kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
     {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget | kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbFree, kHeld, kPress, VK_OEM_2, kNone, false},
+    // LT+X / LT+B are ] / Shift+]: the next / previous evac spot while Call Skyranger is aimed
+    // (free_aim.cpp). The same buttons step the go-there sets in World, so the "where to" hand
+    // position carries over.
+    {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbFree, kHeld, kPress, VK_OEM_6, kNone, false},
+    {"LT+B", kBtn, XINPUT_GAMEPAD_B, kLbFree, kHeld, kPress, VK_OEM_6, kShift, false},
     // A confirms: Enter, claimed in free_aim.cpp, which runs the game's own confirm and speaks the
     // game's reason when the point is refused (the game's refusal is a sound).
     {"A", kBtn, XINPUT_GAMEPAD_A, kLbFree, kFree, kPress, VK_RETURN, kNone, false},

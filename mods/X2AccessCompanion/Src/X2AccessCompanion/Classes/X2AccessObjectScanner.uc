@@ -102,6 +102,7 @@ struct AccessMarker
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
 // can never collide with one (ObjectIDs are positive).
 const KEY_TUTORIAL = -101;
+const KEY_RAMP = -102;      // the Avenger's ramp on Avenger Defense (X2AccessAvengerRamp)
 const KEY_HAZARD = -200;    // minus the hazard type index — see HazardWord
 // Minus a LINEAR TILE INDEX, so every connector tile on the map gets its own key and the
 // remembered selection survives a rebuild. Far below the others: the index can run to the
@@ -691,6 +692,57 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		return;
 	}
 
+	// Our evac zone: a tile the soldier counts as INSIDE on (X2AccessHelper.EvacStandTile), never the
+	// generic nearest standable tile, which slid out of the zone when its own tile was taken (live
+	// 2026-11-08). No such tile left: the refusal alone, so the player hears why instead of a spot
+	// toward a zone they could not stand in.
+	if (Category == CAT_MARKERS && Unit != none && IsOwnEvacKey(Sel.Key))
+	{
+		M.Key = Sel.Key;
+		M.Tile = class'X2AccessHelper'.static.EvacStandTile(UnitState, Unit, UnitState.TileLocation,
+			bStandable);
+		M.Label = Sel.Label;
+		M.Detail = "";
+		M.CoverFlags = 0;
+		M.Dist = 0;
+		M.bIsDestination = true;
+		M.MoveSet = 0;
+		if (bStandable == 0)
+		{
+			M.Label = class'X2AccessVocab'.default.EvacNoFreeTile;
+			M.bIsDestination = false;
+			M.MoveSet = -2;
+		}
+		else if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
+			M.Detail = class'X2AccessVocab'.default.ReachYourTile;
+		GoOptions.AddItem(M);
+		return;
+	}
+
+	// The Avenger's ramp: a tile inside the lift-off volume, by the same rule as the evac zone above.
+	if (Category == CAT_MARKERS && Unit != none && Sel.Key == KEY_RAMP)
+	{
+		M.Key = Sel.Key;
+		M.Tile = class'X2AccessAvengerRamp'.static.StandTile(class'X2AccessAvengerRamp'.static.FindRamp(),
+			UnitState, Unit, UnitState.TileLocation, bStandable);
+		M.Label = Sel.Label;
+		M.Detail = "";
+		M.CoverFlags = 0;
+		M.Dist = 0;
+		M.bIsDestination = true;
+		M.MoveSet = 0;
+		if (bStandable == 0)
+		{
+			M.Label = class'X2AccessVocab'.default.RampNoFreeTile;
+			M.bIsDestination = false;
+			M.MoveSet = -2;
+		}
+		else if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
+			M.Detail = class'X2AccessVocab'.default.ReachYourTile;
+		GoOptions.AddItem(M);
+		return;
+	}
+
 	// A marker or an object: the marker itself (or the nearest tile a soldier can stand on), then the
 	// spots that gain ground toward it.
 	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
@@ -758,6 +810,15 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		if (bStandable == 0 || OutOfReach(Unit, M.Tile))
 			AppendObjectiveSpots(UnitState, Unit, Sel);
 	}
+}
+
+// True when Key is our own evac zone's entry (AddEvac keys it by the zone's ObjectID).
+private function bool IsOwnEvacKey(int Key)
+{
+	local XComGameState_EvacZone Evac;
+
+	Evac = class'XComGameState_EvacZone'.static.GetEvacZone(eTeam_XCom);
+	return Evac != none && Key == Evac.ObjectID;
 }
 
 // Where a soldier stands to use a marker or an object: a tile the GAME lets it act on the object from
@@ -1064,6 +1125,7 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 		// a category empty on most missions costs a ring step on all of them.
 		AddEvac(Origin, Entries);
 		AddEnemyEvac(Origin, Entries);
+		AddAvengerRamp(Origin, Entries);
 		break;
 	case CAT_ENEMIES:
 		// The Lost ride the ENEMY ring rather than one of their own: they are enemies, listed one
@@ -1967,7 +2029,8 @@ private function AddEvac(TTile Origin, out array<AccessMarker> Entries)
 	local XComGameState_Unit UnitState;
 	local AccessMarker M;
 	local TTile MinT, MaxT;
-	local int Inside, Total;
+	local XComGameState_Unit Active;
+	local int Inside, Total, bFound;
 
 	Evac = class'XComGameState_EvacZone'.static.GetEvacZone(eTeam_XCom);
 	if (Evac == none)
@@ -1975,9 +2038,18 @@ private function AddEvac(TTile Origin, out array<AccessMarker> Entries)
 
 	class'XComGameState_EvacZone'.static.GetEvacMinMax2D(Evac.CenterLocation, MinT, MaxT);
 
-	M.Tile = Evac.CenterLocation;
-	M.Tile.X = Clamp(Origin.X, MinT.X, MaxT.X);
-	M.Tile.Y = Clamp(Origin.Y, MinT.Y, MaxT.Y);
+	// The nearest tile the selected soldier would count as inside on (X2AccessHelper.EvacStandTile),
+	// so the distance is the walk to a tile the Evac ability accepts and `/` plants there. A zone
+	// with no such tile left falls back to the origin clamped into the footprint.
+	Active = class'X2AccessTileReader'.static.ActiveUnitState();
+	M.Tile = class'X2AccessHelper'.static.EvacStandTile(Active,
+		class'X2AccessTileReader'.static.ActiveUnitVisualizer(Active), Origin, bFound);
+	if (bFound == 0)
+	{
+		M.Tile = Evac.CenterLocation;
+		M.Tile.X = Clamp(Origin.X, MinT.X, MaxT.X);
+		M.Tile.Y = Clamp(Origin.Y, MinT.Y, MaxT.Y);
+	}
 
 	History = `XCOMHISTORY;
 	foreach History.IterateByClassType(class'XComGameState_Unit', UnitState)
@@ -1998,6 +2070,44 @@ private function AddEvac(TTile Origin, out array<AccessMarker> Entries)
 		class'X2AccessHelper'.static.AppendComma(M.Detail,
 			class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.EvacInside, Inside, Total));
 
+	InsertByDistance(Origin, M, Entries);
+}
+
+// The Avenger's ramp on Avenger Defense (NS-144): one markers entry, on any map with the lift-off volume.
+// The tile is the nearest one the selected soldier would lift off from (X2AccessAvengerRamp.StandTile),
+// so the distance is the walk and slash plants there; "N of M on the ramp" counts the lift-off's own set.
+private function AddAvengerRamp(TTile Origin, out array<AccessMarker> Entries)
+{
+	local Volume Ramp;
+	local XComGameState_Unit Active;
+	local AccessMarker M;
+	local vector Pos;
+	local string OffNames;
+	local int OnRamp, Total, bFound;
+
+	Ramp = class'X2AccessAvengerRamp'.static.FindRamp();
+	if (Ramp == none)
+		return;
+
+	Active = class'X2AccessTileReader'.static.ActiveUnitState();
+	M.Tile = class'X2AccessAvengerRamp'.static.StandTile(Ramp, Active,
+		class'X2AccessTileReader'.static.ActiveUnitVisualizer(Active), Origin, bFound);
+	if (bFound == 0)
+	{
+		Pos = Ramp.Location;
+		M.Tile = `XWORLD.GetTileCoordinatesFromPosition(Pos);
+	}
+
+	class'X2AccessAvengerRamp'.static.CountOnRamp(Ramp, OnRamp, Total, OffNames);
+	M.Key = KEY_RAMP;
+	M.bIsDestination = true;
+	M.Label = class'X2AccessVocab'.default.AvengerRamp;
+	if (Total > 0)
+		M.Detail = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.RampOnCount,
+			OnRamp, Total);
+	if (OffNames != "")
+		AppendComma(M.Detail, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.RampNotOn,
+			OffNames));
 	InsertByDistance(Origin, M, Entries);
 }
 
