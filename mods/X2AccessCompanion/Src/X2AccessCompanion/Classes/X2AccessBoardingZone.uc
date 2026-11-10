@@ -1,7 +1,8 @@
-// The Avenger's loading ramp on Avenger Defense (NS-144): the place every soldier must stand on when the
-// Lift Off Avenger ability is used, or be captured.
+// The places a mission takes the squad from only if they stand inside a level volume: the Avenger's
+// loading ramp on Avenger Defense (NS-144, Lift Off Avenger, or be captured) and the Ascension Gate
+// platform in a Chosen Stronghold (NS-150, Activate Ascension Gate, or return to the Avenger).
 //
-// SrcOrig facts this rests on:
+// THE RAMP. SrcOrig facts this rests on:
 //   - The ramp is not a game state and not an evac zone. It is a level Volume whose Tag is
 //     X2TargetingMethod_LiftOffAvenger.DropzoneTag (GameCore: "AvengerRampVolume"), found by that
 //     class's own FindDropzoneVolume.
@@ -12,19 +13,70 @@
 //   - The objective names the place ("Return all XCOM soldiers to Avenger's ramp"), and the ramp is
 //     level geometry a sighted player sees, so naming its tiles and pointing at it is parity.
 //
+// THE ASCENSION PLATFORM. The gate ability (Interact_ActivateAscensionGate) is an ordinary interact,
+// and the "only units on the platform" warning is raised for it unconditionally
+// (X2TargetingMethod_TopDown sets bSeriousConsequencesForAction), so script says nothing about the
+// platform itself: the map's Kismet does the teleport. The stronghold map carries one level volume
+// tagged 'AscensionVolume' (measured live 2026-11-10, the only tagged volume beside the garrison
+// zones), and Kismet counts units in a tagged volume with SeqAct_GetUnitCounts, whose test is this
+// class's test (tile centre, a carried unit at its carrier). The platform is level geometry a sighted
+// player sees and the game's own warning names it, so naming it is parity.
+//
 // No object reference is ever kept: the volume is looked up per call (static functions only).
-class X2AccessAvengerRamp extends Object;
+class X2AccessBoardingZone extends Object;
+
+// The zones, by index.
+const ZONE_RAMP = 0;
+const ZONE_ASCENSION = 1;
+const ZONE_COUNT = 2;
 
 // How far past the volume's bounding box no search goes, in tiles, should the box come back empty.
 const RAMP_FALLBACK_RADIUS = 12;
 
-// The ramp volume, or none on any map without one.
-static function Volume FindRamp()
+// A zone's volume, or none on any map without one.
+static function Volume FindZone(int Zone)
 {
-	return class'X2TargetingMethod_LiftOffAvenger'.static.FindDropzoneVolume();
+	local Volume CheckVolume;
+
+	if (Zone == ZONE_RAMP)
+		return class'X2TargetingMethod_LiftOffAvenger'.static.FindDropzoneVolume();
+	if (Zone == ZONE_ASCENSION)
+	{
+		foreach class'WorldInfo'.static.GetWorldInfo().AllActors(class'Volume', CheckVolume)
+		{
+			if (CheckVolume.Tag == 'AscensionVolume')
+				return CheckVolume;
+		}
+	}
+	return none;
 }
 
-// True when a unit standing on Tile would lift off with the Avenger.
+// The zone's name, its "N of M on it" count, its "not on it" names and its no-free-tile refusal.
+static function string ZoneName(int Zone)
+{
+	return (Zone == ZONE_ASCENSION) ? class'X2AccessVocab'.default.AscensionPlatform
+		: class'X2AccessVocab'.default.AvengerRamp;
+}
+
+static function string ZoneCountText(int Zone)
+{
+	return (Zone == ZONE_ASCENSION) ? class'X2AccessVocab'.default.PlatformOnCount
+		: class'X2AccessVocab'.default.RampOnCount;
+}
+
+static function string ZoneNotOnText(int Zone)
+{
+	return (Zone == ZONE_ASCENSION) ? class'X2AccessVocab'.default.PlatformNotOn
+		: class'X2AccessVocab'.default.RampNotOn;
+}
+
+static function string ZoneNoFreeTileText(int Zone)
+{
+	return (Zone == ZONE_ASCENSION) ? class'X2AccessVocab'.default.PlatformNoFreeTile
+		: class'X2AccessVocab'.default.RampNoFreeTile;
+}
+
+// True when a unit standing on Tile would go with the zone's ability.
 static function bool TileOnRamp(Volume Ramp, TTile Tile)
 {
 	if (Ramp == none)
@@ -82,15 +134,17 @@ static function CountOnRamp(Volume Ramp, out int OnRamp, out int Total, out stri
 	}
 }
 
-// The tile line's word: "Avenger ramp" on a ramp tile, else nothing.
+// The tile line's word: the zone's name on one of its tiles, else nothing.
 static function string ZoneWords(TTile Tile)
 {
-	local Volume Ramp;
+	local int Zone;
 
-	Ramp = FindRamp();
-	if (!TileOnRamp(Ramp, Tile))
-		return "";
-	return class'X2AccessVocab'.default.AvengerRamp;
+	for (Zone = 0; Zone < ZONE_COUNT; Zone++)
+	{
+		if (TileOnRamp(FindZone(Zone), Tile))
+			return ZoneName(Zone);
+	}
+	return "";
 }
 
 // The tile box to search: the volume's bounding box in tiles, or a square round the volume's own

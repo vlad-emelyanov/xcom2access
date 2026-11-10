@@ -496,15 +496,26 @@ sits.
   live 2026-11-08 the clamped tile was taken by a soldier, the search slid one column OUTSIDE the
   footprint, and two soldiers walked there to hear "Not inside EVAC zone". The footprint also
   covers roofed tiles (placement needs only half of it open), and those fail the test. No such
-  tile: the go-there list holds only the refusal ("No free tile inside the evac zone"), and the
-  ring entry falls back to the origin clamped into the footprint.
-- **The Avenger's ramp (Avenger Defense) is a markers entry and a tile-line word** (`X2AccessAvengerRamp`). It is
+  tile: the go-there list opens with the refusal ("No free tile inside the evac zone"), and the
+  ring entry falls back to the origin clamped into the footprint. ⛔ When the zone tile leaves a move
+  set empty (the zone out of reach, or within one move only), the ground toward it follows
+  (`AppendTowardIfShort`, as for any marker and enemy): live 2026-11-10 a zone 60 tiles off gave LT+B
+  the bare "Out of range" entry and LT+X nothing. The ramp below has the same rule.
+- **The Avenger's ramp (Avenger Defense) is a markers entry and a tile-line word** (`X2AccessBoardingZone`). It is
   no game state: a level `Volume` tagged by `X2TargetingMethod_LiftOffAvenger.DropzoneTag`, and the lift-off takes
   the units whose tile CENTRE it encompasses (a carried unit where its carrier stands). Every test here is that
   one, the volume looked up per call (no reference is kept); its tiles come from the volume's bounding box. The
   entry and its go-there use a free standable tile inside it, as the evac zone does, never a nearest-standable
   search. ⛔ The count leaves out cosmetic units (Gremlins, the BIT), as the squad ring does: the game's warning
-  set includes them, and live 2026-11-09 a squad of nine read "10 of 13". Who is still off is named.
+  set includes them, and live 2026-11-09 a squad of nine read "10 of 13". Who is still off is named once anyone
+  is on (with nobody on, the count says it and six names read out were noise, live 2026-11-10).
+- **The Ascension Gate platform (Chosen Stronghold) is the same kind of zone** (`X2AccessBoardingZone`, NS-150):
+  "Ascension Gate platform, N of M on the platform" in the markers ring, its go-there and its tile-line word. The
+  gate ability is a plain interact whose "only units on the platform" warning is unconditional, and the map's
+  Kismet does the teleport, so script has no platform test. The map carries one level volume tagged
+  `AscensionVolume` (the only tagged volume beside the garrison zones, measured live 2026-11-10), Kismet counts
+  units in a tagged volume with `SeqAct_GetUnitCounts` (tile centre, a carried unit at its carrier), and the
+  word lands exactly on the raised tiles beside the gate. Unexplored platform tiles still read "Unexplored".
 - ⛔ **`objects.towers` gates on ANY XCom unit concealed**, not the player state's
   `bSquadIsConcealed`: a lone Phantom ranger ahead of a revealed squad is when a
   detection radius matters most. Its empty text names the GATE ("Towers shown only
@@ -1331,9 +1342,16 @@ that goes away uncommitted was cancelled.
   `m_rewardsTaken > SelectedHackRewardOption` is an exact did-the-gamble-land test. The award
   is then rebuilt the way the game builds it: slot 0 always, UNLESS it is `bBadThing`, in
   which case it is the PENALTY and lands only when the gamble missed — and then it is named,
-  so "missed" says what it cost. That also beats the banner Flash prints, which reads
-  `HackRewards[RewardIndex].bBadThing` and so reports success even on a miss whenever slot 0
-  is ordinary.
+  so "missed" says what it cost.
+- ⛔ **`m_rewardsTaken` is only the fallback; the game's own roll comes first** (live 2026-11-09,
+  Security Tower with slot 0 "Jammed"). A `bBadThing` slot 0's threshold is the HIGHEST
+  (`100 - selected chance`), so it does not light on an ordinary win and the count runs one short:
+  Distraction landed (spent action points came back) and the line said "Nothing unlocked. Missed:
+  Distraction". `HackRoll` reads the newest context of the screen's `FinalizeHackAbility` against its
+  target and applies `InitiateHack`'s own rule, `StatContestResult < GetHackChance(selected)`; only
+  the tutorial replay, which never submits that context, falls back to the lights. The line leads
+  with the game's banner title (`HackSuccessLabel` / `HackFailedLabel`, picked by whether the card
+  awarded is a bad thing, as `AS_UpdateHackComplete` picks it), then what was unlocked and missed.
 - ⛔ It must NOT gate on `StackState::Interactive()`: the stack reports **cinematic=1** while
   this screen is up, legitimately — `HideUIForCinematics` skips every screen with
   `bShowDuringCinematic`, which this screen sets. Detection reuses `ReadTacticalGate()`, whose
@@ -1939,10 +1957,10 @@ LT + B are unmapped in free aim as before).
   enemies, flanked, dash, squad spread, other shots); the label is "Shot on <enemy>, <cover>", the
   line adds the details, the `OffsetWords` offset from the soldier and "i of n". None: "No spot with a
   shot on <enemy> this turn" (spoken when the key's set is empty, no plant), and the options that follow
-  it are the ground toward the enemy (`BuildObjectiveSpots`) when the tile beside the enemy is out of
-  reach this turn. An empty dash set with that refusal and one-move spots behind it speaks the refusal,
-  "No dash spot, in one move" and the first one-move spot, never the refusal alone (live 2026-11-09: a
-  Ranger 38 tiles from an Andromedon heard only the refusal on LT+B). The Lost are enemies and get the same spots. ⛔ **A spot with no shot this turn is
+  it are the ground toward the enemy (`BuildObjectiveSpots`). The same ground is appended after the
+  shooting spots whenever they leave either move set empty (an enemy beyond one move, or every shot
+  within it), so both keys always offer a move (user 2026-11-09, NS-148). An empty dash set with that refusal and one-move spots behind it speaks the refusal,
+  "No dash spot, in one move" and the first one-move spot, never the refusal alone. The Lost are enemies and get the same spots. ⛔ **A spot with no shot this turn is
   kept and says so**: a move spends one point and a dash two ('move' points first; Run and Gun's extra point
   can fire), and a spot with the line on the enemy but no action left to fire once there is labelled "No
   action left to shoot after moving, <cover>" with "N in sight" for its shots, ranked without shot credit.

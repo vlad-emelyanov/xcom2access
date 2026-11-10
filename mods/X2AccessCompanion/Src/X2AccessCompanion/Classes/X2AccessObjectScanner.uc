@@ -102,7 +102,8 @@ struct AccessMarker
 // Synthetic keys for the contributors that have no state ObjectID of their own. Negative so they
 // can never collide with one (ObjectIDs are positive).
 const KEY_TUTORIAL = -101;
-const KEY_RAMP = -102;      // the Avenger's ramp on Avenger Defense (X2AccessAvengerRamp)
+const KEY_RAMP = -102;      // the Avenger's ramp on Avenger Defense (X2AccessBoardingZone)
+const KEY_ASCENSION = -103; // the Ascension Gate platform in a Chosen Stronghold (X2AccessBoardingZone)
 const KEY_HAZARD = -200;    // minus the hazard type index — see HazardWord
 // Minus a LINEAR TILE INDEX, so every connector tile on the map gets its own key and the
 // remembered selection survives a rebuild. Far below the others: the index can run to the
@@ -622,13 +623,17 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 			}
 			// Spots with no action left to fire once there are in the list and say so themselves
 			// (X2AccessPositionAdvisor, user 2026-11-09), so a soldier with one action hears the
-			// moves with their words rather than a separate path.
+			// moves with their words rather than a separate path. A move set the shooting spots
+			// leave empty (an enemy beyond one move, or every spot within it) gets the ground toward
+			// the enemy, so both keys always offer a move (user 2026-11-09).
 			if (GoOptions.Length > 0)
+			{
+				AppendTowardIfShort(UnitState, Unit, Sel, Sel.Tile);
 				return;
+			}
 
 			// No spot: the refusal line (MoveSet -2), spoken by EmptySetText when a move set has
-			// nothing in it and never a step of either set, then the ground toward the enemy when
-			// the tile beside it is out of reach this turn.
+			// nothing in it and never a step of either set, then the ground toward the enemy.
 			M.Key = Sel.Key;
 			M.Tile = NearestStandable(UnitState, Sel.Tile, 1, true, bStandable);
 			M.Label = class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.NoShotSpot,
@@ -639,9 +644,9 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 			M.MoveSet = -2;
 			GoOptions.AddItem(M);
 			M.MoveSet = 0;
-			// Then the ground toward it, when the tile beside it is out of reach this turn.
-			if (bStandable == 0 || OutOfReach(Unit, M.Tile))
-				AppendObjectiveSpots(UnitState, Unit, Sel);
+			// Then the ground toward it, always: even with the tile beside it in reach, no tile had
+			// the line, and a short move is still the player's call.
+			AppendObjectiveSpots(UnitState, Unit, Sel);
 			return;
 		}
 	}
@@ -677,8 +682,9 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 
 	// Our evac zone: a tile the soldier counts as INSIDE on (X2AccessHelper.EvacStandTile), never the
 	// generic nearest standable tile, which slid out of the zone when its own tile was taken (live
-	// 2026-11-08). No such tile left: the refusal alone, so the player hears why instead of a spot
-	// toward a zone they could not stand in.
+	// 2026-11-08). No such tile left: the refusal says why. Either way, a move set the zone tile
+	// leaves empty (a zone out of reach, live 2026-11-10: "Evac zone, 60 tiles west, Out of range"
+	// on LT+B and nothing on LT+X) gets the ground toward it.
 	if (Category == CAT_MARKERS && Unit != none && IsOwnEvacKey(Sel.Key))
 	{
 		M.Key = Sel.Key;
@@ -699,15 +705,18 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		else if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
 			M.Detail = class'X2AccessVocab'.default.ReachYourTile;
 		GoOptions.AddItem(M);
+		AppendTowardIfShort(UnitState, Unit, Sel, (bStandable != 0) ? M.Tile : Sel.Tile);
 		return;
 	}
 
-	// The Avenger's ramp: a tile inside the lift-off volume, by the same rule as the evac zone above.
-	if (Category == CAT_MARKERS && Unit != none && Sel.Key == KEY_RAMP)
+	// The Avenger's ramp and the Ascension Gate platform: a tile inside the zone's volume, by the same
+	// rule as the evac zone above.
+	if (Category == CAT_MARKERS && Unit != none && BoardingZoneOfKey(Sel.Key) >= 0)
 	{
 		M.Key = Sel.Key;
-		M.Tile = class'X2AccessAvengerRamp'.static.StandTile(class'X2AccessAvengerRamp'.static.FindRamp(),
-			UnitState, Unit, UnitState.TileLocation, bStandable);
+		M.Tile = class'X2AccessBoardingZone'.static.StandTile(
+			class'X2AccessBoardingZone'.static.FindZone(BoardingZoneOfKey(Sel.Key)), UnitState, Unit,
+			UnitState.TileLocation, bStandable);
 		M.Label = Sel.Label;
 		M.Detail = "";
 		M.CoverFlags = 0;
@@ -716,13 +725,14 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 		M.MoveSet = 0;
 		if (bStandable == 0)
 		{
-			M.Label = class'X2AccessVocab'.default.RampNoFreeTile;
+			M.Label = class'X2AccessBoardingZone'.static.ZoneNoFreeTileText(BoardingZoneOfKey(Sel.Key));
 			M.bIsDestination = false;
 			M.MoveSet = -2;
 		}
 		else if (class'X2AccessTileReader'.static.SameTile(M.Tile, UnitState.TileLocation))
 			M.Detail = class'X2AccessVocab'.default.ReachYourTile;
 		GoOptions.AddItem(M);
+		AppendTowardIfShort(UnitState, Unit, Sel, (bStandable != 0) ? M.Tile : Sel.Tile);
 		return;
 	}
 
@@ -819,6 +829,34 @@ private function TTile GoDestination(XComGameState_Unit UnitState, XGUnit Unit, 
 	return Dest;
 }
 
+// The ground toward Toward (BuildObjectiveSpots) when the list so far leaves a move set empty, so
+// both go-there keys always offer a move (user 2026-11-09).
+private function AppendTowardIfShort(XComGameState_Unit UnitState, XGUnit Unit, AccessMarker Sel,
+	TTile Toward)
+{
+	if (HasMoveSet(UnitState, Unit, 1) && HasMoveSet(UnitState, Unit, 2))
+		return;
+	Sel.Tile = Toward;
+	AppendObjectiveSpots(UnitState, Unit, Sel);
+}
+
+// True when some option on the go-there list so far falls in MoveSet (1 one move, 2 dash), by the
+// same test the keys use later (ClassifyOption). A refusal line is in neither set.
+private function bool HasMoveSet(XComGameState_Unit UnitState, XGUnit Unit, int MoveSet)
+{
+	local int i, Set;
+
+	for (i = 0; i < GoOptions.Length; i++)
+	{
+		if (GoOptions[i].MoveSet == -2)
+			continue;
+		Set = ClassifyOption(GoOptions[i], UnitState, Unit);
+		if (Set == MoveSet || Set == 3)
+			return true;
+	}
+	return false;
+}
+
 // True when the selected soldier cannot get to Tile this turn: the path cost is -1, beyond the
 // reachable-tiles cache (its ceiling is the dash), the same test ReachWords speaks as "Out of
 // range". Never true without a cache, so no answer is a guess.
@@ -830,22 +868,23 @@ private function bool OutOfReach(XGUnit Unit, TTile Tile)
 }
 
 // Append the advisor's objective spots toward Sel's tile to GoOptions: the furthest spots this turn
-// that keep cover. Spots within 2 tiles of option 1 are skipped (the same rule the marker branch has).
+// that keep cover. Spots within 2 tiles of an option already listed are skipped.
 private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit, AccessMarker Sel)
 {
 	local array<TTile> Tiles;
 	local array<string> Labels, Details;
 	local array<int> Flanks;
 	local AccessMarker M;
-	local int i;
+	local int i, Existing;
 
 	if (GoOptions.Length == 0)
 		return;
+	Existing = GoOptions.Length;
 	class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
 		Labels, Details, Flanks);
 	for (i = 0; i < Tiles.Length; i++)
 	{
-		if (TileDistance(Tiles[i], GoOptions[0].Tile) < 2)
+		if (NearListedOption(Tiles[i], Existing))
 			continue;
 		M.Key = Sel.Key;
 		M.Tile = Tiles[i];
@@ -856,6 +895,20 @@ private function AppendObjectiveSpots(XComGameState_Unit UnitState, XGUnit Unit,
 		M.bIsDestination = false;
 		GoOptions.AddItem(M);
 	}
+}
+
+// True when Tile is within 2 tiles of one of the first Count options (a shooting spot, the
+// destination): the same place said twice is noise.
+private function bool NearListedOption(TTile Tile, int Count)
+{
+	local int i;
+
+	for (i = 0; i < Count && i < GoOptions.Length; i++)
+	{
+		if (TileDistance(Tile, GoOptions[i].Tile) < 2)
+			return true;
+	}
+	return false;
 }
 
 // The nearest tile, reachable ones first, the selected soldier could stand on AND interact with the
@@ -1108,7 +1161,9 @@ private function BuildCategory(int Category, TTile Origin, out array<AccessMarke
 		// a category empty on most missions costs a ring step on all of them.
 		AddEvac(Origin, Entries);
 		AddEnemyEvac(Origin, Entries);
-		AddAvengerRamp(Origin, Entries);
+		AddBoardingZone(class'X2AccessBoardingZone'.const.ZONE_RAMP, KEY_RAMP, Origin, Entries);
+		AddBoardingZone(class'X2AccessBoardingZone'.const.ZONE_ASCENSION, KEY_ASCENSION, Origin,
+			Entries);
 		break;
 	case CAT_ENEMIES:
 		// The Lost ride the ENEMY ring rather than one of their own: they are enemies, listed one
@@ -2056,42 +2111,55 @@ private function AddEvac(TTile Origin, out array<AccessMarker> Entries)
 	InsertByDistance(Origin, M, Entries);
 }
 
-// The Avenger's ramp on Avenger Defense (NS-144): one markers entry, on any map with the lift-off volume.
-// The tile is the nearest one the selected soldier would lift off from (X2AccessAvengerRamp.StandTile),
-// so the distance is the walk and slash plants there; "N of M on the ramp" counts the lift-off's own set.
-private function AddAvengerRamp(TTile Origin, out array<AccessMarker> Entries)
+// A boarding zone (X2AccessBoardingZone: the Avenger's ramp, NS-144; the Ascension Gate platform,
+// NS-150): one markers entry, on any map with the zone's volume. The tile is the nearest one the
+// selected soldier would go from (StandTile), so the distance is the walk and slash plants there; "N of
+// M on the ramp" counts the ability's own set and names who is still off once anyone is on.
+private function AddBoardingZone(int Zone, int Key, TTile Origin, out array<AccessMarker> Entries)
 {
-	local Volume Ramp;
+	local Volume ZoneVolume;
 	local XComGameState_Unit Active;
 	local AccessMarker M;
 	local vector Pos;
 	local string OffNames;
-	local int OnRamp, Total, bFound;
+	local int OnZone, Total, bFound;
 
-	Ramp = class'X2AccessAvengerRamp'.static.FindRamp();
-	if (Ramp == none)
+	ZoneVolume = class'X2AccessBoardingZone'.static.FindZone(Zone);
+	if (ZoneVolume == none)
 		return;
 
 	Active = class'X2AccessTileReader'.static.ActiveUnitState();
-	M.Tile = class'X2AccessAvengerRamp'.static.StandTile(Ramp, Active,
+	M.Tile = class'X2AccessBoardingZone'.static.StandTile(ZoneVolume, Active,
 		class'X2AccessTileReader'.static.ActiveUnitVisualizer(Active), Origin, bFound);
 	if (bFound == 0)
 	{
-		Pos = Ramp.Location;
+		Pos = ZoneVolume.Location;
 		M.Tile = `XWORLD.GetTileCoordinatesFromPosition(Pos);
 	}
 
-	class'X2AccessAvengerRamp'.static.CountOnRamp(Ramp, OnRamp, Total, OffNames);
-	M.Key = KEY_RAMP;
+	class'X2AccessBoardingZone'.static.CountOnRamp(ZoneVolume, OnZone, Total, OffNames);
+	M.Key = Key;
 	M.bIsDestination = true;
-	M.Label = class'X2AccessVocab'.default.AvengerRamp;
+	M.Label = class'X2AccessBoardingZone'.static.ZoneName(Zone);
 	if (Total > 0)
-		M.Detail = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.RampOnCount,
-			OnRamp, Total);
-	if (OffNames != "")
-		AppendComma(M.Detail, class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.RampNotOn,
-			OffNames));
+		M.Detail = class'X2AccessVocab'.static.Fill2(class'X2AccessBoardingZone'.static.ZoneCountText(Zone),
+			OnZone, Total);
+	// Who is still off, once anyone is on: with nobody on, the count already says it and the whole
+	// roster read out is noise (live 2026-11-10, six names on the first look at the platform).
+	if (OffNames != "" && OnZone > 0)
+		AppendComma(M.Detail, class'X2AccessVocab'.static.FillS(
+			class'X2AccessBoardingZone'.static.ZoneNotOnText(Zone), OffNames));
 	InsertByDistance(Origin, M, Entries);
+}
+
+// The boarding zone a markers key stands for, or -1.
+private function int BoardingZoneOfKey(int Key)
+{
+	if (Key == KEY_RAMP)
+		return class'X2AccessBoardingZone'.const.ZONE_RAMP;
+	if (Key == KEY_ASCENSION)
+		return class'X2AccessBoardingZone'.const.ZONE_ASCENSION;
+	return -1;
 }
 
 // The enemy extraction point (NS-138): the zone the ADVENT transport lands on, one entry in the markers

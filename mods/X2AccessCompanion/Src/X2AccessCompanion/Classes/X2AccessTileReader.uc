@@ -656,8 +656,9 @@ private function string DescribeTile(TTile Tile, bool bVerbose)
 	// simply sees. The oracle is X2AccessHelper's, shared with the object scanner's ring so the
 	// two surfaces cannot disagree about where the zone is.
 	AppendPart(Result, class'X2AccessHelper'.static.DescribeEvacZone(Tile));
-	// The Avenger's ramp on Avenger Defense, by the lift-off's own volume test (X2AccessAvengerRamp).
-	AppendPart(Result, class'X2AccessAvengerRamp'.static.ZoneWords(Tile));
+	// The Avenger's ramp and the Ascension Gate platform, by the volume test the mission uses
+	// (X2AccessBoardingZone).
+	AppendPart(Result, class'X2AccessBoardingZone'.static.ZoneWords(Tile));
 	AppendPart(Result, DescribeCoverEdges(TilePos, bVerbose, CueFlags));
 	// Who would see a soldier here, and whether that cover holds against them, straight after the
 	// cover it qualifies. Tiles nobody can stop on skip it for the reason they skip reachability.

@@ -33,6 +33,10 @@ class X2AccessHackingReader extends Object;
 // The Flash movie has three reward panels and the screen's own refresh loop stops at three.
 const MAX_CARDS = 3;
 
+// How far back HackRoll looks for the finalize context: the hack is the newest thing that happened,
+// and the meter runs before anything else can be submitted, so a few frames is plenty.
+const HACK_ROLL_LOOKBACK = 20;
+
 // Written by every entry point; read by native immediately after the ProcessEvent returns.
 var string NativeResult;
 
@@ -419,16 +423,25 @@ private function string DescribeCard(UIHackingScreen HackScreen, int Index)
 // m_rewardsTaken > SelectedHackRewardOption, and the award set is rebuilt the way the game
 // builds it rather than read off the lights.
 //
-// It also beats the banner Flash prints. AS_UpdateHackComplete picks its title from
-// HackRewards[RewardIndex].bBadThing, and RewardIndex falls back to slot 0 on a miss — so with an
-// ordinary (non-bBadThing) slot 0 the pad reads "Успех!" even when the gamble missed, because the
-// floor was still awarded. Neither the banner nor RewardIndex is retained in script anyway.
+// ⛔ m_rewardsTaken is only the FALLBACK (live 2026-11-09, Security Tower, slot 0 "Jammed"): with
+// a bBadThing slot 0 its threshold is the HIGHEST (100 - selected chance), so it does not light on
+// an ordinary win and the count runs one short of the index rule. Distraction landed (spent action
+// points came back) and this said "Nothing unlocked. Missed: Distraction". On a real mission the
+// game's own roll is in the history: InitiateHack submits FinalizeHackAbility's context, then
+// awards the selected card exactly when ResultContext.StatContestResult < GetHackChance(selected).
+// That context is asked first (HackRoll); the lights only answer where it was never written (the
+// tutorial replay).
+//
+// The line leads with the game's own banner title, chosen as AS_UpdateHackComplete chooses it:
+// HackFailedLabel when the card awarded (the selected one on a win, slot 0 otherwise) is a bad
+// thing, HackSuccessLabel otherwise. So an ordinary slot 0 reads success even when the gamble
+// missed, as the pad does, and the rest of the line says what was and was not won.
 private function string DescribeResult(UIHackingScreen HackScreen)
 {
-	local int Selected, Cards;
+	local int Selected, Cards, Roll;
 	local bool bWon;
 	local string Result, Unlocked;
-	local X2HackRewardTemplate Floor, Gamble;
+	local X2HackRewardTemplate Floor, Gamble, Awarded;
 
 	Cards = CardCount(HackScreen);
 	Selected = HackScreen.SelectedHackRewardOption;
@@ -436,7 +449,10 @@ private function string DescribeResult(UIHackingScreen HackScreen)
 		Selected = 0;
 
 	// Card 0 is not selectable, so a selection of 0 means this hack offered no gamble at all.
-	bWon = Selected > 0 && HackScreen.m_rewardsTaken > Selected;
+	if (Selected > 0 && HackRoll(HackScreen, Roll))
+		bWon = Roll < HackScreen.GetHackChance(Selected);
+	else
+		bWon = Selected > 0 && HackScreen.m_rewardsTaken > Selected;
 
 	if (Cards > 0)
 		Floor = HackScreen.HackRewards[0];
@@ -452,10 +468,13 @@ private function string DescribeResult(UIHackingScreen HackScreen)
 	if (bWon && Gamble != none)
 		AppendComma(Unlocked, Gamble.GetFriendlyName());
 
+	Awarded = bWon ? Gamble : Floor;
+	if (Awarded != none)
+		Result = Awarded.bBadThing ? HackScreen.HackFailedLabel : HackScreen.HackSuccessLabel;
 	if (Unlocked != "")
-		Result = HackScreen.strRewardUnlockedLabel $ ":" @ Unlocked;
+		AppendPart(Result, HackScreen.strRewardUnlockedLabel $ ":" @ Unlocked);
 	else
-		Result = class'X2AccessVocab'.default.NothingUnlocked;
+		AppendPart(Result, class'X2AccessVocab'.default.NothingUnlocked);
 
 	// Naming the gamble that did not land, with the card's own failure strip — which is the line
 	// that matters when slot 0 is a bad thing, because then missing does not mean "nothing".
@@ -472,6 +491,31 @@ private function string DescribeResult(UIHackingScreen HackScreen)
 
 	AppendPart(Result, HackScreen.HackCompleteAnyKeyToContinue);
 	return Result;
+}
+
+// The game's roll for this hack: the newest ability context in the history made by the screen's
+// FinalizeHackAbility against its target. False when there is none (the tutorial replays recorded
+// frames and never submits one), and the caller falls back to the lights.
+private function bool HackRoll(UIHackingScreen HackScreen, out int Roll)
+{
+	local XComGameStateContext_Ability Context;
+	local int AbilityID, TargetID;
+
+	if (HackScreen.FinalizeHackAbility == none || HackScreen.OriginalContext == none)
+		return false;
+	AbilityID = HackScreen.FinalizeHackAbility.ObjectID;
+	TargetID = HackScreen.OriginalContext.InputContext.PrimaryTarget.ObjectID;
+	foreach `XCOMHISTORY.IterateContextsByClassType(class'XComGameStateContext_Ability', Context, ,
+		true, HACK_ROLL_LOOKBACK)
+	{
+		if (Context.InputContext.AbilityRef.ObjectID == AbilityID
+			&& Context.InputContext.PrimaryTarget.ObjectID == TargetID)
+		{
+			Roll = Context.ResultContext.StatContestResult;
+			return true;
+		}
+	}
+	return false;
 }
 
 // Two short verbs, spoken once when the screen opens. This is the one place the project puts

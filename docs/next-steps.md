@@ -43,6 +43,9 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-145](#ns-145-evac-go-there-lands-outside-the-zone-and-no-evac-spot-finder) | fixed-unverified | P1 | Evac go-there lands outside the zone, and no evac spot finder |
 | [NS-146](#ns-146-go-there-toward-a-far-enemy-offers-no-dash-and-barely-closes-in) | fixed-unverified | P1 | Go-there toward a far enemy offers no dash and barely closes in |
 | [NS-147](#ns-147-dash-spots-toward-an-enemy-are-dropped-when-they-leave-no-shot) | fixed-unverified | P1 | Dash spots toward an enemy are dropped when they leave no shot |
+| [NS-148](#ns-148-x-on-a-far-enemy-or-evac-zone-offers-no-short-move) | fixed-unverified | P1 | X on a far enemy or evac zone offers no short move |
+| [NS-149](#ns-149-a-won-hack-is-announced-as-missed) | fixed-unverified | P1 | A won hack is announced as missed |
+| [NS-150](#ns-150-the-ascension-gate-platform-is-not-located) | fixed-unverified | P1 | The Ascension Gate platform is not located |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1171,6 +1174,47 @@ Checked live 2026-11-09 against a dropped test trooper (Quinn, 2 actions): LT+B 
 shoot after moving, High Cover, ..., 1 in sight, Dash" spots and LT+X the one-move "Shot on Advent Trooper"
 spots; after Run and Gun the dash spots read "Shot on Advent Trooper, ..., Dash". Hear in real play: a soldier
 with one action, and Fire Weapon still available after a Run and Gun dash.
+
+### NS-148 X on a far enemy or evac zone offers no short move
+`fixed-unverified` · `P1` · `X2AccessObjectScanner.BuildGoOptions` / `AppendTowardIfShort` / `AppendObjectiveSpots`
+
+User 2026-11-09 (Protect Device, Archon 26 tiles away): LT+X said "No one-move spot for Archon". The shooting
+spots were all dash spots, and the ground toward the enemy was only added when no tile had a shot and the tile
+beside the enemy was out of reach. Built: when the shooting spots leave either move set empty, the spots toward
+the enemy are appended; with no shooting spot at all they are appended always. Spots within 2 tiles of an
+option already listed are skipped. Same gap on the evac zone and the Avenger ramp (user 2026-11-10, zone 60
+tiles west): their go-there held only the zone tile, so LT+B repeated "Evac zone, 60 tiles west, Out of range"
+and LT+X had nothing; they now get the ground toward the zone by the same rule (`AppendTowardIfShort`).
+
+Checked live 2026-11-10 (stronghold save, Romero 37 tiles from an Elite Lancer and 36 from the platform): LT+X
+and LT+B each gave cover spots toward them. Hear: an enemy beyond one move with a dash shot: LT+X gives a short move toward it, LT+B the dash shots first;
+an enemy behind a wall in reach: the refusal and then moves toward it on both keys; a far evac zone: LT+X a short
+move toward it, LT+B the zone entry then dash spots toward it.
+
+### NS-149 A won hack is announced as missed
+`fixed-unverified` · `P1` · `X2AccessHackingReader.DescribeResult` / `HackRoll`
+
+User 2026-11-09 (Protect Device, Romero hacks a Security Tower, slot 0 "Jammed", Distraction 82 percent): the
+reveal said "Nothing unlocked. Missed: Distraction. On Fail: Feedback Effect. Feedback: Jammed", yet Karlsen's
+spent actions came back. A bad-thing slot 0 does not light on a win, so `m_rewardsTaken` ran one short. Built:
+the result comes from the game's own roll in the history (`StatContestResult < GetHackChance(selected)`), the
+lights only as the tutorial fallback, and the line leads with the game's banner title (success or failed).
+
+Hear: a Security Tower or robot hack won reads the success title and "Unlocked: <card>"; a miss reads the failed
+title, "Missed: <card>" and the feedback; the tutorial door still reads right.
+
+### NS-150 The Ascension Gate platform is not located
+`fixed-unverified` · `P1` · `X2AccessBoardingZone.uc`, `X2AccessObjectScanner.AddBoardingZone`, `X2AccessTileReader.DescribeTile`
+
+User 2026-11-10 (Chosen Stronghold): the squad must stand on the Ascension Gate platform when the gate is
+activated, units off it return to the Avenger, and which tiles were the platform was not clear. Built, on the
+Avenger ramp's code (renamed `X2AccessBoardingZone`): the volume tagged `AscensionVolume` is a markers entry
+"Ascension Gate platform, N of M on the platform" (names who is off once anyone is on), a go-there to a free
+platform tile, and a word in the tile line. Checked live on the 12:39 AM stronghold save with a cheat teleport:
+the word lands on the raised tiles beside the gate and nowhere around them, the count went 0 to 1 of 6.
+
+Hear: in real play, everyone on reads "6 of 6" and Activate Ascension Gate takes the whole squad; one soldier
+off is named and stays behind.
 
 ### NS-133 Last known enemy positions in the scanner
 `fixed-unverified` · `P2` · `X2AccessLastSeen.uc`, `X2AccessObjectScanner.uc`, go-there (`surfaces/tactical.md`)
