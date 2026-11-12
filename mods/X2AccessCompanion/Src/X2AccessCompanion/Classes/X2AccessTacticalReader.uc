@@ -91,6 +91,7 @@ struct ThrowCand
 	var int Ring;
 	var int Centre;
 	var int Dist;
+	var int Blocked;
 };
 var array<TTile> ThrowSpots;
 var array<int> ThrowSpotHits;
@@ -2120,6 +2121,10 @@ private function bool SpotBetter(ThrowCand A, ThrowCand B)
 	NetB = B.Enemies - B.Civs;
 	if (NetA != NetB)
 		return NetA > NetB;
+	// A spot whose arc is blocked short of the aim (it still hits, at its landing) ranks after every
+	// clean spot with the same enemy count.
+	if (A.Blocked != B.Blocked)
+		return A.Blocked < B.Blocked;
 	if (A.Ring != B.Ring)
 		return A.Ring < B.Ring;
 	if (A.Centre != B.Centre)
@@ -2181,10 +2186,11 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 	local XComGameStateHistory History;
 	local XComGameState_Unit Unit;
 	local ThrowCand C;
-	local TTile T, LandTile;
-	local vector Pos, ShooterPos, OrigPos, Land;
+	local TTile T, LandTile, LandTile2;
+	local vector Pos, ShooterPos, OrigPos, Land, Land2;
 	local float RangeUnits;
 	local int RadiusTiles, i, j, AX, AY, DX, DY, Key, Pushes, Enemies, Civs, Ring, Centre, Ins;
+	local int Enemies2, Civs2, Ring2, Centre2;
 	local bool bDup, bPoolCut;
 
 	ThrowSpots.Length = 0;
@@ -2274,16 +2280,50 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 		if (!LandingAt(Method, Cursor, WorldData, Pool[i].T, Land))
 			continue;
 		LandTile = WorldData.GetTileCoordinatesFromPosition(Land);
-		bDup = false;
-		for (j = 0; j < Good.Length && !bDup; j++)
-			bDup = Good[j].Land.X == LandTile.X && Good[j].Land.Y == LandTile.Y
-				&& Good[j].Land.Z == LandTile.Z;
-		if (bDup)
-			continue;
 		if (!ScoreSpot(AbilityState, Shooter, Land, SelectedID, RadiusTiles, Enemies, Civs, Ring,
 			Centre))
 			continue;
 		C = Pool[i];
+		C.Blocked = 0;
+		if (LandTile.X != C.T.X || LandTile.Y != C.T.Y)
+		{
+			// The arc comes down short of the pushed tile. Aim at the landing tile itself: when that
+			// lands on itself and still qualifies, the spot is clean and reads without "Blocked".
+			Pushes++;
+			C.Blocked = 1;
+			if (LandingAt(Method, Cursor, WorldData, LandTile, Land2))
+			{
+				LandTile2 = WorldData.GetTileCoordinatesFromPosition(Land2);
+				if (LandTile2.X == LandTile.X && LandTile2.Y == LandTile.Y
+					&& ScoreSpot(AbilityState, Shooter, Land2, SelectedID, RadiusTiles, Enemies2,
+						Civs2, Ring2, Centre2))
+				{
+					C.T = LandTile;
+					C.Blocked = 0;
+					LandTile = LandTile2;
+					Enemies = Enemies2;
+					Civs = Civs2;
+					Ring = Ring2;
+					Centre = Centre2;
+				}
+			}
+		}
+		// Spots that collapse onto the same landing are one; a clean one replaces a blocked one.
+		bDup = false;
+		for (j = 0; j < Good.Length && !bDup; j++)
+		{
+			if (Good[j].Land.X == LandTile.X && Good[j].Land.Y == LandTile.Y
+				&& Good[j].Land.Z == LandTile.Z)
+			{
+				if (Good[j].Blocked != 0 && C.Blocked == 0)
+					Good.Remove(j, 1);
+				else
+					bDup = true;
+				break;
+			}
+		}
+		if (bDup)
+			continue;
 		C.Land = LandTile;
 		C.Enemies = Enemies;
 		C.Civs = Civs;
