@@ -99,6 +99,7 @@ var int ThrowSpotAbilityID;
 var int ThrowSpotHistory;
 var int ThrowSpotTarget;
 var TTile ThrowSpotHome;
+var bool bThrowSpotsCut;
 // Candidates ranked by their blast at the aim tile before any arc is resolved, how many of them are
 // pushed to resolve a real landing, and how many verified spots are kept.
 const THROW_SPOT_POOL = 40;
@@ -2184,10 +2185,11 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 	local vector Pos, ShooterPos, OrigPos, Land;
 	local float RangeUnits;
 	local int RadiusTiles, i, j, AX, AY, DX, DY, Key, Pushes, Enemies, Civs, Ring, Centre, Ins;
-	local bool bDup;
+	local bool bDup, bPoolCut;
 
 	ThrowSpots.Length = 0;
 	ThrowSpotHits.Length = 0;
+	bThrowSpotsCut = false;
 	History = `XCOMHISTORY;
 	RadiusTiles = BlastRadiusTiles(AbilityState);
 	if (RadiusTiles <= 0)
@@ -2249,10 +2251,16 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 					}
 				}
 				if (Ins >= THROW_SPOT_POOL)
+				{
+					bPoolCut = true;
 					continue;
+				}
 				Pool.InsertItem(Ins, C);
 				if (Pool.Length > THROW_SPOT_POOL)
+				{
 					Pool.Length = THROW_SPOT_POOL;
+					bPoolCut = true;
+				}
 			}
 		}
 	}
@@ -2292,6 +2300,12 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 		}
 		Good.InsertItem(Ins, C);
 	}
+	// A cap that drops candidates must be loud: the kept list stopped at its limit with candidates left
+	// unverified, which the first spot's line says.
+	if (Good.Length >= THROW_SPOT_KEEP && i < Pool.Length)
+		bThrowSpotsCut = true;
+	if (bPoolCut || bThrowSpotsCut)
+		`log("X2Access: throw spots truncated, pool cut" @ bPoolCut @ "keep cut" @ bThrowSpotsCut @ "pool" @ Pool.Length @ "kept" @ Good.Length, , 'X2Access');
 	// Put the aim back where the player last heard it, and the path with it.
 	Cursor.CursorSetLocation(OrigPos, false, false);
 	ArcLanding(Method, Land);
@@ -2312,7 +2326,9 @@ private function bool JumpToThrowSpot(XComGameState_Ability AbilityState, XComGa
 {
 	local int Idx, Tries;
 	local string Line, Hits;
+	local vector OrigPos, Land;
 
+	OrigPos = Cursor.GetCursorFeetLocation();
 	// A jump from a stale activation must not restore that activation's tile (FreeAimGoToMarker).
 	if (AimAbilityID != AbilityState.ObjectID)
 		ResetAim();
@@ -2339,11 +2355,17 @@ private function bool JumpToThrowSpot(XComGameState_Ability AbilityState, XComGa
 				class'X2AccessVocab'.default.ThrowSpotHits_Few,
 				class'X2AccessVocab'.default.ThrowSpotHits_Many);
 			AppendComma(Line, Hits);
+			if (bThrowSpotsCut && Idx == 0)
+				AppendPart(Line, class'X2AccessVocab'.static.Fill1(
+					class'X2AccessVocab'.default.ThrowSpotsCapped, ThrowSpots.Length));
 			AppendPart(Line, DescribeAim(AbilityState, Shooter, Method, AimTile(), false));
 			NativeResult = Line;
 			return true;
 		}
 	}
+	// No spot took: PushAim restores only a planted aim, so put the cursor and the path back.
+	Cursor.CursorSetLocation(OrigPos, false, false);
+	ArcLanding(Method, Land);
 	return false;
 }
 
@@ -2822,6 +2844,10 @@ private function bool ArcLanding(X2TargetingMethod Method, out vector LandPos)
 		Path.CalculateBlasterBombTrajectoryToTarget();
 	else
 		Path.UpdateTrajectory();
+	// GetEndPosition asserts on an empty path and the assert is a no-op in retail: it would read
+	// keyframe -1, a zero vector, and give a bogus landing at the origin.
+	if (Path.iNumKeyframes <= 0)
+		return false;
 	if (Method.IsA('X2TargetingMethod_Grenade'))
 	{
 		Method.GetTargetLocations(Locs);
@@ -3067,7 +3093,7 @@ private function int UnitRing(XComGameState_Unit Unit, TTile BlastTile, int Radi
 }
 
 // A unit's name with where it stands in the blast, for an ability with a radius: the centre ring
-// says "at the centre", the outermost ring "at the edge", and anything between is the bare name.
+// says "at the centre", the outermost ring (the radius itself) "at the edge", and anything between is the bare name.
 // Only the ORDER of the words is ours; the rings are the ones ApplyFalloff scales damage by.
 private function string RingName(XComGameState_Unit Unit, string UnitName, TTile BlastTile,
 	int RadiusTiles)
@@ -3079,7 +3105,7 @@ private function string RingName(XComGameState_Unit Unit, string UnitName, TTile
 	Ring = UnitRing(Unit, BlastTile, RadiusTiles);
 	if (Ring == 0)
 		return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.VictimAtCentre, UnitName);
-	if (Ring >= RadiusTiles - 1)
+	if (Ring >= RadiusTiles)
 		return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.VictimAtEdge, UnitName);
 	return UnitName;
 }

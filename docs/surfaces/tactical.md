@@ -857,7 +857,7 @@ reports the mode through `NativeState`, published by `TacticalHUD::OnTick`'s exi
   from that (rare: the world changed), as "Blocked, lands X" plus the blast at the new landing, and stays quiet
   while the left stick is still moving the cursor (`FreeAimSettle` owns that line).
 - **Centre and edge (NS-153).** Each unit named in a radius blast (enemies, friends, civilians) carries where it
-  stands: ring 0 reads "<name> at the centre", the outermost ring (`ring >= radius tiles - 1`) "<name> at the
+  stands: ring 0 reads "<name> at the centre", the outermost ring only (`ring == radius tiles`, where ApplyFalloff gives half damage) "<name> at the
   edge", anything between the bare name (`RingName`, `VictimAtCentre` / `VictimAtEdge`). The ring is the one
   `X2Effect_ApplyWeaponDamage.ApplyFalloff` uses: Chebyshev tile distance from the landing tile to the unit's
   CLOSEST visibility tile at or below its keystone Z (`GetKeystoneVisibilityLocation`,

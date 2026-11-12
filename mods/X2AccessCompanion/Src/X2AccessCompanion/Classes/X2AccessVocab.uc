@@ -507,6 +507,7 @@ var localized string EvacSpotOf;
 var localized string NoEvacSpot;
 var localized string NoSpotsForAbility;
 var localized string NoThrowSpot;
+var localized string ThrowSpotsCapped;
 var localized string ThrowSpotOf;
 var localized string ThrowSpotHits_One;
 var localized string ThrowSpotHits_Few;
