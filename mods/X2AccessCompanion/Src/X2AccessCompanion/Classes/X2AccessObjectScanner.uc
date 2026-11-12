@@ -426,6 +426,8 @@ function GoThere(int Delta, int MoveSet)
 			if (GoOptions[i].MoveSet == 0)
 				GoOptions[i].MoveSet = ClassifyOption(GoOptions[i], UnitState, Unit);
 		}
+		if (Cat != CAT_POSITIONS)
+			MoveUnreachableLast(Unit);
 	}
 
 	// The ring itself is empty (no soldier, nothing to recommend): its own empty line, not a set's.
@@ -442,8 +444,20 @@ function GoThere(int Delta, int MoveSet)
 	Count = 0;
 	for (i = 0; i < GoOptions.Length; i++)
 	{
-		if (InMoveSet(GoOptions[i], MoveSet))
+		// An out-of-reach destination alone does not make a dash set: as its only step, A took the
+		// game's clamped few-tile move (NS-152), so the set counts as empty and falls back below.
+		if (InMoveSet(GoOptions[i], MoveSet)
+			&& !(MoveSet == 2 && GoOptions[i].bIsDestination && OutOfReach(Unit, GoOptions[i].Tile)))
 			Count++;
+	}
+	if (Count > 0)
+	{
+		Count = 0;
+		for (i = 0; i < GoOptions.Length; i++)
+		{
+			if (InMoveSet(GoOptions[i], MoveSet))
+				Count++;
+		}
 	}
 	// An empty dash set with a one-move set behind it (a crate every spot of which is within one move):
 	// a bare "No dash spot" read as unreachable. Speak the one-move set's spot, as LT+X would, behind
@@ -527,6 +541,28 @@ function GoThere(int Delta, int MoveSet)
 		NativeResult = RefusalText $ "." @ NativeResult;
 	// A flanked spot's tone replaces its word; every other spot cancels a tone still queued.
 	class'X2AccessCoverCues'.static.Play(GoOptions[OptIdx].CoverFlags);
+}
+
+// A destination out of reach this turn is kept on the dash set (ClassifyOption) but goes to its END:
+// first, it was the first LT+B on a far marker, and A on it takes the game's clamped few-tile step
+// ("Out of range. Nearest 3 tiles south"), then the next soldier's "Nearest 2 tiles north", which is
+// the squad shuffling under the Ascension Gate platform (live 2026-11-10, NS-152). The spots that make
+// real ground toward it now come first. Order among the rest is kept.
+private function MoveUnreachableLast(XGUnit Unit)
+{
+	local array<AccessMarker> Far;
+	local int i;
+
+	for (i = GoOptions.Length - 1; i >= 0; i--)
+	{
+		if (GoOptions[i].MoveSet == 2 && GoOptions[i].bIsDestination && OutOfReach(Unit, GoOptions[i].Tile))
+		{
+			Far.InsertItem(0, GoOptions[i]);
+			GoOptions.Remove(i, 1);
+		}
+	}
+	for (i = 0; i < Far.Length; i++)
+		GoOptions.AddItem(Far[i]);
 }
 
 // Which set an option of the go-there list belongs to (see AccessMarker.MoveSet). The option tile's
@@ -740,12 +776,15 @@ private function BuildGoOptions(AccessMarker Sel, int Category, XComGameState_Un
 	// spots that gain ground toward it.
 	if ((Category == CAT_MARKERS || Category == CAT_INTERACT) && Unit != none)
 	{
-		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit, Sel.Tile, Tiles,
-			Labels, Details, Flanks);
 		M.Key = Sel.Key;
 		// An interactive object has tiles the GAME lets a soldier act on it from; the nearest standable
 		// tile by distance is often not one of them (a crate offers its action on one side only).
 		M.Tile = GoDestination(UnitState, Unit, Sel.Key, Sel.Tile, bStandable);
+		// The spots head for that tile, not the object's own: the game finds no route to a tile nobody
+		// can stand on (the Ascension Gate itself, live 2026-11-10), and the ranking then fell back to a
+		// straight line under the raised platform (NS-152).
+		class'X2AccessPositionAdvisor'.static.BuildObjectiveSpots(UnitState, Unit,
+			(bStandable != 0) ? M.Tile : Sel.Tile, Tiles, Labels, Details, Flanks);
 		M.Label = Sel.Label;
 		M.Detail = "";
 		M.Dist = (bStandable != 0) ? 0 : -1;   // -1: nowhere to stand, so in neither move set

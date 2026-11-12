@@ -1029,6 +1029,12 @@ Button1 `OnCancelClicked`) through `InvokeScreenVerb`. A `Hide()`n button keeps 
   classic screen. The PsiOp screen draws that icon from a DIFFERENT list — the unit's
   `GetEarnedSoldierAbilities()` entry 0, or the locked placeholder when it has no template — and
   the reader mirrors that separately. The hero screen keeps its columns. Unverified live.
+- ⛔ **The classic screen's free pick is at the LOWEST unassigned rank, not the newest.**
+  `PopulateData` marks `SetPromote(true)` on the first rank at or below the unit's own with no
+  ability taken and draws every unassigned rank above it disabled. The reader offered the pick only
+  at `GetRank() - 1`, so a reward Colonel read "no choice left at this rank" on Corporal through
+  Major (user 2026-11-10). `FirstPickRank` mirrors the game; the ranks waiting above it are the
+  `later` state ("choose at an earlier rank first"), never `spent`. NS-151.
 - The mission blade's GOps IGNORE button (`UIMission_GOps.IgnoreButton`, a widget of its own, not
   `Button2`) was never offered; it is `BTN_IGNORE` now. A sitrep's description opens with its own
   name ("The Lost" over "The Lost are known..."), so `X2AccessHelper.JoinNameAndDescription` drops

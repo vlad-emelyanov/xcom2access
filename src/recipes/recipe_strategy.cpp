@@ -5098,6 +5098,10 @@ std::string PromotionStateWord(const std::string& state)
         return Vocab::PromoPrereq;
     if (state == "spent")
         return Vocab::PromoSpent;
+    // A rank waiting behind a LOWER unassigned one (a soldier who arrived already ranked): the
+    // screen draws it disabled until the lower pick is made, which is not the same as spent.
+    if (state == "later")
+        return Vocab::PromoLater;
     return std::string(); // locked — the game's own placeholder title already says so
 }
 

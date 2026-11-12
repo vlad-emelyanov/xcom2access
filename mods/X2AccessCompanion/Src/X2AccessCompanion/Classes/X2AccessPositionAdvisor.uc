@@ -66,6 +66,7 @@ struct PosCandidate
 	var int Score;       // stage one: Base plus the cover proxy; stage two: the final score
 	var int SortKey;     // Score with the path cost as the tie break
 	var float Cost;
+	var int Progress;    // tiles the move takes off the way to the objective, when that term is on
 	var bool bDash;
 	var bool bOwnTile;
 	var bool bLoot;
@@ -82,6 +83,9 @@ const SCORE_MAX = 80;     // candidates that get the visibility queries in stage
 const TOP_N = 5;          // entries spoken
 const DEDUP_MIN = 3;      // tiles; two entries nearer than this are one spot
 const SQUAD_FAR = 10;     // tiles; further than this from every squadmate costs points
+const ROUTE_NEAR = 30;    // tiles; the objective route is kept this far out from the soldier
+const ROUTE_SLACK = 2;    // tiles; how far past its own walking cost a tile may claim route progress
+const ROUTE_BAND = 3;     // tiles; how far off the route a tile may still claim progress along it
 const SHOT_PROBE_MAX = 240; // target mode: tiles that get the per-tile has-a-shot query
 
 // Reinforcement drop weights. A drop due in one turn (Countdown 1) lands before the soldier acts
@@ -168,6 +172,8 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	local array<float> EnemySightSq;
 	local array<vector> EnemyPos, LootPos;
 	local array<PosCandidate> Pool, Ranked;
+	local array<TTile> Route;
+	local array<float> RouteLeft;
 	local PosCandidate C;
 	local TTile T, Origin, CacheOrigin, LootTile, TargetTile;
 	local float MaxCost, Radius;
@@ -284,10 +290,14 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 	// Asked once here, not per tile: whether a dash leaves a point to shoot with.
 	bDashKeepsShot = CanShootAfterMove(UnitState, true, false);
 
+	// The way to the objective, once per build, only when the progress term is on (PriceCheap).
+	if (bHaveObjective && (EnemyPos.Length == 0 || bForceObjective))
+		BuildRoute(UnitState, Origin, ObjectiveTile, Route, RouteLeft);
+
 	// Stage one. The soldier's own tile is always a candidate: staying put can be the best answer,
 	// and a list that never said so would push every soldier off good cover.
 	if (PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective, bForceObjective,
-		bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
+		bDashKeepsShot, ObjectiveTile, Route, RouteLeft, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
 		LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 	{
 		Priced++;
@@ -306,7 +316,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		}
 		Considered++;
 		if (PriceCheap(UnitState, Unit, T, Origin, false, bHaveObjective, bForceObjective,
-			bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
+			bDashKeepsShot, ObjectiveTile, Route, RouteLeft, TargetID != 0, TargetTile, SightTiles, EnemyPos, SquadTiles,
 			LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 		{
 			Priced++;
@@ -325,7 +335,7 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		}
 	}
 	if (!bOwnInPool && PriceCheap(UnitState, Unit, Origin, Origin, true, bHaveObjective,
-		bForceObjective, bDashKeepsShot, ObjectiveTile, TargetID != 0, TargetTile, SightTiles, EnemyPos,
+		bForceObjective, bDashKeepsShot, ObjectiveTile, Route, RouteLeft, TargetID != 0, TargetTile, SightTiles, EnemyPos,
 		SquadTiles, LootPos, LootTurns, PointTiles, PointTurns, PointKinds, C))
 		Pool.AddItem(C);
 
@@ -376,6 +386,11 @@ private static function BuildCore(XComGameState_Unit UnitState, XGUnit Unit, boo
 		}
 		else if (OutTiles.Length >= TOP_N)
 			break;
+		// Objective mode never offers a move that loses ground: the dash set was otherwise filled with the
+		// best of the backward tiles when every dash left the route (Thompson above a ladder out of dash
+		// range, live 2026-11-10, NS-152). An emptied set falls back to the other (GoThere).
+		if (bForceObjective && Ranked[i].Progress < 0)
+			continue;
 		bFar = true;
 		for (j = 0; j < OutTiles.Length; j++)
 		{
@@ -520,7 +535,7 @@ private static function bool HasShotFrom(XComGameState_Unit UnitState, TTile T, 
 // point summary and its Base score, and C.Score is Base plus a trace-free cover proxy.
 private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Unit, TTile T,
 	TTile Origin, bool bOwn, bool bHaveObjective, bool bForceObjective, bool bDashKeepsShot,
-	TTile ObjectiveTile,
+	TTile ObjectiveTile, out array<TTile> Route, out array<float> RouteLeft,
 	bool bTarget, TTile TargetTile, int SightTiles, out array<vector> EnemyPos,
 	out array<TTile> SquadTiles, out array<vector> LootPos, out array<int> LootTurns,
 	out array<TTile> PointTiles, out array<int> PointTurns, out array<int> PointKinds,
@@ -619,13 +634,17 @@ private static function bool PriceCheap(XComGameState_Unit UnitState, XGUnit Uni
 		C.Base += Clamp(T.Z - Origin.Z, 0, 4) * 2;
 
 	// The way to the objective. With no enemy in view this is the main term, not a tie break:
-	// progress is the tiles the move takes off the straight tile distance to the nearest marker (not
-	// a walked path, which the game offers no cheap query for), four points a tile, so ground gained
+	// progress is the tiles the move takes off the way still to go (DistanceToGo: along the game's own
+	// route to the marker when it has one, NS-152), four points a tile, so ground gained
 	// outweighs a cover step (10 a level) and a dash (15). With enemies in view it stays off, as it
 	// always was, unless the caller asked for objective mode (a marker selected on the scanner).
 	if (bHaveObjective && (!bEnemies || bForceObjective))
 	{
-		Progress = TileDistance(Origin, ObjectiveTile) - TileDistance(T, ObjectiveTile);
+		// The route starts on the soldier's tile, so its first entry is the soldier's way to go.
+		Progress = Round((Route.Length > 0 ? RouteLeft[0]
+			: StepDistance(Origin, ObjectiveTile)) - DistanceToGo(T, ObjectiveTile, Route, RouteLeft,
+			C.Cost));
+		C.Progress = Progress;
 		C.Base += Clamp(Progress, -12, 20) * 4;
 	}
 
@@ -1010,6 +1029,111 @@ private static function InsertBounded(out array<PosCandidate> Pool, PosCandidate
 	Pool[i] = C;
 	if (Pool.Length > MaxLen)
 		Pool.Remove(MaxLen, Pool.Length - MaxLen);
+}
+
+// The game's own path from the soldier to the objective (X2PathSolver.BuildPath, unlimited by the
+// move range, the call the Archon's and the Gremlin's moves make), and for each route tile the
+// distance still to walk from it. A straight line was what NS-152 broke on: with the larger axis as
+// the measure, a dash across it (north or south, toward a gate 28 tiles west) took nothing off, so the
+// squad picked high cover on either side turn after turn and circled. Only the stretch near the
+// soldier is kept; tiles past ROUTE_NEAR are folded into the remaining figure. Empty when the game
+// finds no path (the marker tile itself not standable), and DistanceToGo then measures straight.
+private static function BuildRoute(XComGameState_Unit UnitState, TTile Origin, TTile ObjectiveTile,
+	out array<TTile> Route, out array<float> RouteLeft)
+{
+	local array<TTile> Path;
+	local float Left;
+	local int i, Keep;
+
+	Route.Length = 0;
+	RouteLeft.Length = 0;
+	if (!class'X2PathSolver'.static.BuildPath(UnitState, Origin, ObjectiveTile, Path, false)
+		|| Path.Length < 2)
+	{
+		`log("X2Access: positions found no route to the objective so progress is measured straight", , 'X2Access');
+		return;
+	}
+	// The distance-to-go of the soldier's own tile is read off the first entry (PriceCheap).
+	if (!class'X2AccessTileReader'.static.SameTile(Path[0], Origin))
+		Path.InsertItem(0, Origin);
+
+	Keep = Path.Length;
+	for (i = 0; i < Path.Length; i++)
+	{
+		if (TileDistance(Origin, Path[i]) > ROUTE_NEAR)
+		{
+			Keep = i + 1;
+			break;
+		}
+	}
+
+	RouteLeft.Length = Path.Length;
+	Left = 0;
+	RouteLeft[Path.Length - 1] = 0;
+	for (i = Path.Length - 2; i >= 0; i--)
+	{
+		Left += StepDistance(Path[i], Path[i + 1]);
+		RouteLeft[i] = Left;
+	}
+	RouteLeft.Length = Keep;
+	for (i = 0; i < Keep; i++)
+		Route.AddItem(Path[i]);
+	`log("X2Access: positions route tiles" @ Path.Length @ "left" @ RouteLeft[0] @ "from" @ Origin.X @ Origin.Y @ Origin.Z
+		@ "to" @ ObjectiveTile.X @ ObjectiveTile.Y @ ObjectiveTile.Z @ "via" @ Path[Min(8, Path.Length - 1)].X
+		@ Path[Min(8, Path.Length - 1)].Y @ Path[Min(8, Path.Length - 1)].Z @ "then" @ Path[Min(16, Path.Length - 1)].X
+		@ Path[Min(16, Path.Length - 1)].Y @ Path[Min(16, Path.Length - 1)].Z, , 'X2Access');
+}
+
+// How far a tile still is from the objective: through the nearest kept route tile when there is a
+// route (the cheapest of "step over to route tile i, then walk the rest of the route"), else the
+// straight StepDistance. ⛔ Only route tiles no further along than the tile's own walking cost
+// (Cost, the reachable-tiles cache's) plus ROUTE_SLACK count: a route that loops round to a raised
+// platform ends right beside where it starts, and a tile one floor up near the platform's edge, a
+// straight step from the route's last tiles but fifty tiles of walking from them, read as almost
+// there (live 2026-11-10, NS-152). ⛔ And only route tiles within ROUTE_BAND of the tile: a step
+// over to a far route tile is a straight line through whatever stands between, and Thompson's best
+// dash went to a tile beside Traksa, 5 tiles "along" his route through the platform's wall and 58
+// walking tiles from the platform. A tile off the corridor is measured from the route's start, so
+// leaving the route reads as losing ground.
+private static function float DistanceToGo(TTile T, TTile ObjectiveTile, out array<TTile> Route,
+	out array<float> RouteLeft, float Cost)
+{
+	local float Best, D;
+	local int i;
+
+	if (Route.Length == 0)
+		return StepDistance(T, ObjectiveTile);
+	Best = StepDistance(T, Route[0]) + RouteLeft[0];
+	for (i = 1; i < Route.Length; i++)
+	{
+		if (RouteLeft[0] - RouteLeft[i] > Cost + ROUTE_SLACK)
+			break;
+		D = StepDistance(T, Route[i]);
+		if (D > ROUTE_BAND)
+			continue;
+		D += RouteLeft[i];
+		if (D < Best)
+			Best = D;
+	}
+	return Best;
+}
+
+// A walking distance in tiles: a diagonal step counts one and a half, so closing in on BOTH axes is
+// progress, unlike TileDistance, where only the larger axis counts. Height counts in full.
+private static function float StepDistance(TTile A, TTile B)
+{
+	local int DX, DY, DZ;
+
+	DX = A.X - B.X;
+	DY = A.Y - B.Y;
+	DZ = A.Z - B.Z;
+	if (DX < 0)
+		DX = -DX;
+	if (DY < 0)
+		DY = -DY;
+	if (DZ < 0)
+		DZ = -DZ;
+	return float(Max(DX, DY)) + float(Min(DX, DY)) * 0.5 + float(DZ);
 }
 
 // The scanner's distance: max axis in the plane plus the height difference.

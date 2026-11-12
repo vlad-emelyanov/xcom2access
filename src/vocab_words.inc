@@ -272,6 +272,7 @@
     "PromoUnaffordable",
     "PromoPrereq",
     "PromoSpent",
+    "PromoLater",
     "PersonnelSortBy",
     "SortAscending",
     "SortDescending",

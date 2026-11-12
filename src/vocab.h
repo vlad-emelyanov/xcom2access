@@ -634,6 +634,7 @@ inline constexpr Word PromoAvailable{"PromoAvailable"};
 inline constexpr Word PromoUnaffordable{"PromoUnaffordable"};
 inline constexpr Word PromoPrereq{"PromoPrereq"};
 inline constexpr Word PromoSpent{"PromoSpent"};
+inline constexpr Word PromoLater{"PromoLater"};
 inline constexpr Word PersonnelSortBy{"PersonnelSortBy"};
 inline constexpr Word SortAscending{"SortAscending"};
 inline constexpr Word SortDescending{"SortDescending"};

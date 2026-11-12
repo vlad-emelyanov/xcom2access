@@ -46,6 +46,8 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-148](#ns-148-x-on-a-far-enemy-or-evac-zone-offers-no-short-move) | fixed-unverified | P1 | X on a far enemy or evac zone offers no short move |
 | [NS-149](#ns-149-a-won-hack-is-announced-as-missed) | fixed-unverified | P1 | A won hack is announced as missed |
 | [NS-150](#ns-150-the-ascension-gate-platform-is-not-located) | fixed-unverified | P1 | The Ascension Gate platform is not located |
+| [NS-151](#ns-151-a-ranked-recruit-reads-no-choice-at-every-rank-but-the-newest) | fixed-unverified | P1 | A ranked recruit reads no choice at every rank but the newest |
+| [NS-152](#ns-152-go-there-toward-a-far-marker-circles-instead-of-closing-in) | fixed-unverified | P1 | Go-there toward a far marker circles instead of closing in |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -1202,6 +1204,42 @@ lights only as the tutorial fallback, and the line leads with the game's banner 
 
 Hear: a Security Tower or robot hack won reads the success title and "Unlocked: <card>"; a miss reads the failed
 title, "Missed: <card>" and the feedback; the tutorial door still reads right.
+
+### NS-152 Go-there toward a far marker circles instead of closing in
+`fixed-unverified` · `P1` · `X2AccessPositionAdvisor.BuildRoute` / `DistanceToGo` / `PriceCheap`
+
+User 2026-11-10 (Chosen Stronghold): LT+B on the Ascension Gate turn after turn looked like circling. The log
+confirms it: every dash went 7 to 10 tiles north or south into high cover, and the gate stayed 27 to 34 tiles
+away for ten minutes. Progress was the max-axis distance, so a move across the long axis gained nothing. Now
+measured along the game's own route (`X2PathSolver.BuildPath`). Probed live the same day: every soldier's
+dash spots pointed one way along the route and the squad reached contact; the user then got to the platform.
+Second report, at the platform: two soldiers on, the rest shuffled 1 to 4 tiles. Two causes: the out-of-range
+marker was option 1 of the dash set, and A on it took the game's clamped step ("Nearest 3 tiles south", then
+"2 tiles north"); and an objective's route aimed at the object's own tile (the gate), where the game finds no
+path. Now the unreachable destination is the LAST dash option (`MoveUnreachableLast`) and the spots aim at the
+go-there destination tile. Third pass, probed live on the turn 17 autosave with a route log: the platform's
+way up is on its far side, so the routes loop, and tiles beside the route's END (a straight hop through the
+wall) claimed progress. Now a tile claims progress only from route tiles within 3 of it and no further along
+than its own walking cost, and objective mode drops moves that lose ground. Heard in the probe: Thompson
+"No dash spot, in one move. High Cover, 6 tiles north" (his route), Traksa dashes north along hers, the
+platform last.
+
+Hear: the squad reaches the platform in play; "N of 7 on the platform" counts a soldier the game counts
+(the user thought two were on while the ring read 0 of 7; the Templar Ghost is in the 7).
+
+Hear: on the stronghold, repeated LT+B on the gate brings the readout down every turn; a gate behind a wall is
+approached around it; the log shows no "found no route" line while the platform is reachable.
+
+### NS-151 A ranked recruit reads no choice at every rank but the newest
+`fixed-unverified` · `P1` · `X2AccessPromotionReader.CellState` / `FirstPickRank`, `recipe_strategy.cpp` (`PromotionStateWord`)
+
+User 2026-11-10: a reward Colonel Specialist read "no choice left at this rank" at every rank except Colonel, though
+the choices are there. The game offers the free pick at the lowest unassigned rank and disables the ranks above it
+until it is taken; the reader offered it only at the newest. Now mirrors `PopulateData`; the waiting ranks read
+"choose at an earlier rank first". Not compiled yet.
+
+Hear: on a soldier who arrived ranked, Corporal reads available with the promote banner, the ranks above read
+"choose at an earlier rank first", and after each pick the next rank up becomes available.
 
 ### NS-150 The Ascension Gate platform is not located
 `fixed-unverified` · `P1` · `X2AccessBoardingZone.uc`, `X2AccessObjectScanner.AddBoardingZone`, `X2AccessTileReader.DescribeTile`

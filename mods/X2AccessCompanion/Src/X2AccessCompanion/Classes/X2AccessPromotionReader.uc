@@ -186,7 +186,13 @@ private function AppendTree(UIArmory_Promotion Screen, XComGameState_Unit Unit)
 		Rec $= FLD_SEP $ "name=" $ Unit.GetSoldierRankName(Rank + 1);
 		// "A choice is waiting at this rank", which the screen carries as a highlight and the
 		// m_strNewRank banner. Only meaningful on the classic screen, where the pick is free.
-		if (Rank == Unit.GetRank() - 1 && Unit.HasAvailablePerksToAssign())
+		// On the classic screen that is the LOWEST unassigned rank (FirstPickRank), not the newest.
+		if (UIArmory_PromotionHero(Screen) != none)
+		{
+			if (Rank == Unit.GetRank() - 1 && Unit.HasAvailablePerksToAssign())
+				Rec $= FLD_SEP $ "promote=1";
+		}
+		else if (Rank == FirstPickRank(Unit))
 			Rec $= FLD_SEP $ "promote=1";
 		Emit(Rec);
 
@@ -305,10 +311,48 @@ private function string CellState(UIArmory_Promotion Screen, UIArmory_PromotionH
 		return "unaffordable";
 	}
 
-	// Classic: the free pick belongs to the most recent unassigned rank and to no other.
-	if (Rank == Unit.GetRank() - 1 && Unit.HasAvailablePerksToAssign())
+	// Classic: the free pick belongs to the LOWEST unassigned rank and to no other. The ranks above
+	// it are drawn disabled until it is taken, which is a different fact from a rank already spent.
+	if (Rank == FirstPickRank(Unit))
 		return "available";
+	if (Rank < Unit.GetRank() && !HasRankAbility(Unit, Rank))
+		return "later";
 	return "spent";
+}
+
+// The tree index whose row UIArmory_Promotion.PopulateData marks SetPromote(true): the first rank
+// at or below the unit's own with no ability taken. NOT simply the newest rank: a soldier who
+// arrives already ranked (a reward Colonel) has every rank from Corporal up unassigned, and the
+// screen offers them one at a time from the bottom. -1 when nothing is waiting.
+private function int FirstPickRank(XComGameState_Unit Unit)
+{
+	local int Rank;
+
+	for (Rank = 1; Rank < Unit.GetRank(); Rank++)
+	{
+		if (HasRankAbility(Unit, Rank))
+			continue;
+		// PopulateData's own exception for the newest rank: a soldier who cannot assign a perk
+		// there (HasAvailablePerksToAssign is false) is drawn with no pick.
+		if (Rank == Unit.GetRank() - 1 && !Unit.HasAvailablePerksToAssign())
+			return -1;
+		return Rank;
+	}
+	return -1;
+}
+
+private function bool HasRankAbility(XComGameState_Unit Unit, int Rank)
+{
+	local array<SoldierClassAbilityType> AbilityTree;
+	local int i;
+
+	AbilityTree = Unit.GetRankAbilities(Rank);
+	for (i = 0; i < AbilityTree.Length; i++)
+	{
+		if (Unit.HasSoldierAbility(AbilityTree[i].AbilityName))
+			return true;
+	}
+	return false;
 }
 
 // The prerequisite warning PreviewAbility puts above the description, plus the Highlander's

@@ -328,6 +328,7 @@ var localized string PromoAvailable;
 var localized string PromoUnaffordable;
 var localized string PromoPrereq;
 var localized string PromoSpent;
+var localized string PromoLater;
 var localized string PersonnelSortBy;
 var localized string SortAscending;
 var localized string SortDescending;

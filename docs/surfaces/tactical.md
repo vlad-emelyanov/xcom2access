@@ -1996,8 +1996,27 @@ LT + B are unmapped in free aim as before).
   through the category ring (`Ctrl+PageDown`), not the apostrophe.
 - **Toward the objective** (Positions, `PriceCheap`): with no enemy in view, progress toward the
   nearest marker is `Clamp(tiles gained, -12, 20) * 4` points, ahead of a cover step (10) and a dash
-  (15). It is the straight tile distance, not a walked path (the game offers no cheap query), so a
-  wall between can fool it. With enemies in view Positions keeps its old terms.
+  (15). ⛔ **Tiles gained are measured along the game's own route, never along the larger axis.**
+  `BuildRoute` asks `X2PathSolver.BuildPath` (range unlimited) once per build, and `DistanceToGo`
+  is the cheapest step over to a route tile plus the walk left from it, a diagonal step counting 1.5.
+  The old measure, max axis plus height, scored a dash ACROSS that axis as zero progress: with the
+  Ascension Gate 28 tiles west, north and south both took nothing off, high cover decided, and the
+  squad dashed north and south for ten minutes at 27 to 34 tiles (user 2026-11-10, NS-152). No path
+  (the marker tile not standable) falls back to the straight 1.5-diagonal distance and is logged.
+  The route aims at the go-there DESTINATION tile (`GoDestination`), never an object's own tile: no
+  path reaches a tile nobody stands on, and the Ascension Gate's "found no route" put the squad back
+  on the straight line under the raised platform. ⛔ **An out-of-reach destination is the LAST option of
+  the dash set** (`MoveUnreachableLast`): as option 1, the first LT+B picked it and A took the game's
+  clamped few-tile step, a different direction for each soldier.
+  ⛔ **A tile claims route progress only from route tiles within `ROUTE_BAND` (3) of it and no
+  further along than its own path cost plus `ROUTE_SLACK` (2).** The platform's way up is on its far
+  side, so routes loop and END beside where they start: without the two limits a tile beside Traksa
+  read 5 tiles along Thompson's route through the platform's wall, though her own route from there is
+  58 tiles. Off the corridor a tile is measured from the route's start, so leaving it is lost ground,
+  and **objective mode offers no move that loses ground** (`Progress < 0` is dropped): an emptied dash
+  set falls back to the one-move set, and an out-of-reach destination alone does not count as a dash
+  set. The route is logged once per build ("positions route tiles N left L from ... via ...").
+  With enemies in view Positions keeps its old terms.
 - **Costs and caps**: Positions keeps REACH_MAX 4000 and SCORE_MAX 80. Target mode probes only the
   best `SHOT_PROBE_MAX` (240) tiles by the stage-one score (plus 20 for tiles within the soldier's
   sight radius of the enemy); the per-tile visibility queries run on those alone. Any cut that can drop
