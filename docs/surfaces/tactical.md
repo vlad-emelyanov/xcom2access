@@ -839,13 +839,21 @@ reports the mode through `NativeState`, published by `TacticalHUD::OnTick`'s exi
   (the call the path's own Tick makes every frame; `CalculateBlasterBombTrajectoryToTarget` for the blaster
   launcher, `m_bBlasterBomb`) followed by `GetTargetLocations` answers the NEW landing in the same call, equal
   to what the next frame reads, on open ground and behind a wall, and the whole push+update+read cycle costs
-  well under a millisecond (3000 cycles in one call added about 80 ms). So `ArcLanding` runs it inside every
+  well under a millisecond (3000 cycles in one call added about 80 ms). So `BlastCentre` runs it inside every
   `DescribeAim` and `LandingAt` (the throw-spot search) does it per candidate; both restore nothing themselves,
-  the search puts the cursor back. `ArcCapable` is the gate: the grenade methods and the blaster launcher whose
+  the search puts the cursor back. `ArcCapable` is the arc gate: the grenade methods and the blaster launcher whose
   static `UseGrenadePath()` is true (GremlinAOE, Teleport, rocket, spit, void rift switch it off). `PushAim`
   still verifies the cursor clamp synchronously (`GetCursorFeetLocation()`, the exact inverse of the offset
   `CursorSetLocation` adds, compared as a horizontal distance with half a tile of slack, the clamp lands on a
   SPHERE and owes the tile grid nothing).
+- **Straight-line impact (NS-154).** `X2TargetingMethod_RocketLauncher` (`UseGrenadePath()` false) raytraces from the
+  shooter to the cursor and, when blocked (after the left/right peek test), moves its blast centre to the `BlockedTile`;
+  `GetTargetLocations` returns that, not the cursor. `StraightImpact` selects it; `BlastCentre` calls the method's own
+  `Update(0.0)` then `GetTargetLocations` (same call the game makes every frame: marks, draws, friendly-fire flags; no modal,
+  idempotent per cursor). Measured live: the same call gives the new impact, and the wording is "Blocked, hits <offset>"
+  (`BlockedHits` / `BlockedHitsOwnTile`) instead of "lands". Throw spots and the poll go through the same function.
+  Other `UseGrenadePath` false methods (GremlinAOE, MassPsiReanimation, ViperSpit, VoidRift, Teleport) centre on the
+  cursor itself (floor-snapped only), so they need nothing.
 - **One line, computed where the grenade lands.** `DescribeAim` says the bearing of the AIM, then, when the
   landing is horizontally elsewhere, the existing `BlockedLands` / `BlockedLandsOwnTile` phrase, then
   "Blast: <names>" for the blast AT THE LANDING (`BlastClause`; an empty one reads `BlastEmpty`; the friendly

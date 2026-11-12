@@ -73,7 +73,7 @@ const EVAC_SPOT_MAX = 6;
 const EVAC_SPOT_GAP = 3;
 
 // Where the last aim line said the throw LANDS (horizontal tile). Every aim line resolves the arc
-// itself (ArcLanding) and names the blast at that landing, so the poll only speaks again when the
+// itself (BlastCentre) and names the blast at that landing, so the poll only speaks again when the
 // landing has moved away from what the player was told.
 var int SpokenLandX, SpokenLandY;
 var bool bSpokenLand;
@@ -2014,7 +2014,7 @@ private function bool UsesBlastSpots(X2TargetingMethod Method, XComGameState_Abi
 {
 	local X2AbilityTemplate Template;
 
-	if (!ArcCapable(Method))
+	if (!CentreResolved(Method))
 		return false;
 	Template = AbilityState.GetMyTemplate();
 	return Template != none && Template.AbilityMultiTargetStyle != none
@@ -2150,7 +2150,7 @@ private function bool LandingAt(X2TargetingMethod Method, XCom3DCursor Cursor, X
 		if (VSize(Drift) > class'XComWorldData'.const.WORLD_StepSize * 0.5)
 			return false;
 	}
-	return ArcLanding(Method, LandPos);
+	return BlastCentre(Method, LandPos);
 }
 
 // Rebuild the throw spots unless the cached list is still the answer: same ability, same history frame,
@@ -2348,7 +2348,7 @@ private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameSta
 		`log("X2Access: throw spots truncated, pool cut" @ bPoolCut @ "keep cut" @ bThrowSpotsCut @ "pool" @ Pool.Length @ "kept" @ Good.Length, , 'X2Access');
 	// Put the aim back where the player last heard it, and the path with it.
 	Cursor.CursorSetLocation(OrigPos, false, false);
-	ArcLanding(Method, Land);
+	BlastCentre(Method, Land);
 
 	for (i = 0; i < Good.Length; i++)
 	{
@@ -2405,7 +2405,7 @@ private function bool JumpToThrowSpot(XComGameState_Ability AbilityState, XComGa
 	}
 	// No spot took: PushAim restores only a planted aim, so put the cursor and the path back.
 	Cursor.CursorSetLocation(OrigPos, false, false);
-	ArcLanding(Method, Land);
+	BlastCentre(Method, Land);
 	return false;
 }
 
@@ -2601,9 +2601,9 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 		return "";
 
 	Method = CursorMethod(HUD);
-	// Only a thrown arc can land somewhere else than the aim: a cone, a line and the evac zone are
+	// Only a thrown arc or a rocket can blow up somewhere else than the aim: a cone, a line and the evac zone are
 	// placed exactly where the cursor is.
-	if (!ArcCapable(Method) || !bSpokenLand)
+	if (!CentreResolved(Method) || !bSpokenLand)
 		return "";
 	if (!ResolvedLandingTile(Method, Landing, LandPos))
 		return "";
@@ -2654,7 +2654,7 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	// The landing moved after the line was spoken (rare: the world changed under the arc). Say where
 	// it lands now, when that is not the aim, and who the blast at that landing hits.
 	if (Landing.X != AimX || Landing.Y != AimY)
-		Result = BlockedPhrase(Home, Landing);
+		Result = BlockedPhrase(Home, Landing, StraightImpact(Method));
 	if (AbilityState.GetMyTemplate() != none && AbilityState.GetMyTemplate().AbilityMultiTargetStyle != none)
 		AppendPart(Result, BlastClause(AbilityState, Shooter, LandPos));
 	return Result;
@@ -2837,7 +2837,7 @@ private function bool PushAim(XCom3DCursor Cursor, XComWorldData WorldData, TTil
 // Where the ability would ACTUALLY land, asked of the targeting method itself — for a grenade
 // GetTargetLocations returns the end of the thrown arc, floor-snapped, which is the same value
 // ConfirmAbility submits. Lags a push by one frame, so only the poll reads it; every aim line
-// resolves the arc itself first (ArcLanding).
+// resolves the arc itself first (BlastCentre).
 private function bool ResolvedLandingTile(X2TargetingMethod Method, out TTile Landing, out vector Loc)
 {
 	local array<Vector> Locs;
@@ -2864,17 +2864,44 @@ private function bool ArcCapable(X2TargetingMethod Method)
 	return Method.Class.static.UseGrenadePath();
 }
 
-// The landing of the arc for the cursor where it stands NOW, synchronously: the same recompute the
+// A method that flies STRAIGHT from the shooter and blows up where the line is blocked: the rocket
+// launcher. The other UseGrenadePath-false methods (gremlin, mass reanimation, viper spit, void rift,
+// teleport) centre on the cursor itself, only floor-snapped, so they have no impact to resolve.
+private function bool StraightImpact(X2TargetingMethod Method)
+{
+	return Method != none && Method.IsA('X2TargetingMethod_RocketLauncher');
+}
+
+// A method whose blast centre can differ from the aim tile, by arc or by straight-line impact.
+private function bool CentreResolved(X2TargetingMethod Method)
+{
+	return ArcCapable(Method) || StraightImpact(Method);
+}
+
+// The blast centre for the cursor where it stands NOW, synchronously: the same recompute the
 // path's own Tick runs every frame (UpdateTrajectory, or the bomb variant for the blaster launcher),
 // then the same read the method makes for its blast centre. Measured live 2026-11-12: after
 // CursorSetLocation the path still holds the PREVIOUS landing until this runs, and with it
 // GetTargetLocations answers the new one in the same call, equal to what the next poll reads, on open
 // ground and behind a wall alike. False when the method has no arc.
-private function bool ArcLanding(X2TargetingMethod Method, out vector LandPos)
+private function bool BlastCentre(X2TargetingMethod Method, out vector LandPos)
 {
 	local XComPrecomputedPath Path;
 	local array<Vector> Locs;
 
+	if (StraightImpact(Method))
+	{
+		// The rocket's own Update raytraces from the shooter to the cursor and, when the line is
+		// blocked, moves its blast centre to the blocked tile; GetTargetLocations returns that. Update
+		// runs every frame anyway and only marks, draws and refreshes the friendly-fire flags, so
+		// running it once more for this cursor is the same call the next frame makes.
+		Method.Update(0.0);
+		Method.GetTargetLocations(Locs);
+		if (Locs.Length == 0)
+			return false;
+		LandPos = Locs[0];
+		return true;
+	}
 	if (!ArcCapable(Method))
 		return false;
 	Path = `PRECOMPUTEDPATH;
@@ -2903,16 +2930,18 @@ private function bool ArcLanding(X2TargetingMethod Method, out vector LandPos)
 // The existing "Blocked, lands ..." phrase for a landing that is not the aim tile, placed from the
 // SHOOTER's tile like the aim line's bearing. A throw that comes down on the shooter's own column has
 // no offset to name (live 2026-11-03: "Blocked, lands " with an empty part), so it has its own line.
-private function string BlockedPhrase(TTile Home, TTile Landing)
+private function string BlockedPhrase(TTile Home, TTile Landing, bool bStraight)
 {
 	local string Words;
 
 	if (Landing.X == Home.X && Landing.Y == Home.Y)
-		return class'X2AccessVocab'.default.BlockedLandsOwnTile;
+		return bStraight ? class'X2AccessVocab'.default.BlockedHitsOwnTile
+			: class'X2AccessVocab'.default.BlockedLandsOwnTile;
 	Words = class'X2AccessTileReader'.static.OffsetWords(Home, Landing);
 	if (Words == "")
 		return "";
-	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands, Words);
+	return class'X2AccessVocab'.static.FillS(bStraight ? class'X2AccessVocab'.default.BlockedHits
+		: class'X2AccessVocab'.default.BlockedLands, Words);
 }
 
 // ---------------------------------------------------------------------------
@@ -2951,7 +2980,7 @@ private function name EvacCode(XComGameState_Ability AbilityState, TTile Tile)
 // The blast is described where the throw really LANDS. The game detonates at the end of the arc
 // (X2TargetingMethod_Grenade.GetSplashRadiusCenter), so a blocked throw hits what stands at the
 // landing and not what stands at the aim; listing the aim tile's victims named enemies the throw
-// then missed (live 2026-11-12). ArcLanding resolves the arc synchronously; when it differs from the
+// then missed (live 2026-11-12). BlastCentre resolves the arc synchronously; when it differs from the
 // aim the line says so with the "Blocked, lands" phrase, and names only the landing's blast.
 private function string DescribeAim(XComGameState_Ability AbilityState,
 	XComGameState_Unit Shooter, X2TargetingMethod Method, TTile Tile, bool bVerbose)
@@ -2980,7 +3009,7 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	TilePos = `XWORLD.GetPositionFromTileCoordinates(Tile);
 	LandPos = TilePos;
 	LandTile = Tile;
-	if (ArcLanding(Method, LandPos))
+	if (BlastCentre(Method, LandPos))
 		LandTile = `XWORLD.GetTileCoordinatesFromPosition(LandPos);
 	else
 		LandPos = TilePos;
@@ -2990,7 +3019,7 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	bSpokenLand = true;
 	bLandPending = false;
 	if (LandTile.X != Tile.X || LandTile.Y != Tile.Y)
-		AppendPart(Result, BlockedPhrase(Home, LandTile));
+		AppendPart(Result, BlockedPhrase(Home, LandTile, StraightImpact(Method)));
 
 	// Only abilities that actually hit an AREA get a blast clause. An evac zone or a teleport is
 	// cursor-targeted too and hits nobody, and "Blast: nothing" about one of those would read as

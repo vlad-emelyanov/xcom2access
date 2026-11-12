@@ -588,6 +588,8 @@ var localized string TargetShield;
 var localized string TargetArmor;
 var localized string BlockedLands;
 var localized string BlockedLandsOwnTile;
+var localized string BlockedHits;
+var localized string BlockedHitsOwnTile;
 var localized string VictimAtCentre;
 var localized string VictimAtEdge;
 var localized string ExplosiveFalloffNote;

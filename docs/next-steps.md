@@ -49,6 +49,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-151](#ns-151-a-ranked-recruit-reads-no-choice-at-every-rank-but-the-newest) | fixed-unverified | P1 | A ranked recruit reads no choice at every rank but the newest |
 | [NS-152](#ns-152-go-there-toward-a-far-marker-circles-instead-of-closing-in) | fixed-unverified | P1 | Go-there toward a far marker circles instead of closing in |
 | [NS-153](#ns-153-free-aim-names-enemies-the-throw-then-misses) | fixed-unverified | P1 | Free aim names enemies the throw then misses |
+| [NS-154](#ns-154-rocket-launcher-aim-names-the-target-the-rocket-never-reaches) | fixed-unverified | P1 | Rocket launcher aim names the target the rocket never reaches |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -141,6 +142,13 @@ the edge"); a throw at spot 2 killed the named trooper. Details and the measurem
 Hear (still unheard): two enemies within two tiles of each other, where the spot line should read "hits 2 enemies" and name both;
 the Second Wave Explosive Falloff clause on Delete (the option was off); the blaster launcher (its landing resolves through
 `CalculateBlasterBombTrajectoryToTarget`, never run); a civilian or squadmate in a throw spot's blast.
+
+### NS-154 Rocket launcher aim names the target the rocket never reaches
+`fixed-unverified` · `P1` · `X2AccessTacticalReader.BlastCentre` / `StraightImpact` / `BlockedPhrase`, `X2AccessVocab` (`BlockedHits`)
+
+User 2026-11-12: SPARK-001's Rocket Launcher, LT + RB on a Superheavy Turret one floor up: "Blast: Superheavy Turret at the centre", fired, no damage. The rocket flies straight and blows up at the first blocked tile on the line (`X2TargetingMethod_RocketLauncher.Update`), and the old gate skipped it. Now `BlastCentre` runs the method's own `Update(0.0)` then `GetTargetLocations`; the line says "Blocked, hits 2 tiles east, up" and names the blast there, throw spots verify by the real impact. Heard on the Turn 4 autosave: clean spot "5 tiles east, 1 floor up. Blast: Superheavy Turret at the centre", fired, "Turret, 3 damage ... killed"; blocked aims read "Blocked, hits 1 tile north, up". A grenade step still reads "Blocked, lands".
+
+Hear (still unheard): the exact repro (the user's save has 0 rocket charges); a rocket behind a low wall that the left/right peek clears; the Russian line.
 
 ### NS-131 LT+RB before the free aim starts reads "Free aim, no target"
 `fixed-unverified` · `P2` · `src/gamepad.cpp`, `src/free_aim.cpp`, `src/aim_chain.h`, `X2AccessTacticalReader.uc` (`freeaimpending`)
