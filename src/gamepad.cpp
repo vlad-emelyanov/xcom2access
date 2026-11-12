@@ -244,7 +244,7 @@ const Mapping kMap[] = {
     {"LT+DLeft", kBtn, XINPUT_GAMEPAD_DPAD_LEFT, kLbTarget | kLbFree, kHeld, kPress, VK_LEFT, kNone, false},
     {"LT+DRight", kBtn, XINPUT_GAMEPAD_DPAD_RIGHT, kLbTarget | kLbFree, kHeld, kPress, VK_RIGHT, kNone, false},
     {"LT+RB", kBtn, XINPUT_GAMEPAD_RIGHT_SHOULDER, kLbFree, kHeld, kPress, VK_OEM_2, kNone, false},
-    // LT+X / LT+B are ] / Shift+]: the next / previous evac spot while Call Skyranger is aimed
+    // LT+X / LT+B are ] / Shift+]: the next / previous evac spot while Call Skyranger is aimed, or throw spot with a grenade
     // (free_aim.cpp). The same buttons step the go-there sets in World, so the "where to" hand
     // position carries over.
     {"LT+X", kBtn, XINPUT_GAMEPAD_X, kLbFree, kHeld, kPress, VK_OEM_6, kNone, false},

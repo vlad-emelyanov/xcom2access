@@ -72,10 +72,38 @@ const EVAC_SPOT_RADIUS = 20;
 const EVAC_SPOT_MAX = 6;
 const EVAC_SPOT_GAP = 3;
 
-// Change detection for the "it does not land where you aimed" report, so a blocked throw is
-// announced once rather than several times a second.
-var int LastLandX, LastLandY;
-var bool bLandWarned;
+// Where the last aim line said the throw LANDS (horizontal tile). Every aim line resolves the arc
+// itself (ArcLanding) and names the blast at that landing, so the poll only speaks again when the
+// landing has moved away from what the player was told.
+var int SpokenLandX, SpokenLandY;
+var bool bSpokenLand;
+
+// The throw spots `]` and the aim-at-selection key step through for a blast ability thrown on an
+// arc (BuildThrowSpots): aim tiles whose RESOLVED landing hits the most enemies, best first, with the
+// enemy count at that landing. Rebuilt when the ability, the history, the shooter's tile or the
+// selected enemy changes. Value types only (CDO rule).
+struct ThrowCand
+{
+	var TTile T;
+	var TTile Land;
+	var int Enemies;
+	var int Civs;
+	var int Ring;
+	var int Centre;
+	var int Dist;
+};
+var array<TTile> ThrowSpots;
+var array<int> ThrowSpotHits;
+var int ThrowSpotIdx;
+var int ThrowSpotAbilityID;
+var int ThrowSpotHistory;
+var int ThrowSpotTarget;
+var TTile ThrowSpotHome;
+// Candidates ranked by their blast at the aim tile before any arc is resolved, how many of them are
+// pushed to resolve a real landing, and how many verified spots are kept.
+const THROW_SPOT_POOL = 40;
+const THROW_SPOT_VERIFY = 40;
+const THROW_SPOT_KEEP = 8;
 
 // One divergent reading is not evidence. The arc resolves a frame AFTER our push, so the first
 // poll following any aim move can legitimately still describe the previous aim point — live
@@ -757,6 +785,7 @@ private function string DescribeTargetBlast(UITacticalHUD HUD, XComGameState_Abi
 	local array<StateObjectReference> Victims;
 	local XComGameState_Unit Shooter;
 	local string Result, Contents, Warning;
+	local TTile NoTile;
 
 	if (!TargetBlastTiles(HUD, AbilityState, TargetRef, Tiles))
 		return "";
@@ -769,7 +798,7 @@ private function string DescribeTargetBlast(UITacticalHUD HUD, XComGameState_Abi
 	// The primary target is already the subject of this line; a unit wearing the mine would
 	// otherwise be named twice.
 	Victims = UnitsInTiles(Tiles, TargetRef.ObjectID);
-	Contents = DescribeVictims(Victims, Shooter, Warning);
+	Contents = DescribeVictims(Victims, Shooter, Warning, 0, NoTile);
 	if (Contents != "")
 		Result = class'X2AccessVocab'.default.BlastLabel @ Contents;
 	else if (Warning == "")
@@ -1785,6 +1814,7 @@ function FreeAimGoToMarker()
 	local XComGameState_Unit Shooter;
 	local XCom3DCursor Cursor;
 	local XComWorldData WorldData;
+	local XComGameState_Unit Enemy;
 	local TTile Target;
 
 	NativeResult = "";
@@ -1795,6 +1825,23 @@ function FreeAimGoToMarker()
 	{
 		NativeResult = class'X2AccessVocab'.default.NoMarkerSelected;
 		return;
+	}
+
+	// A living enemy: do not aim blindly at its tile. A blast thrown on an arc goes to the best throw
+	// spot around it (the one whose real landing hits the most enemies, the named one included), the
+	// first of the same list the throw-spot keys step through. When no spot hits it (out of range, every
+	// arc blocked) the old behaviour stands: aim at its tile, and the aim line says what that hits.
+	if (UsesBlastSpots(Method, AbilityState))
+	{
+		Enemy = SelectedEnemy(Shooter);
+		if (Enemy != none)
+		{
+			EnsureThrowSpots(AbilityState, Shooter, Method, Cursor, WorldData, Enemy.ObjectID);
+			ThrowSpotIdx = -1;
+			if (ThrowSpots.Length > 0
+				&& JumpToThrowSpot(AbilityState, Shooter, Method, Cursor, WorldData, 1))
+				return;
+		}
 	}
 	Target.X = Clamp(class'X2AccessObjectScanner'.default.SelX, 0, WorldData.NumX - 1);
 	Target.Y = Clamp(class'X2AccessObjectScanner'.default.SelY, 0, WorldData.NumY - 1);
@@ -1833,14 +1880,29 @@ function FreeAimEvacSpot(int Delta)
 	local XComGameState_Unit Shooter;
 	local XCom3DCursor Cursor;
 	local XComWorldData WorldData;
-	local int HistoryIndex, Tries, Idx;
+	local XComGameState_Unit Enemy;
+	local int HistoryIndex, Tries, Idx, SelectedID;
 
 	NativeResult = "";
 	if (!GetAimContext(HUD, Method, AbilityState, Shooter, Cursor, WorldData))
 		return;
 	if (!Method.IsA('X2TargetingMethod_EvacZone'))
 	{
-		NativeResult = class'X2AccessVocab'.default.EvacSpotOnlyEvac;
+		// A blast thrown on an arc has throw spots instead: the next / previous aim tile whose real
+		// landing hits the most enemies, around the scanner's selected enemy or, with none selected,
+		// around every enemy in sight.
+		if (!UsesBlastSpots(Method, AbilityState))
+		{
+			NativeResult = class'X2AccessVocab'.default.NoSpotsForAbility;
+			return;
+		}
+		Enemy = SelectedEnemy(Shooter);
+		if (Enemy != none)
+			SelectedID = Enemy.ObjectID;
+		EnsureThrowSpots(AbilityState, Shooter, Method, Cursor, WorldData, SelectedID);
+		if (ThrowSpots.Length == 0
+			|| !JumpToThrowSpot(AbilityState, Shooter, Method, Cursor, WorldData, Delta))
+			NativeResult = class'X2AccessVocab'.default.NoThrowSpot;
 		return;
 	}
 
@@ -1932,6 +1994,357 @@ private function BuildEvacSpots(XComGameState_Ability AbilityState, XComGameStat
 		}
 	}
 	`log("X2Access: evac spots" @ EvacSpots.Length @ "from" @ Home.X @ Home.Y @ Home.Z, , 'X2Access');
+}
+
+// ---------------------------------------------------------------------------
+// Throw spots
+// ---------------------------------------------------------------------------
+//
+// A sighted player sweeps the mouse until the blast sphere closes on as many enemies as possible; this
+// is that sweep for an ability thrown on an arc. Every word is a fact the game draws for the point (the
+// blast sphere, the marked units, the landing arc) and only the ORDER is ours, like the evac spot sweep
+// and the scanner's Positions ring. The candidates are ranked by the blast at the aim tile, then each
+// is verified by resolving the real landing of its arc, and re-scored THERE: the throw hits what is at
+// the landing, so a spot whose arc is blocked short of the enemy is dropped.
+
+// A blast ability on an arc, the only kind with throw spots.
+private function bool UsesBlastSpots(X2TargetingMethod Method, XComGameState_Ability AbilityState)
+{
+	local X2AbilityTemplate Template;
+
+	if (!ArcCapable(Method))
+		return false;
+	Template = AbilityState.GetMyTemplate();
+	return Template != none && Template.AbilityMultiTargetStyle != none
+		&& AbilityState.GetAbilityRadius() > 0;
+}
+
+// A living, visible unit the shooter's side is against, narratable under the same fog rule as every
+// other readout.
+private function bool IsHostileTarget(XComGameState_Unit Unit, XComGameState_Unit Shooter)
+{
+	if (Unit == none || Shooter == none)
+		return false;
+	if (!Unit.IsAlive() || Unit.bRemovedFromPlay || Unit.IsCivilian())
+		return false;
+	if (Unit.ObjectID == Shooter.ObjectID || Unit.GetTeam() == Shooter.GetTeam())
+		return false;
+	return class'X2AccessTacticalEvents'.static.IsNarratable(Unit);
+}
+
+// The scanner's current selection, when it is a living enemy in sight; none for a marker, an object, a
+// squadmate or an enemy that has left sight.
+private function XComGameState_Unit SelectedEnemy(XComGameState_Unit Shooter)
+{
+	local XComGameState_Unit Unit;
+	local int Cat, Key;
+
+	if (!class'X2AccessObjectScanner'.default.bSelValid)
+		return none;
+	Cat = class'X2AccessObjectScanner'.default.CurCategory;
+	if (Cat < 0 || Cat >= 16)
+		return none;
+	Key = class'X2AccessObjectScanner'.default.SelKeyByCategory[Cat];
+	if (Key <= 0)
+		return none;
+	Unit = XComGameState_Unit(`XCOMHISTORY.GetGameStateForObjectID(Key));
+	if (!IsHostileTarget(Unit, Shooter))
+		return none;
+	return Unit;
+}
+
+// A spot is usable when it hits no living squadmate and not the shooter, hits at least one enemy in
+// sight, and, when an enemy was named, hits that enemy. Counts the enemies and civilians in the blast
+// at this exact point, where the named enemy stands (ring 0 is the centre, the radius the rim) and how
+// many enemies stand at the centre. The hit list is the game's own answer, GatherAdditionalAbility
+// TargetsForLocation, asked about this point.
+private function bool ScoreSpot(XComGameState_Ability AbilityState, XComGameState_Unit Shooter,
+	vector Loc, int SelectedID, int RadiusTiles, out int Enemies, out int Civs, out int SelRing,
+	out int Centre)
+{
+	local AvailableTarget Blast;
+	local XComGameState_Unit Victim;
+	local XComGameStateHistory History;
+	local array<int> Seen;
+	local TTile Spot;
+	local int i, Ring;
+	local bool bSelected;
+
+	Enemies = 0;
+	Civs = 0;
+	Centre = 0;
+	SelRing = 0;
+	History = `XCOMHISTORY;
+	AbilityState.GatherAdditionalAbilityTargetsForLocation(Loc, Blast);
+	Spot = `XWORLD.GetTileCoordinatesFromPosition(Loc);
+	for (i = 0; i < Blast.AdditionalTargets.Length; i++)
+	{
+		if (Seen.Find(Blast.AdditionalTargets[i].ObjectID) != INDEX_NONE)
+			continue;
+		Seen.AddItem(Blast.AdditionalTargets[i].ObjectID);
+		Victim = XComGameState_Unit(History.GetGameStateForObjectID(Blast.AdditionalTargets[i].ObjectID));
+		if (Victim == none || !Victim.IsAlive())
+			continue;
+		if (Victim.ObjectID == Shooter.ObjectID || Victim.GetTeam() == Shooter.GetTeam())
+			return false;
+		if (!class'X2AccessTacticalEvents'.static.IsNarratable(Victim))
+			continue;
+		if (Victim.IsCivilian())
+		{
+			Civs++;
+			continue;
+		}
+		Ring = UnitRing(Victim, Spot, RadiusTiles);
+		Enemies++;
+		if (Ring == 0)
+			Centre++;
+		if (Victim.ObjectID == SelectedID)
+		{
+			bSelected = true;
+			SelRing = Ring;
+		}
+	}
+	if (SelectedID != 0 && !bSelected)
+		return false;
+	return Enemies > 0;
+}
+
+// Ranking: more enemies (a civilian cancels one), then the named enemy nearer the centre, then more
+// enemies at the centre, then nearer to the enemy the candidate was built around.
+private function bool SpotBetter(ThrowCand A, ThrowCand B)
+{
+	local int NetA, NetB;
+
+	NetA = A.Enemies - A.Civs;
+	NetB = B.Enemies - B.Civs;
+	if (NetA != NetB)
+		return NetA > NetB;
+	if (A.Ring != B.Ring)
+		return A.Ring < B.Ring;
+	if (A.Centre != B.Centre)
+		return A.Centre > B.Centre;
+	return A.Dist < B.Dist;
+}
+
+// Put the cursor on a tile and resolve where the arc really lands, WITHOUT adopting the tile as the
+// aim (PushAim does that). False when the engine's own chain clamp moved the push, i.e. the tile is
+// past the ability's cursor range. The caller restores the cursor afterwards.
+private function bool LandingAt(X2TargetingMethod Method, XCom3DCursor Cursor, XComWorldData WorldData,
+	TTile Tile, out vector LandPos)
+{
+	local vector Pos, Feet, Drift;
+
+	Pos = WorldData.GetPositionFromTileCoordinates(Tile);
+	Cursor.CursorSetLocation(Pos, false, false);
+	if (Cursor.ChainedPawn != none && Cursor.m_fMaxChainedDistance > 0)
+	{
+		Feet = Cursor.GetCursorFeetLocation();
+		Drift = Feet - Pos;
+		Drift.Z = 0;
+		if (VSize(Drift) > class'XComWorldData'.const.WORLD_StepSize * 0.5)
+			return false;
+	}
+	return ArcLanding(Method, LandPos);
+}
+
+// Rebuild the throw spots unless the cached list is still the answer: same ability, same history frame,
+// same shooter tile, same named enemy (0 for none: every enemy in sight).
+private function EnsureThrowSpots(XComGameState_Ability AbilityState, XComGameState_Unit Shooter,
+	X2TargetingMethod Method, XCom3DCursor Cursor, XComWorldData WorldData, int SelectedID)
+{
+	local int HistoryIndex;
+
+	HistoryIndex = `XCOMHISTORY.GetCurrentHistoryIndex();
+	if (ThrowSpotAbilityID == AbilityState.ObjectID && ThrowSpotHistory == HistoryIndex
+		&& ThrowSpotTarget == SelectedID
+		&& class'X2AccessTileReader'.static.SameTile(ThrowSpotHome, Shooter.TileLocation))
+		return;
+	BuildThrowSpots(AbilityState, Shooter, Method, Cursor, WorldData, SelectedID);
+	ThrowSpotAbilityID = AbilityState.ObjectID;
+	ThrowSpotHistory = HistoryIndex;
+	ThrowSpotTarget = SelectedID;
+	ThrowSpotHome = Shooter.TileLocation;
+	ThrowSpotIdx = -1;
+}
+
+// Fill ThrowSpots / ThrowSpotHits. Candidates are every floor-resolved tile within the blast radius
+// (square rings, the ring metric ApplyFalloff uses) of the named enemy, or of every enemy in sight when
+// none is named, inside the cursor range. They are ranked by the blast at the aim tile, then walked in
+// order: each is pushed, its arc resolved and its landing blast re-scored, and kept only if that still
+// qualifies and the landing is new. The cursor is put back where the player left it.
+private function BuildThrowSpots(XComGameState_Ability AbilityState, XComGameState_Unit Shooter,
+	X2TargetingMethod Method, XCom3DCursor Cursor, XComWorldData WorldData, int SelectedID)
+{
+	local array<ThrowCand> Pool, Good;
+	local array<int> Centres, Seen;
+	local XComGameStateHistory History;
+	local XComGameState_Unit Unit;
+	local ThrowCand C;
+	local TTile T, LandTile;
+	local vector Pos, ShooterPos, OrigPos, Land;
+	local float RangeUnits;
+	local int RadiusTiles, i, j, AX, AY, DX, DY, Key, Pushes, Enemies, Civs, Ring, Centre, Ins;
+	local bool bDup;
+
+	ThrowSpots.Length = 0;
+	ThrowSpotHits.Length = 0;
+	History = `XCOMHISTORY;
+	RadiusTiles = BlastRadiusTiles(AbilityState);
+	if (RadiusTiles <= 0)
+		return;
+	if (SelectedID != 0)
+		Centres.AddItem(SelectedID);
+	else
+	{
+		foreach History.IterateByClassType(class'XComGameState_Unit', Unit)
+		{
+			if (IsHostileTarget(Unit, Shooter))
+				Centres.AddItem(Unit.ObjectID);
+		}
+	}
+	ShooterPos = WorldData.GetPositionFromTileCoordinates(Shooter.TileLocation);
+	RangeUnits = `METERSTOUNITS(AbilityState.GetAbilityCursorRangeMeters())
+		+ class'XComWorldData'.const.WORLD_StepSize;
+
+	for (i = 0; i < Centres.Length; i++)
+	{
+		Unit = XComGameState_Unit(History.GetGameStateForObjectID(Centres[i]));
+		if (Unit == none)
+			continue;
+		for (DX = -RadiusTiles; DX <= RadiusTiles; DX++)
+		{
+			for (DY = -RadiusTiles; DY <= RadiusTiles; DY++)
+			{
+				T.X = Unit.TileLocation.X + DX;
+				T.Y = Unit.TileLocation.Y + DY;
+				T.Z = Unit.TileLocation.Z;
+				if (T.X < 0 || T.Y < 0 || T.X >= WorldData.NumX || T.Y >= WorldData.NumY)
+					continue;
+				ResolveAimFloor(WorldData, T);
+				Key = (T.X * 1024 + T.Y) * 64 + T.Z;
+				if (Seen.Find(Key) != INDEX_NONE)
+					continue;
+				Seen.AddItem(Key);
+				Pos = WorldData.GetPositionFromTileCoordinates(T);
+				if (VSize(Pos - ShooterPos) > RangeUnits)
+					continue;
+				if (!ScoreSpot(AbilityState, Shooter, Pos, SelectedID, RadiusTiles, Enemies, Civs,
+					Ring, Centre))
+					continue;
+				C.T = T;
+				C.Enemies = Enemies;
+				C.Civs = Civs;
+				C.Ring = Ring;
+				C.Centre = Centre;
+				AX = Abs(DX);
+				AY = Abs(DY);
+				C.Dist = Max(AX, AY);
+				Ins = Pool.Length;
+				for (j = 0; j < Pool.Length; j++)
+				{
+					if (SpotBetter(C, Pool[j]))
+					{
+						Ins = j;
+						break;
+					}
+				}
+				if (Ins >= THROW_SPOT_POOL)
+					continue;
+				Pool.InsertItem(Ins, C);
+				if (Pool.Length > THROW_SPOT_POOL)
+					Pool.Length = THROW_SPOT_POOL;
+			}
+		}
+	}
+
+	// Verify in ranked order. Pushes cost almost nothing (measured: thousands per frame), the cap only
+	// bounds a pathological map.
+	OrigPos = Cursor.GetCursorFeetLocation();
+	for (i = 0; i < Pool.Length && Pushes < THROW_SPOT_VERIFY && Good.Length < THROW_SPOT_KEEP; i++)
+	{
+		Pushes++;
+		if (!LandingAt(Method, Cursor, WorldData, Pool[i].T, Land))
+			continue;
+		LandTile = WorldData.GetTileCoordinatesFromPosition(Land);
+		bDup = false;
+		for (j = 0; j < Good.Length && !bDup; j++)
+			bDup = Good[j].Land.X == LandTile.X && Good[j].Land.Y == LandTile.Y
+				&& Good[j].Land.Z == LandTile.Z;
+		if (bDup)
+			continue;
+		if (!ScoreSpot(AbilityState, Shooter, Land, SelectedID, RadiusTiles, Enemies, Civs, Ring,
+			Centre))
+			continue;
+		C = Pool[i];
+		C.Land = LandTile;
+		C.Enemies = Enemies;
+		C.Civs = Civs;
+		C.Ring = Ring;
+		C.Centre = Centre;
+		Ins = Good.Length;
+		for (j = 0; j < Good.Length; j++)
+		{
+			if (SpotBetter(C, Good[j]))
+			{
+				Ins = j;
+				break;
+			}
+		}
+		Good.InsertItem(Ins, C);
+	}
+	// Put the aim back where the player last heard it, and the path with it.
+	Cursor.CursorSetLocation(OrigPos, false, false);
+	ArcLanding(Method, Land);
+
+	for (i = 0; i < Good.Length; i++)
+	{
+		ThrowSpots.AddItem(Good[i].T);
+		ThrowSpotHits.AddItem(Good[i].Enemies);
+	}
+	`log("X2Access: throw spots" @ Good.Length @ "of" @ Pool.Length @ "candidates," @ Pushes @ "pushes, named enemy" @ SelectedID, , 'X2Access');
+}
+
+// Step to the next (+1) or previous (-1) throw spot and speak it: its place in the list, how many
+// enemies the throw hits, then the ordinary aim line, which describes the blast at the real landing.
+// A spot past the cursor range is skipped at the push, as an arrow step is. False when none took.
+private function bool JumpToThrowSpot(XComGameState_Ability AbilityState, XComGameState_Unit Shooter,
+	X2TargetingMethod Method, XCom3DCursor Cursor, XComWorldData WorldData, int Delta)
+{
+	local int Idx, Tries;
+	local string Line, Hits;
+
+	// A jump from a stale activation must not restore that activation's tile (FreeAimGoToMarker).
+	if (AimAbilityID != AbilityState.ObjectID)
+		ResetAim();
+	Idx = ThrowSpotIdx;
+	for (Tries = 0; Tries < ThrowSpots.Length; Tries++)
+	{
+		if (Idx < 0)
+			Idx = (Delta < 0) ? ThrowSpots.Length - 1 : 0;
+		else
+		{
+			Idx = (Idx + Delta) % ThrowSpots.Length;
+			if (Idx < 0)
+				Idx += ThrowSpots.Length;
+		}
+		if (PushAim(Cursor, WorldData, ThrowSpots[Idx]))
+		{
+			ThrowSpotIdx = Idx;
+			bAimPlanted = true;
+			AimAbilityID = AbilityState.ObjectID;
+			Line = class'X2AccessVocab'.static.Fill2(class'X2AccessVocab'.default.ThrowSpotOf,
+				Idx + 1, ThrowSpots.Length);
+			Hits = class'X2AccessVocab'.static.Count(ThrowSpotHits[Idx],
+				class'X2AccessVocab'.default.ThrowSpotHits_One,
+				class'X2AccessVocab'.default.ThrowSpotHits_Few,
+				class'X2AccessVocab'.default.ThrowSpotHits_Many);
+			AppendComma(Line, Hits);
+			AppendPart(Line, DescribeAim(AbilityState, Shooter, Method, AimTile(), false));
+			NativeResult = Line;
+			return true;
+		}
+	}
+	return false;
 }
 
 // A on a pad in free aim. The game's confirm is OnAccept -> ConfirmAbility, and a refused point
@@ -2044,7 +2457,6 @@ function FreeAimSettle(int Commit)
 	AimX = Tile.X;
 	AimY = Tile.Y;
 	AimZ = Tile.Z;
-	bLandWarned = false;
 	bLandPending = false;
 	SettleStable = 0;
 
@@ -2072,11 +2484,12 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	local X2TargetingMethod Method;
 	local TTile Landing, Home, Tile;
 	local XComGameState_Unit Shooter;
-	local XCom3DCursor Cursor;
+	local XCom3DCursor Cursor, AimCursor;
+	local XComTacticalController TC;
 	local XComWorldData WorldData;
 	local UITacticalHUD AimHUD;
 	local XComGameState_Ability AimAbility;
-	local vector Pos;
+	local vector Pos, LandPos;
 	local string Result;
 
 	if (Action.AbilityObjectRef.ObjectID == LastAbilityID && bEntering)
@@ -2126,24 +2539,39 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 		return "";
 
 	Method = CursorMethod(HUD);
-	if (!ResolvedLandingTile(Method, Landing))
+	// Only a thrown arc can land somewhere else than the aim: a cone, a line and the evac zone are
+	// placed exactly where the cursor is.
+	if (!ArcCapable(Method) || !bSpokenLand)
 		return "";
+	if (!ResolvedLandingTile(Method, Landing, LandPos))
+		return "";
+
+	// The left stick is moving the cursor and FreeAimSettle has not spoken its new tile yet: that line
+	// describes the landing in full, so this poll stays out of its way (it spoke a landing line a
+	// moment before the settle line, live 2026-11-12).
+	TC = class'X2AccessTileReader'.static.TacCtrl();
+	if (TC != none)
+		AimCursor = TC.GetCursor();
+	if (AimCursor != none)
+	{
+		Pos = AimCursor.GetCursorFeetLocation();
+		Tile = `XWORLD.GetTileCoordinatesFromPosition(Pos);
+		if (Tile.X != AimX || Tile.Y != AimY)
+			return "";
+	}
 
 	// Compare on the horizontal only. A thrown object settles onto the floor beneath the aim
 	// point (GetSplashRadiusCenter walks SnapTile.Z down until it finds one), so a Z difference
 	// is routine and says nothing; a horizontal difference means the throw did not get there.
-	if (Landing.X == AimX && Landing.Y == AimY)
+	// What the aim line already said is the baseline: DescribeAim resolved the arc itself, so a
+	// blocked throw was named in the step line and this poll stays quiet about it.
+	if (Landing.X == SpokenLandX && Landing.Y == SpokenLandY)
 	{
-		bLandWarned = false;
 		bLandPending = false;
 		return "";
 	}
 
-	// Already said, and nothing has changed since.
-	if (bLandWarned && Landing.X == LastLandX && Landing.Y == LastLandY)
-		return "";
-
-	// First sighting of this divergence: hold it and wait for the next poll to agree. See the
+	// First sighting of a landing that moved: hold it and wait for the next poll to agree. See the
 	// bLandPending declaration for why one reading is not evidence.
 	if (!bLandPending || Landing.X != PendingLandX || Landing.Y != PendingLandY)
 	{
@@ -2154,25 +2582,20 @@ private function string PollFreeAim(UITacticalHUD HUD, AvailableAction Action,
 	}
 
 	bLandPending = false;
-	// The offset is measured from the SHOOTER's tile, the same origin the aim line uses
-	// (DescribeAim), so both lines place a tile by the same reference. It used to be measured from the
-	// aim tile, which made the two lines disagree about where the same landing was.
 	Shooter = XComGameState_Unit(
 		`XCOMHISTORY.GetGameStateForObjectID(AbilityState.OwnerStateObject.ObjectID));
 	if (Shooter == none)
 		return "";
-	bLandWarned = true;
-	LastLandX = Landing.X;
-	LastLandY = Landing.Y;
+	SpokenLandX = Landing.X;
+	SpokenLandY = Landing.Y;
 	Home = Shooter.TileLocation;
-	// A throw that comes down on the shooter's own column has no offset to name, and the template
-	// with an empty part read "Blocked, lands " (live 2026-11-03): that case has its own line.
-	if (Landing.X == Home.X && Landing.Y == Home.Y)
-		return class'X2AccessVocab'.default.BlockedLandsOwnTile;
-	Result = class'X2AccessTileReader'.static.OffsetWords(Home, Landing);
-	if (Result == "")
-		return "";
-	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands, Result);
+	// The landing moved after the line was spoken (rare: the world changed under the arc). Say where
+	// it lands now, when that is not the aim, and who the blast at that landing hits.
+	if (Landing.X != AimX || Landing.Y != AimY)
+		Result = BlockedPhrase(Home, Landing);
+	if (AbilityState.GetMyTemplate() != none && AbilityState.GetMyTemplate().AbilityMultiTargetStyle != none)
+		AppendPart(Result, BlastClause(AbilityState, Shooter, LandPos));
+	return Result;
 }
 
 // The live targeting method, but only when it is one that resolves its aim point from the 3D
@@ -2345,18 +2768,17 @@ private function bool PushAim(XCom3DCursor Cursor, XComWorldData WorldData, TTil
 	AimX = Tile.X;
 	AimY = Tile.Y;
 	AimZ = Tile.Z;
-	bLandWarned = false;
 	bLandPending = false;
 	return true;
 }
 
 // Where the ability would ACTUALLY land, asked of the targeting method itself — for a grenade
 // GetTargetLocations returns the end of the thrown arc, floor-snapped, which is the same value
-// ConfirmAbility submits. Lags a push by one frame, so only the poll reads it.
-private function bool ResolvedLandingTile(X2TargetingMethod Method, out TTile Landing)
+// ConfirmAbility submits. Lags a push by one frame, so only the poll reads it; every aim line
+// resolves the arc itself first (ArcLanding).
+private function bool ResolvedLandingTile(X2TargetingMethod Method, out TTile Landing, out vector Loc)
 {
 	local array<Vector> Locs;
-	local vector Loc;
 
 	if (Method == none)
 		return false;
@@ -2366,6 +2788,65 @@ private function bool ResolvedLandingTile(X2TargetingMethod Method, out TTile La
 	Loc = Locs[0];
 	Landing = `XWORLD.GetTileCoordinatesFromPosition(Loc);
 	return true;
+}
+
+// A method whose blast centre is the END OF A THROWN ARC, not the cursor: the grenade methods and the
+// blaster launcher, minus the subclasses that switch the arc off (UseGrenadePath is static, the
+// game's own test in X2TargetingMethod_Grenade.Init).
+private function bool ArcCapable(X2TargetingMethod Method)
+{
+	if (Method == none)
+		return false;
+	if (!Method.IsA('X2TargetingMethod_Grenade') && !Method.IsA('X2TargetingMethod_BlasterLauncher'))
+		return false;
+	return Method.Class.static.UseGrenadePath();
+}
+
+// The landing of the arc for the cursor where it stands NOW, synchronously: the same recompute the
+// path's own Tick runs every frame (UpdateTrajectory, or the bomb variant for the blaster launcher),
+// then the same read the method makes for its blast centre. Measured live 2026-11-12: after
+// CursorSetLocation the path still holds the PREVIOUS landing until this runs, and with it
+// GetTargetLocations answers the new one in the same call, equal to what the next poll reads, on open
+// ground and behind a wall alike. False when the method has no arc.
+private function bool ArcLanding(X2TargetingMethod Method, out vector LandPos)
+{
+	local XComPrecomputedPath Path;
+	local array<Vector> Locs;
+
+	if (!ArcCapable(Method))
+		return false;
+	Path = `PRECOMPUTEDPATH;
+	if (Path == none)
+		return false;
+	if (Path.m_bBlasterBomb)
+		Path.CalculateBlasterBombTrajectoryToTarget();
+	else
+		Path.UpdateTrajectory();
+	if (Method.IsA('X2TargetingMethod_Grenade'))
+	{
+		Method.GetTargetLocations(Locs);
+		if (Locs.Length == 0)
+			return false;
+		LandPos = Locs[0];
+	}
+	else
+		LandPos = Path.GetEndPosition();
+	return true;
+}
+
+// The existing "Blocked, lands ..." phrase for a landing that is not the aim tile, placed from the
+// SHOOTER's tile like the aim line's bearing. A throw that comes down on the shooter's own column has
+// no offset to name (live 2026-11-03: "Blocked, lands " with an empty part), so it has its own line.
+private function string BlockedPhrase(TTile Home, TTile Landing)
+{
+	local string Words;
+
+	if (Landing.X == Home.X && Landing.Y == Home.Y)
+		return class'X2AccessVocab'.default.BlockedLandsOwnTile;
+	Words = class'X2AccessTileReader'.static.OffsetWords(Home, Landing);
+	if (Words == "")
+		return "";
+	return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.BlockedLands, Words);
 }
 
 // ---------------------------------------------------------------------------
@@ -2400,19 +2881,26 @@ private function name EvacCode(XComGameState_Ability AbilityState, TTile Tile)
 // The spoken aim line. Short by default — this fires on every arrow press — with bearing,
 // distance and who is in the blast, plus the friendly-fire clause only when it is true.
 // Verbose adds what Delete is for: radius, damage band and whether the throw ends the turn.
+//
+// The blast is described where the throw really LANDS. The game detonates at the end of the arc
+// (X2TargetingMethod_Grenade.GetSplashRadiusCenter), so a blocked throw hits what stands at the
+// landing and not what stands at the aim; listing the aim tile's victims named enemies the throw
+// then missed (live 2026-11-12). ArcLanding resolves the arc synchronously; when it differs from the
+// aim the line says so with the "Blocked, lands" phrase, and names only the landing's blast.
 private function string DescribeAim(XComGameState_Ability AbilityState,
 	XComGameState_Unit Shooter, X2TargetingMethod Method, TTile Tile, bool bVerbose)
 {
 	local array<Vector> Locs;
 	local name Code;
-	local string Result, Bearing, Contents, Warning;
+	local string Result, Bearing;
 	local float Radius;
 	local WeaponDamageValue MinDamage, MaxDamage;
 	local StateObjectReference EmptyRef;
 	local int AllowsShield;
-	local TTile Home;
-	local vector TilePos;
+	local TTile Home, LandTile;
+	local vector TilePos, LandPos;
 	local X2AbilityTemplate Template;
+	local XComGameState_Item SourceItem;
 
 	Home = Shooter.TileLocation;
 	Bearing = class'X2AccessTileReader'.static.OffsetWords(Home, Tile);
@@ -2423,29 +2911,35 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 		Result = Bearing;
 	}
 
+	TilePos = `XWORLD.GetPositionFromTileCoordinates(Tile);
+	LandPos = TilePos;
+	LandTile = Tile;
+	if (ArcLanding(Method, LandPos))
+		LandTile = `XWORLD.GetTileCoordinatesFromPosition(LandPos);
+	else
+		LandPos = TilePos;
+	// What this line told the player, so the poll speaks again only if the landing later moves.
+	SpokenLandX = LandTile.X;
+	SpokenLandY = LandTile.Y;
+	bSpokenLand = true;
+	bLandPending = false;
+	if (LandTile.X != Tile.X || LandTile.Y != Tile.Y)
+		AppendPart(Result, BlockedPhrase(Home, LandTile));
+
 	// Only abilities that actually hit an AREA get a blast clause. An evac zone or a teleport is
 	// cursor-targeted too and hits nobody, and "Blast: nothing" about one of those would read as
 	// a broken readout rather than as useful news. Note this cannot be keyed on GetAbilityRadius
 	// instead: a line ability has a multi-target style but no radius, and would lose its list.
 	Template = AbilityState.GetMyTemplate();
 	if (Template != none && Template.AbilityMultiTargetStyle != none)
-	{
-		Contents = BlastContents(AbilityState, Shooter, Tile, Warning);
-		// "Blast: nothing" only when the warning clause has nobody either: a friend or a civilian in
-		// the ring is named there, and saying nothing was in it as well would contradict the warning.
-		if (Contents != "")
-			AppendPart(Result, class'X2AccessVocab'.default.BlastLabel @ Contents);
-		else if (Warning == "")
-			AppendPart(Result, class'X2AccessVocab'.default.BlastEmpty);
-		AppendPart(Result, Warning);
-	}
+		AppendPart(Result, BlastClause(AbilityState, Shooter, LandPos));
 
 	// The game's own legality answer for this point, in the game's own localized wording — the
-	// squadsight restriction some cursor abilities carry lives here and nowhere else.
-	TilePos = `XWORLD.GetPositionFromTileCoordinates(Tile);
+	// squadsight restriction some cursor abilities carry lives here and nowhere else. Asked of the
+	// landing for a thrown arc, which is the location the game validates at confirm.
 	if (Method != none)
 	{
-		Locs.AddItem(TilePos);
+		Locs.AddItem(LandPos);
 		if (Method.IsA('X2TargetingMethod_EvacZone'))
 		{
 			// The method's own answer reads EnoughTilesValid, which only its Update() refreshes, a
@@ -2467,11 +2961,20 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	{
 		Radius = AbilityState.GetAbilityRadius();
 		if (Radius > 0)
+		{
 			AppendPart(Result, class'X2AccessVocab'.static.Count(
 				int(Radius / class'XComWorldData'.const.WORLD_StepSize),
 				class'X2AccessVocab'.default.BlastRadius_One,
 				class'X2AccessVocab'.default.BlastRadius_Few,
 				class'X2AccessVocab'.default.BlastRadius_Many));
+			// The words centre and edge carry a damage meaning only under the Second Wave option, and
+			// only for a grenade (X2Effect_ApplyWeaponDamage.ApplyFalloff): otherwise damage is uniform
+			// across the radius and nothing is added.
+			SourceItem = AbilityState.GetSourceWeapon();
+			if (SourceItem != none && X2GrenadeTemplate(SourceItem.GetMyTemplate()) != none
+				&& `SecondWaveEnabled('ExplosiveFalloff'))
+				AppendPart(Result, class'X2AccessVocab'.default.ExplosiveFalloffNote);
+		}
 
 		// The empty target reference is deliberate and is what UITacticalHUD_ShotHUD does for an
 		// ability with no primary target: ONE damage band for the ability, which is all a sighted
@@ -2495,33 +2998,97 @@ private function string DescribeAim(XComGameState_Ability AbilityState,
 	return Result;
 }
 
-// Who this would hit, and whether any of them are on our side.
-//
-// The source is the game's OWN answer and the very list ConfirmAbility packs into the ability
-// context: GatherAdditionalAbilityTargetsForLocation runs the multi-target style over a location
-// and then drops everything CheckMultiTargetConditions rejects. Asked about OUR tile rather than
-// read off the method's MarkedTargets cache, which is what makes it synchronous — the method
-// only recomputes inside its own Update(), a frame after the push.
+// Who a blast at this exact point hits, as the aim line speaks it: "Blast: <names>", the existing
+// empty phrase when nobody is in it, then the friendly-fire and civilian clauses. The source is the
+// game's OWN answer and the very list ConfirmAbility packs into the ability context:
+// GatherAdditionalAbilityTargetsForLocation runs the multi-target style over a location and then
+// drops everything CheckMultiTargetConditions rejects. Asked about OUR point rather than read off the
+// method's MarkedTargets cache, which is what makes it synchronous — the method only recomputes
+// inside its own Update(), a frame after the push. Grenades cannot miss a unit inside the blast
+// (the indirect-fire hit chance is 100), so a named unit is a unit that is hit.
 //
 // Note the game's own friendly-fire modal is driven by a slightly WIDER list
 // (CheckForFriendlyUnit runs over the visual GetTargetedActors set), so it remains the
 // authority; this is the early warning that lets a blind player never reach it.
-private function string BlastContents(XComGameState_Ability AbilityState,
-	XComGameState_Unit Shooter, TTile Tile, out string Warning)
+private function string BlastClause(XComGameState_Ability AbilityState,
+	XComGameState_Unit Shooter, vector LandPos)
 {
 	local AvailableTarget Blast;
-	local vector Loc;
+	local TTile BlastTile;
+	local string Result, Contents, Warning;
+	local int RadiusTiles;
 
-	Loc = `XWORLD.GetPositionFromTileCoordinates(Tile);
-	AbilityState.GatherAdditionalAbilityTargetsForLocation(Loc, Blast);
-	return DescribeVictims(Blast.AdditionalTargets, Shooter, Warning);
+	AbilityState.GatherAdditionalAbilityTargetsForLocation(LandPos, Blast);
+	RadiusTiles = BlastRadiusTiles(AbilityState);
+	BlastTile = `XWORLD.GetTileCoordinatesFromPosition(LandPos);
+	Contents = DescribeVictims(Blast.AdditionalTargets, Shooter, Warning, RadiusTiles, BlastTile);
+	// "Blast: nothing" only when the warning clause has nobody either: a friend or a civilian in
+	// the ring is named there, and saying nothing was in it as well would contradict the warning.
+	if (Contents != "")
+		Result = class'X2AccessVocab'.default.BlastLabel @ Contents;
+	else if (Warning == "")
+		Result = class'X2AccessVocab'.default.BlastEmpty;
+	AppendPart(Result, Warning);
+	return Result;
+}
+
+// The ability's radius in whole tiles, the way ApplyFalloff counts it; 0 for an ability with no radius.
+private function int BlastRadiusTiles(XComGameState_Ability AbilityState)
+{
+	local float Radius;
+
+	Radius = AbilityState.GetAbilityRadius();
+	if (Radius <= 0)
+		return 0;
+	return int(Radius / class'XComWorldData'.const.WORLD_StepSize);
+}
+
+// How far a unit stands from the blast centre, in the rings X2Effect_ApplyWeaponDamage.ApplyFalloff
+// measures: the Chebyshev tile distance from the blast tile to the unit's CLOSEST visibility tile at
+// or below its keystone Z, capped at the radius in tiles. 0 is the centre; the radius is the rim.
+private function int UnitRing(XComGameState_Unit Unit, TTile BlastTile, int RadiusTiles)
+{
+	local array<TTile> AllTiles;
+	local TTile Keystone;
+	local int i, DX, DY, Closest;
+
+	Unit.GetKeystoneVisibilityLocation(Keystone);
+	Unit.GetVisibilityLocation(AllTiles);
+	Closest = RadiusTiles;
+	for (i = 0; i < AllTiles.Length; i++)
+	{
+		if (AllTiles[i].Z > Keystone.Z)
+			continue;
+		DX = Abs(BlastTile.X - AllTiles[i].X);
+		DY = Abs(BlastTile.Y - AllTiles[i].Y);
+		Closest = Min(Closest, Max(DX, DY));
+	}
+	return Closest;
+}
+
+// A unit's name with where it stands in the blast, for an ability with a radius: the centre ring
+// says "at the centre", the outermost ring "at the edge", and anything between is the bare name.
+// Only the ORDER of the words is ours; the rings are the ones ApplyFalloff scales damage by.
+private function string RingName(XComGameState_Unit Unit, string UnitName, TTile BlastTile,
+	int RadiusTiles)
+{
+	local int Ring;
+
+	if (RadiusTiles <= 0)
+		return UnitName;
+	Ring = UnitRing(Unit, BlastTile, RadiusTiles);
+	if (Ring == 0)
+		return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.VictimAtCentre, UnitName);
+	if (Ring >= RadiusTiles - 1)
+		return class'X2AccessVocab'.static.FillS(class'X2AccessVocab'.default.VictimAtEdge, UnitName);
+	return UnitName;
 }
 
 // The spoken form of a list of things in a blast, and the friendly-fire clause it earns. ONE
 // implementation for the free-aim blast and the targeted-object blast, so a squadmate reads the
 // same way inside a grenade's ring and beside a car about to be shot.
 private function string DescribeVictims(const out array<StateObjectReference> Victims,
-	XComGameState_Unit Shooter, out string Warning)
+	XComGameState_Unit Shooter, out string Warning, int RadiusTiles, TTile BlastTile)
 {
 	local XComGameState_Unit Victim;
 	local XComGameStateHistory History;
@@ -2556,6 +3123,8 @@ private function string DescribeVictims(const out array<StateObjectReference> Vi
 			VictimName = class'X2AccessVocab'.default.Yourself;
 		else
 			VictimName = class'X2AccessTacticalEvents'.static.UnitName(Victim);
+		// Where in the blast the unit stands, for a radius ability (zero tiles: no tag).
+		VictimName = RingName(Victim, VictimName, BlastTile, RadiusTiles);
 		// ONE list per unit. A friend is named in the warning clause only and a civilian in theirs,
 		// so the line never says "Blast: yourself, X. WARNING: friendly fire, yourself, X in blast".
 		// What is left in Result is the rest: enemies, and anything already dead.
@@ -2609,10 +3178,10 @@ private function ResetAim()
 {
 	bAimPlanted = false;
 	AimAbilityID = 0;
-	bLandWarned = false;
+	bSpokenLand = false;
 	bLandPending = false;
-	LastLandX = 0;
-	LastLandY = 0;
+	SpokenLandX = 0;
+	SpokenLandY = 0;
 	PendingLandX = 0;
 	PendingLandY = 0;
 	// A sentinel no tile can equal, so the first poll of a new activation counts as movement.

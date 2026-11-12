@@ -830,25 +830,65 @@ reports the mode through `NativeState`, published by `TacticalHUD::OnTick`'s exi
   (`X2TargetingMethod_Grenade.Init:43` sets it from `GetAbilityCursorRangeMeters`; live
   960 units = 15 m = 10 tiles). Its comment calling that safe "because our keys stand down
   while the shot HUD is raised" is exactly what free aim falsifies.
-- **Do NOT trust the pushed tile as the answer** — for a thrown object the blast centre is
-  `GrenadePath.GetEndPosition()`, where it comes to REST, so a bounced grenade lands
-  elsewhere. That resolves a frame late, which is why `PushAim` verifies the clamp
-  synchronously (reading `GetCursorFeetLocation()`, the exact inverse of the offset
-  `CursorSetLocation` adds, compared as a horizontal distance with half a tile of slack —
-  the clamp lands on a SPHERE and owes the tile grid nothing) while the landing divergence
-  is reported by the poll.
+- **Do NOT trust the pushed tile as the answer — and do not wait for the poll either (NS-153).** For a
+  thrown object the blast centre is `GrenadePath.GetEndPosition()`, where it comes to REST
+  (`GetSplashRadiusCenter`, floor-snapped), so a blocked or bounced grenade hits what stands at the LANDING,
+  not at the aim. The old line listed the aim tile's victims and a later poll said "Blocked, lands X", so a
+  blind player heard enemies the throw then missed (live 2026-11-12). Measured the same day: after
+  `CursorSetLocation` the path still holds the PREVIOUS landing, but `` `PRECOMPUTEDPATH.UpdateTrajectory() ``
+  (the call the path's own Tick makes every frame; `CalculateBlasterBombTrajectoryToTarget` for the blaster
+  launcher, `m_bBlasterBomb`) followed by `GetTargetLocations` answers the NEW landing in the same call, equal
+  to what the next frame reads, on open ground and behind a wall, and the whole push+update+read cycle costs
+  well under a millisecond (3000 cycles in one call added about 80 ms). So `ArcLanding` runs it inside every
+  `DescribeAim` and `LandingAt` (the throw-spot search) does it per candidate; both restore nothing themselves,
+  the search puts the cursor back. `ArcCapable` is the gate: the grenade methods and the blaster launcher whose
+  static `UseGrenadePath()` is true (GremlinAOE, Teleport, rocket, spit, void rift switch it off). `PushAim`
+  still verifies the cursor clamp synchronously (`GetCursorFeetLocation()`, the exact inverse of the offset
+  `CursorSetLocation` adds, compared as a horizontal distance with half a tile of slack, the clamp lands on a
+  SPHERE and owes the tile grid nothing).
+- **One line, computed where the grenade lands.** `DescribeAim` says the bearing of the AIM, then, when the
+  landing is horizontally elsewhere, the existing `BlockedLands` / `BlockedLandsOwnTile` phrase, then
+  "Blast: <names>" for the blast AT THE LANDING (`BlastClause`; an empty one reads `BlastEmpty`; the friendly
+  fire and civilian clauses are computed there too, and the legality word is asked of the landing, which is
+  what the game validates at confirm). It never names a unit outside
+  `GatherAdditionalAbilityTargetsForLocation(<landing>)`, so a named unit is a unit that is hit: a grenade cannot
+  miss a unit inside the blast (`bIndirectFire`, hit chance 100). The line records the landing it spoke
+  (`SpokenLandX/Y`); `PollFreeAim` speaks again only when two consecutive polls agree the landing moved away
+  from that (rare: the world changed), as "Blocked, lands X" plus the blast at the new landing, and stays quiet
+  while the left stick is still moving the cursor (`FreeAimSettle` owns that line).
+- **Centre and edge (NS-153).** Each unit named in a radius blast (enemies, friends, civilians) carries where it
+  stands: ring 0 reads "<name> at the centre", the outermost ring (`ring >= radius tiles - 1`) "<name> at the
+  edge", anything between the bare name (`RingName`, `VictimAtCentre` / `VictimAtEdge`). The ring is the one
+  `X2Effect_ApplyWeaponDamage.ApplyFalloff` uses: Chebyshev tile distance from the landing tile to the unit's
+  CLOSEST visibility tile at or below its keystone Z (`GetKeystoneVisibilityLocation`,
+  `GetVisibilityLocation`), capped at `GetAbilityRadius() / WORLD_StepSize`. Vanilla explosions are uniform in
+  the radius; only the Second Wave option `ExplosiveFalloff` (grenades only) scales damage, half plus half times
+  one minus ring over radius, so the verbose line (Delete) adds "Explosive falloff: half damage at the edge"
+  when that option is on for the campaign and the ability's weapon is a grenade, and nothing when it is off.
+- **Throw spots (NS-153).** For a radius ability on an arc (`UsesBlastSpots`), the scanner's `/` (pad LT + RB)
+  on a LIVING ENEMY in sight does not aim at its tile blindly: `BuildThrowSpots` takes every floor-resolved tile
+  within the radius (Chebyshev) of the enemy inside the cursor range, scores each with
+  `GatherAdditionalAbilityTargetsForLocation` (it must hit the named enemy and no living squadmate or the
+  shooter; civilians count against it), ranks them (more enemies, the named enemy nearer the centre, more enemies
+  at the centre, nearer the enemy), then walks the ranking pushing each candidate, resolving its REAL landing and
+  re-scoring there: a spot whose arc is blocked short of the enemy is dropped, two spots with the same landing
+  are one. Up to 8 verified spots are kept (at most 40 pushes). The line is "Throw spot 1 of N, hits K enemies"
+  and then the ordinary aim line. `]` / `Shift+]` (pad LT + X / LT + B) step the same list; with no enemy
+  selected the candidates come from around every enemy in sight and a spot must hit at least one. The cache is
+  keyed on ability, history index, shooter tile and the named enemy. If nothing verifies, `/` falls back to the
+  enemy's tile and the line says what that really hits. Abilities with neither evac nor a blast say
+  "No spots for this ability". Parity: every word is a fact the game draws for that point (the blast sphere,
+  the marked units, the landing arc); only the ORDER is ours, like the evac sweep and the Positions ring, and a
+  unit `IsNarratable` rejects is never counted or named. Not heard live: two enemies in one blast ("hits 2
+  enemies"): the test missions never put two enemies within two tiles.
 - **Blast contents come from `Ability.GatherAdditionalAbilityTargetsForLocation` asked
-  about OUR tile**, not the method's `MarkedTargets` cache, which only refreshes inside its
+  about the LANDING**, not the method's `MarkedTargets` cache, which only refreshes inside its
   own `Update()`. It is the same list `ConfirmAbility` submits, fog-gated through
   `X2AccessTacticalEvents.IsNarratable` (the native gather does not care what the squad can
   see — a real leak guard). Friendly fire is read from that list, not the method's
   `bFriendlyFireAgainstUnits`, which is one frame stale; the game's own modal runs over a
   WIDER list (`CheckForFriendlyUnit` uses the visual `GetTargetedActors`) and stays the
   authority — ours is the early warning that keeps a blind player from reaching it.
-
-⚠ The arc resolves a frame AFTER the push, so a single divergent reading is not evidence —
-a pre-jump arc still points back at the shooter. A divergence must survive two consecutive
-polls before it is spoken.
 
 ## Selected unit
 
@@ -1189,7 +1229,7 @@ panels do.
   zone is announced by the ability's own flyover ("<soldier>: Call Skyranger."); the Skyranger node leaves the
   Commands stop, and EVAC joins the bar ("Not inside EVAC zone." until the soldier stands in the 3x3). Live: the
   first valid tile in the test mission was 7 tiles east (the building roof or interior invalidates the rest).
-  **Evac spots (NS-145, unverified live).** `]` / `Shift+]` (pad LT + X / LT + B) while Call Skyranger is aimed:
+  **Evac spots (NS-145, unverified live).** `]` / `Shift+]` (pad LT + X / LT + B) while Call Skyranger is aimed (on a grenade the same keys step the throw spots, NS-153):
   `FreeAimEvacSpot` searches square rings out from the shooter (up to 20), snaps each column to its floor as an
   arrow step does, keeps a tile `EvacCode` accepts and at least 3 tiles from every spot kept, up to 6, and pushes
   the aim there through `PushAim` (a spot past the cursor range is skipped). The line is "Evac spot N of M" and the

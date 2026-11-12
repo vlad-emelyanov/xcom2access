@@ -48,6 +48,7 @@ differ. Doc paths below are relative to `docs/`.
 | [NS-150](#ns-150-the-ascension-gate-platform-is-not-located) | fixed-unverified | P1 | The Ascension Gate platform is not located |
 | [NS-151](#ns-151-a-ranked-recruit-reads-no-choice-at-every-rank-but-the-newest) | fixed-unverified | P1 | A ranked recruit reads no choice at every rank but the newest |
 | [NS-152](#ns-152-go-there-toward-a-far-marker-circles-instead-of-closing-in) | fixed-unverified | P1 | Go-there toward a far marker circles instead of closing in |
+| [NS-153](#ns-153-free-aim-names-enemies-the-throw-then-misses) | fixed-unverified | P1 | Free aim names enemies the throw then misses |
 | [NS-003](#ns-003-one-go-there-button-with-shooting-spots) | fixed-unverified | P2 | One go-there button with shooting spots |
 | [NS-004](#ns-004-flank-state-on-soldier-switch) | fixed-unverified | P2 | Flank state on soldier switch |
 | [NS-006](#ns-006-single-press-move-when-the-preview-has-no-warning) | fixed-unverified | P2 | Single-press move when the preview has no warning |
@@ -126,6 +127,20 @@ differ. Doc paths below are relative to `docs/`.
 <!-- index:end -->
 
 ## Tactical
+
+### NS-153 Free aim names enemies the throw then misses
+`fixed-unverified` · `P1` · `X2AccessTacticalReader.DescribeAim` / `ArcLanding` / `BuildThrowSpots`, `X2AccessVocab`
+
+User 2026-11-12: a grenade line said "blocked" yet named an enemy, and the throw did no damage; they also wanted to know whether a
+target is at the centre or the edge, and the recommended spot to prefer blasts that hit several enemies. Built and heard on the r33
+and Campaign 10 saves: every aim line resolves the arc synchronously and describes the blast at the real landing ("9 tiles north.
+Blocked, lands 8 tiles north, up. Blast: nothing"); units read "at the centre" / "at the edge" by the ApplyFalloff ring; `/` (LT + RB)
+on an enemy and `]` (LT + X / LT + B) step throw spots ("Throw spot 2 of 5, hits 1 enemy. 9 tiles north-east. Blast: Advent Trooper at
+the edge"); a throw at spot 2 killed the named trooper. Details and the measurement: `surfaces/tactical.md`, free aim.
+
+Hear (still unheard): two enemies within two tiles of each other, where the spot line should read "hits 2 enemies" and name both;
+the Second Wave Explosive Falloff clause on Delete (the option was off); the blaster launcher (its landing resolves through
+`CalculateBlasterBombTrajectoryToTarget`, never run); a civilian or squadmate in a throw spot's blast.
 
 ### NS-131 LT+RB before the free aim starts reads "Free aim, no target"
 `fixed-unverified` · `P2` · `src/gamepad.cpp`, `src/free_aim.cpp`, `src/aim_chain.h`, `X2AccessTacticalReader.uc` (`freeaimpending`)

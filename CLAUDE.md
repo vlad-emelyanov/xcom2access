@@ -207,6 +207,7 @@ rules** below instead — that is the test for which file a new rule goes in.
   - `Abs()` already returns a float, so `float(Abs(i))` is "No need to cast 'FloatProperty' to itself";
   - `default.X =` works only on `config` vars ("Can't change default values of non-config properties");
   - `.uc` comments hold no `/*` and no backtick (above).
+  - a static call through an instance's class is `Method.Class.static.Fn()`, never `class<X>(Method.Class).static.Fn()` ("Cast from 'Class' to 'Class' is unnecessary").
   - An offline agent cannot compile the companion: the verifier compiles first and fixes only
     mechanical traps, never behaviour.
 
@@ -383,6 +384,7 @@ path-API survey, the field maps, screen lifetime — is `docs/engine-notes.md`.*
   presence alone is not enough). A screen can hold both kinds at once, so "it works on the other
   rows" proves nothing — and the `Type` tag is a field any mod, ours included, may have rewritten
   under you. The Second Wave rows are the case (`docs/surfaces/shell.md`).
+- ⛔ **A thrown blast is described where the arc LANDS, never at the aim tile.** Resolve it synchronously with `UpdateTrajectory` then `GetTargetLocations` (`X2AccessTacticalReader.ArcLanding`); a line that names the aim tile's victims names enemies a blocked throw then misses (`docs/surfaces/tactical.md`, free aim).
 - **A readout that never sounds wrong can still always be wrong — audit its DISTRIBUTION, not its
   lines.** The tile cursor called every covered edge "high cover" for two months; every line was
   well-formed, and counting exposed it — **260 "High cover", zero "Low cover"** on a map made of
